@@ -5,7 +5,9 @@
 //
 //   BuchungenImport.einkaufsZeilen(zeilen, mapping, opt) -> { zeilen: [...], fehler: [{zeile, grund}] }
 //     zeilen  = Datenzeilen als Arrays (ohne Kopfzeile), mapping = {feld: spaltenindex}
-//     opt     = { nummern: [Dateizeile je Zeile], bestand: [alle Einkaeufe], gesperrt(datum) -> bool }
+//     opt     = { nummern: [Dateizeile je Zeile], bestand: [alle Einkaeufe], gesperrt(datum) -> bool,
+//                 ustPflicht(datum) -> bool }
+//     zeilen[i].hinweis = Text, wenn ohne gueltigen USt-Satz importiert (wie LagerImport, s. dort)
 const BuchungenImport = (function () {
     'use strict';
     var K = ImportKern;
@@ -36,12 +38,13 @@ const BuchungenImport = (function () {
             if (mapping.anzahl !== undefined) {
                 row.anzahl = Math.max(1, Math.min(9999, parseInt(String(get('anzahl') || '').replace(/[^\d]/g, ''), 10) || 1));
             }
+            var hinweis = LagerImport.ustSatzZeile(row, get('ustSatz'), opt.ustPflicht);
             // Ein Datensatz je Zeile (Anzahl ist ein Feld, kein Vervielfacher) -> jede Zeile belegt einen Platz
             var fp = LagerImport.fpEinkauf(datum, marke, beschr, txt('groesse'), preis);
             var nr = (zaehler[fp] = (zaehler[fp] || 0) + 1);
             var dublette = (bestand.fp[fp] || 0) >= nr;
             out.push({
-                zeile: zeile, key: fp + '#' + nr, dublette: dublette, importieren: !dublette, row: row,
+                zeile: zeile, key: fp + '#' + nr, dublette: dublette, importieren: !dublette, row: row, hinweis: hinweis,
                 label: (marke + ' ' + beschr).trim() + ' · EK ' + preis.toFixed(2).replace('.', ',') + ' €'
             });
         });

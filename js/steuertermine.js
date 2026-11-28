@@ -178,6 +178,22 @@ const Steuertermine = {
         return `in ${diffDays} Tagen`;
     },
 
+    // Plattformen, die im Jahr voraussichtlich nach PStTG melden: [[plattform, {count, umsatz}], ...].
+    // Umsatz mit Käufer-Versand über Statistiken._pstTgUmsatz (Entscheidung User 2026-11-28),
+    // Schwellen aus der Jahresfunktion Statistiken._getPstTgSchwellen (CLAUDE.md Regel 7) —
+    // Statistiken lädt in js/app-loader.js vor diesem Modul.
+    _pstTgPflicht(sales, year) {
+        const platStats = {};
+        (sales || []).filter(s => s.datum && s.datum.startsWith(String(year))).forEach(s => {
+            const p = s.verkaufsplattform || 'Unbekannt';
+            if (!platStats[p]) platStats[p] = { count: 0, umsatz: 0 };
+            platStats[p].count++;
+            platStats[p].umsatz += Statistiken._pstTgUmsatz(s);
+        });
+        const pst = Statistiken._getPstTgSchwellen(year);
+        return Object.entries(platStats).filter(([, v]) => v.count >= pst.verkaeufe || v.umsatz >= pst.verguetung);
+    },
+
     render() {
         const year = new Date().getFullYear();
         const fixed = this._getFixedTermine(year);
@@ -188,19 +204,7 @@ const Steuertermine = {
         const upcoming = all.filter(t => t.datum >= today).slice(0, 3);
 
         // PStTG check
-        const sales = Store.getSales();
-        const yearSales = sales.filter(s => s.datum && s.datum.startsWith(String(year)));
-        const platStats = {};
-        yearSales.forEach(s => {
-            const p = s.verkaufsplattform || 'Unbekannt';
-            if (!platStats[p]) platStats[p] = { count: 0, umsatz: 0 };
-            platStats[p].count++;
-            platStats[p].umsatz += parseFloat(s.verkaufspreis) || 0;
-        });
-        // Schwellen aus der Jahresfunktion in js/statistiken.js (CLAUDE.md Regel 7) — Statistiken
-        // laedt in js/app-loader.js vor diesem Modul.
-        const pst = Statistiken._getPstTgSchwellen(year);
-        const pstpgPflicht = Object.entries(platStats).filter(([, v]) => v.count >= pst.verkaeufe || v.umsatz >= pst.verguetung);
+        const pstpgPflicht = this._pstTgPflicht(Store.getSales(), year);
 
         const colorVars = { danger: 'var(--danger)', warning: 'var(--warning)', success: 'var(--success)' };
         const typColors = { steuer: 'badge-info', ust: 'badge-warning', gewerbe: 'badge-neutral', pstg: 'badge-info', svs: 'badge-warning', lohn: 'badge-info', custom: 'badge-success' };

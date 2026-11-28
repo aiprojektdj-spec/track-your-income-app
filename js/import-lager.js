@@ -48,6 +48,28 @@ const LagerImport = (function () {
         return einheit && einheit.value === 'eur' ? gebuehrProzent(wert, preis, vsk) : wert;
     }
 
+    // USt-Satz einer Importzeile (Entscheidung User 2026-11-28): gueltig 19/7/0 -> am Datensatz.
+    // Fehlt er oder ist er ungueltig, wird die Zeile trotzdem importiert (Satz leer = unklar, keine
+    // Vorsteuer) und — nur wenn sie zu ihrem Datum regelbesteuert ist — als Hinweis gemeldet.
+    // ustPflicht(datum) -> bool kommt vom Aufrufer (EinkaufUst.pflicht); ohne Angabe: immer melden.
+    // Liefert den Hinweistext oder ''.
+    function ustSatz(row, roh, ustPflicht) {
+        roh = text(roh);
+        var satz = EinkaufUst.norm(roh);
+        if (satz !== null) { row.ustSatz = satz; return ''; }
+        if (ustPflicht && !ustPflicht(row.datum)) return '';
+        return roh
+            ? 'USt-Satz „' + roh + '“ ungültig (erlaubt: 19, 7, 0), importiert als unklar — keine Vorsteuer, bitte nachtragen'
+            : 'USt-Satz fehlt, importiert als unklar — keine Vorsteuer, bitte nachtragen';
+    }
+
+    // Importierte Zeilen mit USt-Hinweis (abgewaehlte Dubletten zaehlen nicht), nach Zeile sortiert.
+    function hinweise(erg) {
+        return erg.zeilen.filter(function (z) { return z.importieren && z.hinweis; })
+            .map(function (z) { return { zeile: z.zeile, grund: z.hinweis }; })
+            .sort(function (a, b) { return a.zeile - b.zeile; });
+    }
+
     // ── Einkaeufe (ExcelImport) ──────────────────────────────────────────────
     function fpEinkauf(datum, marke, beschr, groesse, preis) {
         return K.fingerprint([datum || '', marke || '', beschr || '', groesse || '', cent(preis)]);
@@ -68,7 +90,8 @@ const LagerImport = (function () {
 
     // rows = Zeilenobjekte aus sheet_to_json, mapping = {feld: spaltenname}
     // opt: datum (Standarddatum), quelle, nummern (Dateizeilen je Row), bestand (alle Einkaeufe),
-    //      gesperrt(datum) -> bool
+    //      gesperrt(datum) -> bool, ustPflicht(datum) -> bool
+    // zeilen[i].hinweis = Text, wenn die Zeile ohne gueltigen USt-Satz importiert wird (s. hinweise())
     function einkaufsZeilen(rows, mapping, opt) {
         var bestand = bestandEinkauf(opt.bestand), zaehler = {}, gesperrt = opt.gesperrt || function () { return false; };
         var zeilen = [], fehler = [];
@@ -121,6 +144,7 @@ const LagerImport = (function () {
                 // Prozent-Spalte hat Vorrang; sonst Gebuehr in EUR, umgerechnet auf den Gesamterloes der Zeile
                 row.gebuehrProzent = gebuehrAusAngaben(K.zahl(get('gebuehrProzent')), K.zahl(get('gebuehrEur')), vkPreis, row.versandKaeufer);
             }
+            var hinweis = ustSatz(row, get('ustSatz'), opt.ustPflicht);
             var key, dublette;
             if (row.artikelNr) {
                 key = 'nr:' + upper(row.artikelNr);
@@ -133,7 +157,7 @@ const LagerImport = (function () {
                 dublette = (bestand.fp[fp] || 0) >= vorher + anzahl;
             }
             zeilen.push({
-                zeile: zeile, key: key, dublette: dublette, importieren: !dublette, row: row,
+                zeile: zeile, key: key, dublette: dublette, importieren: !dublette, row: row, hinweis: hinweis,
                 label: (marke + ' ' + beschr).trim() + ' · EK ' + preis.toFixed(2).replace('.', ',') + ' €'
             });
         });
@@ -238,12 +262,22 @@ const LagerImport = (function () {
                         'Zeile ' + z.zeile + ': ' + esc(z.label) + '</label>';
                 }).join('') + '</div>';
         }
+        h += hinweiseHtml(erg, 'margin-bottom:8px;');
         if (erg.fehler.length) {
             h += '<div style="border:1px solid rgba(239,68,68,.35);background:rgba(239,68,68,.06);border-radius:8px;padding:8px 10px;font-size:12px;margin-bottom:8px;max-height:120px;overflow:auto;">' +
                 '<div style="font-weight:600;margin-bottom:4px;">Übersprungen</div>' +
                 erg.fehler.map(function (f) { return '<div>Zeile ' + f.zeile + ': ' + esc(f.grund) + '</div>'; }).join('') + FEHLERDATEI_KNOPF + '</div>';
         }
         return h;
+    }
+
+    // Hinweisblock: importiert, aber ohne USt-Satz (keine Vorsteuer)
+    function hinweiseHtml(erg, stil) {
+        var liste = hinweise(erg);
+        if (!liste.length) return '';
+        return '<div style="border:1px solid rgba(245,158,11,.35);background:rgba(245,158,11,.08);border-radius:8px;padding:8px 10px;font-size:12px;max-height:160px;overflow:auto;' + (stil || '') + '">' +
+            '<div style="font-weight:600;margin-bottom:4px;">' + liste.length + ' Zeile(n) ohne gültigen USt-Satz — werden importiert, aber ohne Vorsteuer</div>' +
+            liste.map(function (f) { return '<div>Zeile ' + f.zeile + ': ' + esc(f.grund) + '</div>'; }).join('') + '</div>';
     }
 
     // Alles, was NICHT importiert wird: uebersprungene Zeilen und abgewaehlte Dubletten, nach Zeile sortiert.
@@ -263,6 +297,7 @@ const LagerImport = (function () {
             (liste.length ? '<div>' + liste.length + ' Zeile(n) nicht importiert:</div>' +
                 '<div style="border:1px solid var(--border);border-radius:8px;padding:8px 10px;font-size:12px;margin-top:4px;max-height:240px;overflow:auto;">' +
                 liste.map(function (f) { return '<div>Zeile ' + f.zeile + ': ' + esc(f.grund) + '</div>'; }).join('') + '</div>' + FEHLERDATEI_KNOPF : '') +
+            hinweiseHtml(erg, 'margin-top:8px;') +
             '</div>';
     }
 
@@ -299,15 +334,17 @@ const LagerImport = (function () {
     // Kopfnamen werden von ExcelImport._autoDetect erkannt (Test: test-import-lager.js).
     var EINZEILEN_SPALTEN = ['Artikelnummer', 'Kaufdatum', 'Marke', 'Beschreibung', 'Artikeltyp', 'Größe', 'Anzahl',
         'Einkaufspreis', 'Einkaufsquelle', 'Lagerbereich', 'Lagerregal', 'Lagerfach', 'Warenkategorie', 'Tags', 'Notizen',
-        'Verkaufsdatum', 'Verkaufspreis', 'Plattform', 'Gebühr EUR', 'Versand Käufer', 'Versand Verkäufer', 'Käufer'];
+        'Verkaufsdatum', 'Verkaufspreis', 'Plattform', 'Gebühr EUR', 'Versand Käufer', 'Versand Verkäufer', 'Käufer',
+        // seit 2026-11-28 (Pflichtfeld USt-Satz): 19, 7 oder 0; leer = unklar, keine Vorsteuer
+        'USt-Satz'];
 
     // CSV-Vorlage: UTF-8 mit BOM, Semikolon, Punkt-Dezimal, Datum JJJJ-MM-TT. Die Beispielzeilen sind erfunden
     // und gekennzeichnet; vor dem Import loeschen oder ueberschreiben.
     function vorlageCsv() {
         var bsp1 = ['BSP-001', '2026-01-15', 'Beispielmarke', 'BEISPIEL - Zeile loeschen: Jacke, nicht verkauft', 'Jacke', 'M', 1, '12.50', 'Flohmarkt',
-            'Keller', 'R1', 'F2', 'Kleidung', 'Vintage, Winter', 'Kleiner Fleck am Aermel', '', '', '', '', '', '', ''];
+            'Keller', 'R1', 'F2', 'Kleidung', 'Vintage, Winter', 'Kleiner Fleck am Aermel', '', '', '', '', '', '', '', '0'];
         var bsp2 = ['BSP-002', '2026-01-15', 'Beispielmarke', 'BEISPIEL - Zeile loeschen: Hose, verkauft', 'Hose', '32', 1, '8.00', 'Flohmarkt',
-            '', '', '', 'Kleidung', '', '', '2026-02-03', '25.00', 'Vinted', '1.25', '3.90', '3.90', 'Max Muster'];
+            '', '', '', 'Kleidung', '', '', '2026-02-03', '25.00', 'Vinted', '1.25', '3.90', '3.90', 'Max Muster', '0'];
         return '﻿' + [EINZEILEN_SPALTEN, bsp1, bsp2].map(K.csvZeile).join('\r\n') + '\r\n';
     }
 
@@ -345,7 +382,8 @@ const LagerImport = (function () {
                 dez(p.einkaufspreis), csvText(p.einkaufsquelle), csvText(lo.bereich), csvText(lo.regal), csvText(lo.fach),
                 csvText(p.warenkategorie), csvText((p.tags || []).join(', ')), csvText(p.notizen),
                 v ? v.s.datum || '' : '', v ? dez(v.vk) : '', v ? csvText(v.s.verkaufsplattform) : '', v ? dez(v.geb) : '',
-                v ? dez(v.vkK) : '', v ? dez(v.vkV) : '', v ? csvText(v.s.kaeufer) : ''
+                v ? dez(v.vkK) : '', v ? dez(v.vkV) : '', v ? csvText(v.s.kaeufer) : '',
+                EinkaufUst.satz(p) === 'unklar' ? '' : EinkaufUst.satz(p)
             ]);
         });
         return { kopf: EINZEILEN_SPALTEN, zeilen: zeilen };
@@ -366,7 +404,7 @@ const LagerImport = (function () {
         einzeilenExport: einzeilenExport, einzeilenCsv: einzeilenCsv, exportiereEinzeilen: exportiereEinzeilen,
         gebuehrProzent: gebuehrProzent, gebuehrAusAngaben: gebuehrAusAngaben, gebuehrEinheitHtml: gebuehrEinheitHtml, gebuehrAusFeld: gebuehrAusFeld, EINZEILEN_SPALTEN: EINZEILEN_SPALTEN, vorlageCsv: vorlageCsv,
         einkaufsZeilen: einkaufsZeilen, verkaufsZeilen: verkaufsZeilen, ausgewaehlt: ausgewaehlt,
-        vorschauHtml: vorschauHtml, verdrahte: verdrahte, nichtImportiert: nichtImportiert, berichtHtml: berichtHtml, zeigeBericht: zeigeBericht,
+        vorschauHtml: vorschauHtml, verdrahte: verdrahte, nichtImportiert: nichtImportiert, hinweise: hinweise, ustSatzZeile: ustSatz, berichtHtml: berichtHtml, zeigeBericht: zeigeBericht,
         fpEinkauf: fpEinkauf, fpVerkauf: fpVerkauf, _bestandEinkauf: bestandEinkauf, _bestandVerkauf: bestandVerkauf
     };
 })();

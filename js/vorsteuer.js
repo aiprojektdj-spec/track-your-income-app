@@ -27,13 +27,15 @@ const Vorsteuer = {
                 && (typeof SteuerStatus === 'undefined' || SteuerStatus.istRegel(p, Store.getSettings ? Store.getSettings() : {})));
 
         let vst19 = 0, vst7 = 0, netto19 = 0, netto7 = 0;
+        let unklarCount = 0, unklarBetrag = 0;
         purchases.forEach(p => {
-            // Einkäufe tragen den Satz als ustSatz (nicht steuersatz) und 0 ist ein gültiger
-            // Wert (Privatankauf ohne VSt-Abzug) — darf nicht per || auf 19 fallen
-            const rateRaw = (p.ustSatz != null && p.ustSatz !== '') ? parseFloat(p.ustSatz) : 19;
-            const rate = isNaN(rateRaw) ? 19 : rateRaw;
-            if (rate === 0) return; // steuerfrei/Privat — keine Vorsteuer
+            // Einkäufe tragen den Satz als ustSatz; 0 ist gültig (Privatankauf ohne VSt-Abzug).
+            // Ohne Satz: 'unklar', kein Vorsteuerabzug — wie bei Ausgaben (_expenseUstRaw).
+            // Entscheidung User 2026-11-28; bis dahin fiel ein fehlender Satz auf 19 %.
+            const rate = EinkaufUst.satz(p);
             const brutto = (parseFloat(p.einkaufspreis) || 0) * (parseInt(p.anzahl) || 1);
+            if (rate === 'unklar') { unklarCount++; unklarBetrag += brutto; return; }
+            if (rate === 0) return; // steuerfrei/Privat — keine Vorsteuer
             const netto = brutto / (1 + rate / 100);
             const vst = brutto - netto;
             if (rate === 7) {
@@ -44,7 +46,7 @@ const Vorsteuer = {
                 netto19 += netto;
             }
         });
-        return { vst19, vst7, netto19, netto7, count: purchases.length };
+        return { vst19, vst7, netto19, netto7, count: purchases.length, unklarCount, unklarBetrag };
     },
 
     // Roher USt-Satz-Wert einer Ausgabe: 'unklar' | 'rc' | number. Fehlt das Feld komplett
@@ -139,7 +141,7 @@ const Vorsteuer = {
     _belegSummary(startDate, endDate) {
         const purchases = (Store.getPurchases ? Store.getPurchases() : Store.get('purchases') || [])
             .filter(p => Utils.isInPeriod(p.datum, startDate, endDate) && !p.storniert)
-            .filter(p => { const r = (p.ustSatz != null && p.ustSatz !== '') ? parseFloat(p.ustSatz) : 19; return !isNaN(r) && r > 0; });
+            .filter(p => { const r = EinkaufUst.satz(p); return r !== 'unklar' && r > 0; });
         const expenses = (Store.getExpenses ? Store.getExpenses() : Store.get('ausgaben') || [])
             .filter(e => Utils.isInPeriod(e.datum, startDate, endDate))
             .filter(e => { const raw = this._expenseUstRaw(e); const r = parseFloat(raw); return !isNaN(r) && r > 0; });
@@ -300,10 +302,10 @@ const Vorsteuer = {
                 <div class="card-value">${Utils.formatCurrency(calc.totalVorsteuer)}</div>
                 <div class="card-subtitle">${periodLabel}</div>
             </div>
-            <div class="card stat-card">
+            <div class="card stat-card${calc.purch.unklarCount > 0 ? ' warning' : ''}">
                 <div class="card-label">Vorsteuer Einkauf</div>
                 <div class="card-value">${Utils.formatCurrency(calc.purch.vst19 + calc.purch.vst7)}</div>
-                <div class="card-subtitle">${calc.purch.count} Einkäufe</div>
+                <div class="card-subtitle">${calc.purch.count} Einkäufe${calc.purch.unklarCount > 0 ? ` · <span style="color:var(--warning);">${calc.purch.unklarCount} unklar</span>` : ''}</div>
             </div>
             <div class="card stat-card${calc.exp.unklarCount > 0 ? ' warning' : ''}">
                 <div class="card-label">Vorsteuer Ausgaben</div>
@@ -316,6 +318,8 @@ const Vorsteuer = {
                 <div class="card-subtitle">${calc.manual.rcCount + calc.manual.igCount} Einträge</div>
             </div>
         </div>
+
+        ${this._renderOhneSatzHinweis()}
 
         <!-- Tab Bar -->
         <div style="display:flex;gap:2px;margin-bottom:16px;background:var(--bg-secondary);border-radius:10px;padding:4px;flex-wrap:wrap;">
@@ -331,6 +335,58 @@ const Vorsteuer = {
         <!-- Tab Content -->
         <div id="vstTabContent">
             ${this._renderTab(calc, start, end, periodLabel)}
+        </div>`;
+    },
+
+    // ── Altdaten-Hinweis: Einkäufe ohne USt-Satz (Entscheidung User 2026-11-28: Hinweis + Liste,
+    // keine Migration). Über alle Jahre, nicht nur den gewählten Zeitraum — sonst bleiben Lücken
+    // in früheren, evtl. schon gemeldeten Zeiträumen unsichtbar.
+    _ohneSatzListe() {
+        const settings = Store.getSettings ? Store.getSettings() : {};
+        return EinkaufUst.ohneSatz(Store.getPurchases ? Store.getPurchases() : (Store.get('purchases') || []), settings, {
+            istGesperrt: d => !!(Store.isPeriodLocked && Store.isPeriodLocked(d))
+        });
+    },
+
+    _renderOhneSatzHinweis() {
+        const liste = this._ohneSatzListe();
+        if (!liste.length) return '';
+        const unklar = liste.filter(x => x.art === 'unklar');
+        const sammel = liste.filter(x => x.art === 'sammel');
+        const summe = unklar.reduce((a, x) => a + x.betrag, 0);
+        const gesperrt = liste.filter(x => x.gesperrt).length;
+        const kannBearbeiten = typeof Buchungen !== 'undefined' && !!Buchungen._showEditModal;
+        return `
+        <div class="card" role="alert" style="margin-bottom:16px;padding:14px 16px;border:2px solid var(--warning);">
+            ${unklar.length ? `<div style="font-weight:700;font-size:14px;color:var(--warning);margin-bottom:4px;">
+                ${unklar.length} ${unklar.length === 1 ? 'Einkauf' : 'Einkäufe'} ohne USt-Satz, dadurch keine Vorsteuer
+            </div>` : ''}
+            ${sammel.length ? `<div style="font-weight:700;font-size:14px;color:var(--warning);margin-bottom:4px;">
+                ${sammel.length} ${sammel.length === 1 ? 'Sammel-Einkauf' : 'Sammel-Einkäufe'} mit Satz aus der Sammelerfassung, bitte prüfen
+            </div>` : ''}
+            <div style="font-size:12px;color:var(--text-muted);margin-bottom:8px;">
+                ${unklar.length ? `Ohne Satz: brutto zusammen ${Utils.formatCurrency(summe)}. Stackr zieht dafür keine Vorsteuer ab, denn §15 UStG
+                verlangt eine Rechnung mit ausgewiesenem Satz. Bitte den Satz aus der Rechnung nachtragen, bei Privatkauf „0 %“ wählen.` : ''}
+                ${sammel.length ? `${unklar.length ? '<br>' : ''}Sammel-Einkäufe: Es gilt jetzt der dort gewählte MwSt-Satz (meist 0 %), also weniger Vorsteuer. Bitte im Dialog prüfen und speichern.` : ''}
+                Bis 28.11.2026 wurde für alle diese Einkäufe still mit 19 % gerechnet.
+                ${gesperrt ? `<br><strong style="color:var(--danger);">${gesperrt} davon in festgeschriebenen Zeiträumen:</strong> Diese Einkäufe lassen sich nicht mehr ändern. War die Voranmeldung für den Zeitraum schon abgegeben, ist eine Korrektur nur per berichtigter UVA möglich.` : ''}
+            </div>
+            <div class="table-container" style="border:none;max-height:260px;overflow:auto;">
+                <table class="data-table" style="font-size:12px;">
+                    <thead><tr><th>Datum</th><th>Artikel</th><th style="text-align:right">Betrag</th><th>Hinweis</th><th><span class="sr-only">Aktion</span></th></tr></thead>
+                    <tbody>
+                        ${liste.map(x => `<tr>
+                            <td style="white-space:nowrap;">${Utils.escapeHtml(Utils.formatDate ? Utils.formatDate(x.datum) : x.datum)}</td>
+                            <td>${Utils.escapeHtml(x.artikel.substring(0, 60))}</td>
+                            <td style="text-align:right">${Utils.formatCurrency(x.betrag)}</td>
+                            <td>${x.art === 'sammel' ? `Satz aus Sammelerfassung (${x.satz} %), bitte prüfen` : 'kein USt-Satz'}</td>
+                            <td style="text-align:right;">${x.gesperrt
+                                ? '<span style="color:var(--text-muted);" title="Zeitraum festgeschrieben — Korrektur nur per berichtigter UVA">festgeschrieben</span>'
+                                : (kannBearbeiten ? `<button type="button" class="btn btn-small vst-ohnesatz-edit" data-purchase-id="${Utils.escapeHtml(x.id)}">${x.art === 'sammel' ? 'Satz prüfen' : 'USt-Satz nachtragen'}</button>` : '')}</td>
+                        </tr>`).join('')}
+                    </tbody>
+                </table>
+            </div>
         </div>`;
     },
 
@@ -406,6 +462,12 @@ const Vorsteuer = {
                         <tr><td colspan="4" style="font-weight:700;padding-top:12px;color:var(--text-muted);">Wareneinkauf</td></tr>
                         <tr><td>Kz. 66</td><td>Vorsteuer 19% (Einkäufe)</td><td style="text-align:right">${Utils.formatCurrency(p.netto19)}</td><td style="text-align:right;color:var(--success)">${Utils.formatCurrency(p.vst19)}</td></tr>
                         <tr><td>Kz. 66</td><td>Vorsteuer 7% (Einkäufe)</td><td style="text-align:right">${Utils.formatCurrency(p.netto7)}</td><td style="text-align:right;color:var(--success)">${Utils.formatCurrency(p.vst7)}</td></tr>
+                        ${p.unklarCount > 0 ? `<tr>
+                            <td></td>
+                            <td style="color:var(--warning);">${p.unklarCount} Einkauf/Einkäufe unklar — kein Vorsteuerabzug, bitte USt-Satz nachpflegen</td>
+                            <td style="text-align:right;color:var(--warning);">${Utils.formatCurrency(p.unklarBetrag)}</td>
+                            <td style="text-align:right;color:var(--warning);">${Utils.formatCurrency(0)}</td>
+                        </tr>` : ''}
 
                         <tr><td colspan="4" style="font-weight:700;padding-top:12px;color:var(--text-muted);">Betriebsausgaben</td></tr>
                         <tr><td>Kz. 66</td><td>Vorsteuer 19% (Ausgaben)</td><td style="text-align:right">${Utils.formatCurrency(e.netto19)}</td><td style="text-align:right;color:var(--success)">${Utils.formatCurrency(e.vst19)}</td></tr>
@@ -498,8 +560,9 @@ const Vorsteuer = {
                     </tr></thead>
                     <tbody>
                         ${purchases.map(p => {
-                            const rateRaw = (p.ustSatz != null && p.ustSatz !== '') ? parseFloat(p.ustSatz) : 19;
-                            const rate = isNaN(rateRaw) ? 19 : rateRaw;
+                            const raw = EinkaufUst.satz(p);
+                            const isUnklar = raw === 'unklar';
+                            const rate = isUnklar ? 0 : raw;
                             const brutto = (parseFloat(p.einkaufspreis) || 0) * (parseInt(p.anzahl) || 1);
                             const netto = brutto / (1 + rate / 100);
                             const vst = brutto - netto;
@@ -508,7 +571,7 @@ const Vorsteuer = {
                                 <td style="white-space:nowrap;">${Utils.escapeHtml(p.datum || '—')}</td>
                                 <td>${Utils.escapeHtml((p.titel || p.name || '').substring(0, 40))}</td>
                                 <td style="text-align:right">${Utils.formatCurrency(brutto)}</td>
-                                <td style="text-align:center">${rate}%</td>
+                                <td style="text-align:center">${isUnklar ? '<span style="color:var(--warning);font-weight:600;" title="Kein Vorsteuerabzug — USt-Satz nachpflegen">unklar</span>' : rate + '%'}</td>
                                 <td style="text-align:right">${Utils.formatCurrency(netto)}</td>
                                 <td style="text-align:right;color:var(--success);font-weight:600;">${Utils.formatCurrency(vst)}</td>
                                 <td style="text-align:center;" title="${beleg ? Utils.escapeHtml(beleg.missing.join(', ') || 'vollständig') : 'kein Vorsteuerabzug'}">${beleg ? (beleg.complete ? '<i class="ti ti-check" aria-hidden="true"></i>' : '<i class="ti ti-alert-triangle" style="color:var(--danger);" aria-hidden="true"></i>') : '—'}</td>
@@ -964,6 +1027,11 @@ const Vorsteuer = {
                 this._tab = btn.dataset.vstTab;
                 this._refresh();
             });
+        });
+
+        // Altdaten-Hinweis: Einkauf im vorhandenen Bearbeiten-Dialog öffnen, danach diese Seite neu
+        document.querySelectorAll('.vst-ohnesatz-edit').forEach(btn => {
+            btn.addEventListener('click', () => Buchungen._showEditModal(btn.dataset.purchaseId, 'purchase', () => this._refresh()));
         });
 
         // Add buttons

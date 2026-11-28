@@ -449,7 +449,9 @@ var DatevExport = (function () {
             // und der Steuerberater bucht zu wenig Betriebsausgabe.
             var ek = (parseFloat(p.einkaufspreis) || 0) * (parseInt(p.anzahl) || 1);
             if (ek <= 0) return;
-            var ustSatz = parseInt(p.ustSatz != null ? p.ustSatz : 19);
+            // Ohne Satz ('unklar') kein Vorsteuerkonto: Wareneingang ohne Steuer, wie
+            // Vorsteuer._calcFromPurchases (Entscheidung User 2026-11-28, vorher 19 %-Fallback)
+            var ustSatz = EinkaufUst.satz(p);
             var warenKonto;
             if (ustSatz === 19)      warenKonto = accounts.waren_19;
             else if (ustSatz === 7)  warenKonto = accounts.waren_7;

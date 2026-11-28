@@ -4,7 +4,7 @@
 'use strict';
 const assert = require('assert');
 const { ladeModule } = require('./_lade-module');
-const ctx = ladeModule(['js/import-kern.js', 'js/import-lager.js', 'js/import-excel-vorlage.js']);
+const ctx = ladeModule(['js/einkauf-ust.js', 'js/import-kern.js', 'js/import-lager.js', 'js/import-excel-vorlage.js']);
 const X = ctx.ExcelVorlageImport;
 
 let fail = 0;

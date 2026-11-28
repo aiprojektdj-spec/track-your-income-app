@@ -844,9 +844,9 @@ const GbR = {
         const wareneinkauf = purchases.filter(p => !p.eigenbeleg_id).reduce((sum, p) => {
             const brutto = (parseFloat(p.einkaufspreis) || 0) * (parseInt(p.anzahl) || 1);
             if (!isRegel) return sum + brutto;
-            const rateRaw = (p.ustSatz != null && p.ustSatz !== '') ? parseFloat(p.ustSatz) : 19;
-            const rate = isNaN(rateRaw) ? 19 : rateRaw;
-            return sum + brutto / (1 + rate / 100);
+            // ohne Satz keine Vorsteuer: brutto ist Aufwand (EinkaufUst, Entscheidung User 2026-11-28)
+            const rate = EinkaufUst.satz(p);
+            return sum + (rate === 'unklar' ? brutto : brutto / (1 + rate / 100));
         }, 0);
         // Versand/Plattform/Fahrt/Material: keine Satz-Info je Posten gespeichert → pauschal 19% netten (wie euer.js vstOther)
         const versandkosten = sales.reduce((sum, s) =>

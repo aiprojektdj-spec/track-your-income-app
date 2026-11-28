@@ -3,7 +3,7 @@
 // vorlagen/stackr-lager-vorlage.csv wird von import-formate.html verlinkt (ohne JavaScript).
 // Sie muss byte-genau dem entsprechen, was LagerImport.vorlageCsv() im Dialog „Excel-Import“
 // liefert (BOM, Semikolon, CRLF). Aendert sich die Funktion, die Datei neu erzeugen:
-//   node -e "const c=require('./test/_lade-module').ladeModule(['js/import-kern.js','js/import-lager.js']);require('fs').writeFileSync('vorlagen/stackr-lager-vorlage.csv',c.LagerImport.vorlageCsv(),'utf8')"
+//   node -e "const c=require('./test/_lade-module').ladeModule(['js/einkauf-ust.js','js/import-kern.js','js/import-lager.js']);require('fs').writeFileSync('vorlagen/stackr-lager-vorlage.csv',c.LagerImport.vorlageCsv(),'utf8')"
 // =============================================================================
 'use strict';
 const fs = require('fs');

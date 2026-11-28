@@ -2833,7 +2833,7 @@ const App = {
                         const nichtText = nicht ? ` (${nicht} Zeilen nicht importiert)` : '';
                         if (statusEl) statusEl.innerHTML = (ablehnText ? `<span style="color:var(--warning);">${Utils.escapeHtml(ablehnText)}</span><br>` : '')
                             + `<span style="color:var(--success);">Importiert: ${msg}${nichtText}</span>`;
-                        if (nicht) LagerImport.zeigeBericht('Excel-Import – Ergebnis', bericht, `Importiert: ${msg}`);
+                        if (nicht || LagerImport.hinweise(bericht).length) LagerImport.zeigeBericht('Excel-Import – Ergebnis', bericht, `Importiert: ${msg}`);
                         else this.closeModal();
                         Utils.showToast(`Import abgeschlossen: ${msg}`, ablehnText ? 'warning' : 'success');
                         // Kurze Verzögerung dann View aktualisieren

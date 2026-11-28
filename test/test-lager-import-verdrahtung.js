@@ -32,10 +32,10 @@ function welt(store) {
     const document = { getElementById: get, querySelectorAll: () => [] };
     const Utils = { downloadFile: (inhalt, name) => downloads.push({ inhalt, name }), showToast: (m, t) => toasts.push([t, m]), escapeHtml: s => String(s == null ? '' : s), formatCurrency: n => String(n) };
     const App = { closeModal() { modale.push('zu'); }, showModal: (titel, body) => modale.push({ titel, body }) };
-    const kern = ladeModule(['js/import-kern.js', 'js/import-lager.js'], { document, Utils, App });
+    const kern = ladeModule(['js/einkauf-ust.js', 'js/import-kern.js', 'js/import-lager.js'], { document, Utils, App });
     const ctx = vm.createContext({
         console, Math, Date, JSON, Set, Map, Promise, setTimeout,
-        ImportKern: kern.ImportKern, LagerImport: kern.LagerImport,
+        ImportKern: kern.ImportKern, LagerImport: kern.LagerImport, EinkaufUst: kern.EinkaufUst,
         document, Utils, Store: store, App, Lager: { _filters: {} }, renderPage() {}, confirm: () => true,
         window: {}
     });

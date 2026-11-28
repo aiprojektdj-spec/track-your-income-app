@@ -23,6 +23,7 @@
         'js/dashboard.js',
         'js/eigenbeleg-status.js',
         'js/import-kern.js',
+        'js/einkauf-ust.js',
         'js/import-lager.js',
         'js/import-buchungen.js',
         'js/import-ausgaben.js',

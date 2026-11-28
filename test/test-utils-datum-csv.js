@@ -51,6 +51,28 @@ check("'29.02.2027' (kein Schaltjahr) -> ''", pd('29.02.2027') === '');
 check("'29.02.2100' (durch 100 teilbar, kein Schaltjahr) -> ''", pd('29.02.2100') === '');
 check("'31.12.2026' -> 2026-12-31", pd('31.12.2026') === '2026-12-31');
 
+// getDateInputValue: nie den Anzeigetext, nie ein ungueltiges Datum zurueckgeben.
+// Stub-Dokument mit einem Feld je Fall (das sichtbare Feld traegt die ID, s. _convertDateInput).
+const felder = {
+    nativ: { value: '2026-04-19' },       // type="date"
+    nativLeer: { value: '' },             // type="date", Browser meldet ungueltig als ''
+    text: { value: '19.04.2026' },        // Ersatzweg: Text-Feld TT.MM.JJJJ
+    textKurz: { value: '19.04.26' },
+    textUnmoeglich: { value: '31.02.2026' },
+    textMuell: { value: 'abc' },
+};
+const UD = ladeModule(['js/utils.js'], { document: {
+    readyState: 'loading', addEventListener() {},   // Label-Observer beim Laden nicht starten
+    getElementById: id => felder[id] || null } }).Utils;
+const gv = id => UD.getDateInputValue(id);
+check("getDateInputValue: type=date ISO bleibt", gv('nativ') === '2026-04-19');
+check("getDateInputValue: leeres Feld -> ''", gv('nativLeer') === '');
+check("getDateInputValue: Text 'TT.MM.JJJJ' -> ISO statt Anzeigetext", gv('text') === '2026-04-19');
+check("getDateInputValue: '19.04.26' -> ''", gv('textKurz') === '');
+check("getDateInputValue: '31.02.2026' -> ''", gv('textUnmoeglich') === '');
+check("getDateInputValue: 'abc' -> ''", gv('textMuell') === '');
+check("getDateInputValue: unbekannte ID -> ''", gv('gibtsnicht') === '');
+
 // ── 2) toISODate: Lokalzeit, nicht UTC ─────────────────────────────────────────
 check('Neujahr 00:30 Berlin -> 2026-01-01 (UTC waere 2025-12-31)', U.toISODate(new Date(2026, 0, 1, 0, 30)) === '2026-01-01');
 check('Silvester 23:59 Berlin -> 2026-12-31', U.toISODate(new Date(2026, 11, 31, 23, 59)) === '2026-12-31');

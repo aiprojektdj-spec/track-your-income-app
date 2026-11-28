@@ -203,12 +203,14 @@ const Utils = {
         }
     },
 
-    // Liest ISO-Wert aus einem Datumsfeld (type="date" gibt bereits ISO zurück)
+    // Liest ISO-Wert aus einem Datumsfeld. type="date" liefert bereits YYYY-MM-DD; das
+    // Text-Feld aus _convertDateInput (Ersatzweg ohne Flatpickr) trägt die ID und liefert
+    // "TT.MM.JJJJ". Beides läuft durch parseDateInput: ungültig → '', damit die
+    // Pflichtfeld-Prüfung des Aufrufers greift und nie der Anzeigetext gespeichert wird.
     getDateInputValue(id) {
         const el = document.getElementById(id);
         if (!el) return '';
-        // type="date" → Wert ist bereits YYYY-MM-DD; text-fallback über parseDateInput
-        return el.value || '';
+        return this.parseDateInput(el.value || '');
     },
 
     // Nettoerlös eines Verkaufs: was nach Plattformgebühr und Porto beim Verkäufer bleibt.

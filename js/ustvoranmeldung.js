@@ -519,9 +519,9 @@ const UstVoranmeldung = {
         } else {
             // Fallback ohne Vorsteuer-Modul: nur Einkäufe + Ausgaben (kein §13b/IG-Erwerb erfassbar)
             purchases.forEach(p => {
-                const rateRaw = (p.ustSatz != null && p.ustSatz !== '') ? parseFloat(p.ustSatz) : 19;
-                const rate = isNaN(rateRaw) ? 19 : rateRaw;
-                if (rate === 0) return;
+                // ohne Satz keine Vorsteuer, wie Vorsteuer._calcFromPurchases (Entscheidung User 2026-11-28)
+                const rate = EinkaufUst.satz(p);
+                if (rate === 'unklar' || rate === 0) return;
                 const brutto = (parseFloat(p.einkaufspreis) || 0) * (parseInt(p.anzahl) || 1);
                 vorsteuerEinkaufAusgaben += brutto - (brutto / (1 + rate / 100));
             });

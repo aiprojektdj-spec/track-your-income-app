@@ -144,13 +144,16 @@ const SteuerBerechnung = {
         return { netto, ust };
     },
 
-    // Wareneinkauf/-einsatz: Satz je Einkauf (ustSatz), 0% gültig (Privatankauf ohne Vorsteuer).
+    // Wareneinkauf/-einsatz: Satz je Einkauf (EinkaufUst.satz), 0% gültig (Privatankauf ohne
+    // Vorsteuer). Ohne Satz ('unklar') keine Vorsteuer: netto = brutto, der volle Betrag ist
+    // Aufwand (Entscheidung User 2026-11-28, vorher 19 %-Fallback) — gleiche Regel wie js/vorsteuer.js.
     nettoPurchases(purchases) {
         let brutto = 0, netto = 0;
         (purchases || []).forEach(p => {
             const b = (parseFloat(p.einkaufspreis) || 0) * (parseInt(p.anzahl) || 1);
+            const satz = EinkaufUst.satz(p);
             brutto += b;
-            netto += this.nettoAusBrutto(b, p.ustSatz).netto;
+            netto += satz === 'unklar' ? b : this.nettoAusBrutto(b, satz).netto;
         });
         return { brutto, netto, ust: brutto - netto };
     },

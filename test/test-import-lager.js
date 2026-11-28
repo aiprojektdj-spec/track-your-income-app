@@ -3,7 +3,7 @@
 'use strict';
 const assert = require('assert');
 const { ladeModule } = require('./_lade-module');
-const ctx = ladeModule(['js/import-kern.js', 'js/import-lager.js']);
+const ctx = ladeModule(['js/einkauf-ust.js', 'js/import-kern.js', 'js/import-lager.js']);
 const { ImportKern: K, LagerImport: L } = ctx;
 
 // Arrays stammen aus dem vm-Kontext: ueber JSON vergleichen statt deepStrictEqual
@@ -168,7 +168,7 @@ check('gebuehrAusAngaben: Prozent vor EUR, EUR gerundet auf 2 Stellen, +-1 Cent 
 check('gebuehrAusFeld: Einheit EUR rechnet um, % bleibt, ohne Einheitenfeld = Prozent', () => {
     const felder = { g: { value: '1,25'.replace(',', '.') }, g_einheit: { value: 'eur' } };
     const doc = { getElementById: id => felder[id] || null };
-    const L2 = ladeModule(['js/import-kern.js', 'js/import-lager.js'], { document: doc }).LagerImport;
+    const L2 = ladeModule(['js/einkauf-ust.js', 'js/import-kern.js', 'js/import-lager.js'], { document: doc }).LagerImport;
     assert.strictEqual(L2.gebuehrAusFeld('g', 25, 3.9), 4.33);
     felder.g_einheit.value = 'pct';
     assert.strictEqual(L2.gebuehrAusFeld('g', 25, 3.9), 1.25);
@@ -186,13 +186,14 @@ check('Excel-Vorlage (app.js): EUR-Gebuehr ist die letzte, optionale Spalte; Imp
     assert.ok(src.includes('ExcelVorlageImport'));
 });
 
-check('Vorlage: BOM, Semikolon, 22 Spalten in Kopf und Beispielzeilen', () => {
+check('Vorlage: BOM, Semikolon, 23 Spalten in Kopf und Beispielzeilen (USt-Satz zuletzt)', () => {
     const t = L.vorlageCsv();
     assert.strictEqual(t.charCodeAt(0), 0xFEFF);
     const zeilen = t.slice(1).split('\r\n').filter(Boolean);
     assert.strictEqual(zeilen.length, 3);
-    zeilen.forEach(z => assert.strictEqual(z.split(';').length, 22));
+    zeilen.forEach(z => assert.strictEqual(z.split(';').length, 23));
     assert.strictEqual(zeilen[0].split(';')[5], 'Größe');
+    assert.strictEqual(zeilen[0].split(';')[22], 'USt-Satz');
 });
 
 // ── Verkaeufe ──

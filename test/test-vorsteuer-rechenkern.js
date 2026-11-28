@@ -23,9 +23,10 @@ const Store = {
     set: (k, v) => { daten[k] = v; },
     getPurchases: () => daten.purchases,
     getExpenses: () => daten.ausgaben,
-    getSettings: () => daten.settings
+    getSettings: () => daten.settings,
+    isPeriodLocked: d => !!daten.gesperrtBis && String(d) <= daten.gesperrtBis
 };
-const ctx = ladeModule(['js/utils.js', 'js/vorsteuer.js'], { Store, document: undefined });
+const ctx = ladeModule(['js/einkauf-ust.js', 'js/utils.js', 'js/vorsteuer.js'], { Store, document: undefined });
 const V = ctx.Vorsteuer;
 const JAHR = ['2026-01-01', '2026-12-31'];
 
@@ -40,9 +41,11 @@ daten.purchases = [
     { datum: '2026-02-06', einkaufspreis: 59.5 }                              // ohne Satz/Menge
 ];
 let p = V._calcFromPurchases(...JAHR);
-// Der Einkauf ohne Satz faellt bewusst auf 19 % (anders als bei Ausgaben, s. Bericht) -> 9,5
-check('Einkauf: vst19 = 19 + 38 + 9,5 = 66,5 (Menge zaehlt, ohne anzahl = 1)', p.vst19 === 66.5);
-check('Einkauf: netto19 = 100 + 200 + 50 = 350', p.netto19 === 350);
+// Einkauf ohne Satz = unklar, keine Vorsteuer — wie bei Ausgaben (Entscheidung User 2026-11-28;
+// bis dahin hielt dieser Test absichtlich den 19 %-Fallback fest: 66,5 / 350)
+check('Einkauf: vst19 = 19 + 38 = 57 (ohne Satz keine VSt, Menge zaehlt)', p.vst19 === 57);
+check('Einkauf: netto19 = 100 + 200 = 300', p.netto19 === 300);
+check('Einkauf: ohne Satz -> unklarCount 1, unklarBetrag 59,5 (ohne anzahl = 1)', p.unklarCount === 1 && p.unklarBetrag === 59.5);
 check('Einkauf: vst7 = 7', p.vst7 === 7);
 check('Einkauf: netto7 = 100', p.netto7 === 100);
 check('Einkauf: count = 5 (storniert und Vorjahr raus, 0 %-Ankauf zaehlt mit)', p.count === 5);
@@ -51,9 +54,18 @@ check('Einkauf: count = 5 (storniert und Vorjahr raus, 0 %-Ankauf zaehlt mit)', 
 daten.purchases = [{ datum: '2026-03-01', einkaufspreis: 119, anzahl: 1, ustSatz: '0' }];
 p = V._calcFromPurchases(...JAHR);
 check("Einkauf: ustSatz '0' -> keine Vorsteuer", p.vst19 === 0 && p.vst7 === 0);
-// kaputter Satz -> 19
+// kaputter Satz -> unklar, nie raten (wie Vorsteuer._expenseUstRaw)
 daten.purchases = [{ datum: '2026-03-01', einkaufspreis: 119, anzahl: 1, ustSatz: 'abc' }];
-check("Einkauf: ustSatz 'abc' -> 19 % (19)", V._calcFromPurchases(...JAHR).vst19 === 19);
+p = V._calcFromPurchases(...JAHR);
+check("Einkauf: ustSatz 'abc' -> unklar, 0 Vorsteuer", p.vst19 === 0 && p.vst7 === 0 && p.unklarCount === 1 && p.unklarBetrag === 119);
+// leerer String und null ebenso unklar
+daten.purchases = [{ datum: '2026-03-01', einkaufspreis: 119, ustSatz: '' }, { datum: '2026-03-02', einkaufspreis: 238, ustSatz: null }];
+p = V._calcFromPurchases(...JAHR);
+check("Einkauf: ustSatz '' und null -> unklar (2 Stueck, 357 €)", p.vst19 === 0 && p.unklarCount === 2 && p.unklarBetrag === 357);
+// Sammel-Einkauf aus dem Lager: mwst_satz zaehlt, wenn ustSatz fehlt
+daten.purchases = [{ datum: '2026-03-01', einkaufspreis: 119, mwst_satz: 19 }, { datum: '2026-03-02', einkaufspreis: 50, mwst_satz: 0 }];
+p = V._calcFromPurchases(...JAHR);
+check('Einkauf: Bulk mwst_satz 19 -> VSt 19, mwst_satz 0 -> keine, nichts unklar', p.vst19 === 19 && p.unklarCount === 0);
 
 // Kleinunternehmer-Zeitraum: SteuerStatus.istRegel false -> nicht in der Vorsteuer
 daten.purchases = [
@@ -144,5 +156,37 @@ check('Zeitraum: Februar 2028 (Schaltjahr) endet am 29.', V._periodEnd(2028, 1) 
 check('Zeitraum: April endet am 30.', V._periodEnd(2026, 3) === '2026-04-30');
 check('Zeitraum: Dezember endet am 31.', V._periodEnd(2026, 11) === '2026-12-31');
 check('Zeitraum: Monat 0 ist nicht "kein Monat" (endet 2026-01-31)', V._periodEnd(2026, 0) === '2026-01-31');
+
+// ── 7) Altdaten-Hinweis: Einkaeufe ohne Satz (Entscheidung User 2026-11-28: Hinweis + Liste) ──
+daten.settings = {};
+daten.gesperrtBis = '2025-12-31';
+daten.purchases = [
+    { id: 'a', datum: '2026-04-02', einkaufspreis: 20, anzahl: 3, marke: 'Nike', beschreibung: 'Jacke', artikelNr: '2026-001' }, // 60 €
+    { id: 'b', datum: '2025-11-10', einkaufspreis: 119, beschreibung: 'Altbestand' },     // festgeschrieben
+    { id: 'c', datum: '2026-04-03', einkaufspreis: 50, ustSatz: 19 },                    // hat Satz
+    { id: 'd', datum: '2026-04-04', einkaufspreis: 50, ustSatz: 0 },                     // 0 % ist ein Satz
+    { id: 'e', datum: '2026-04-05', einkaufspreis: 70, storniert: true },                // storniert
+    { id: 'f', datum: '2026-04-06', einkaufspreis: 30, ku: true },                       // KU-Zeitraum
+    { id: 'g', datum: '2026-04-07', einkaufspreis: 40, mwst_satz: 7 }                    // Bulk mit Satz
+];
+ctx.SteuerStatus = { istRegel: r => !r.ku };
+let liste = V._ohneSatzListe();
+check('Altdaten: 2 Einkaeufe ohne Satz (Satz/0 %/storniert/KU/Bulk-Satz zaehlen nicht)', liste.length === 2);
+check('Altdaten: nach Datum sortiert, aeltester zuerst', liste[0].id === 'b' && liste[1].id === 'a');
+check('Altdaten: Betrag mit Menge (20 x 3 = 60)', liste[1].betrag === 60);
+check('Altdaten: Artikeltext aus Nr, Marke, Beschreibung', liste[1].artikel === '2026-001 · Nike · Jacke');
+check('Altdaten: festgeschrieben markiert, offener nicht', liste[0].gesperrt === true && liste[1].gesperrt === false);
+delete ctx.SteuerStatus;
+check('Altdaten: ohne SteuerStatus zaehlt auch der KU-Einkauf (3)', V._ohneSatzListe().length === 3);
+ctx.SteuerStatus = { istRegel: r => !r.ku };
+// Hinweis-HTML: Anzahl, Hinweis auf berichtigte UVA, Knopf nur fuer offene Zeitraeume
+ctx.Buchungen = { _showEditModal() {} };
+const html = V._renderOhneSatzHinweis();
+check('Hinweis: Ueberschrift nennt 2 Einkaeufe ohne USt-Satz', html.includes('2 Einkäufe ohne USt-Satz, dadurch keine Vorsteuer'));
+check('Hinweis: festgeschriebener Zeitraum -> berichtigte UVA', html.includes('1 davon in festgeschriebenen Zeiträumen') && html.includes('berichtigter UVA'));
+check('Hinweis: genau 1 Bearbeiten-Knopf (fuer den offenen Einkauf a)', (html.match(/vst-ohnesatz-edit/g) || []).length === 1 && html.includes('data-purchase-id="a"'));
+daten.purchases = [{ id: 'c', datum: '2026-04-03', einkaufspreis: 50, ustSatz: 19 }];
+check('Hinweis: ohne betroffene Einkaeufe leer', V._renderOhneSatzHinweis() === '');
+delete ctx.SteuerStatus; delete ctx.Buchungen; daten.gesperrtBis = null;
 
 console.log('\n' + pass + '/' + total + ' Tests bestanden ' + (pass === total ? '✅' : '❌'));

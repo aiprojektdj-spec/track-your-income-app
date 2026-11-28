@@ -731,6 +731,7 @@ function openNeuArtikelModal() {
                     <input type="number" step="0.01" min="0" class="form-input" id="neu_preis"
                            placeholder="0,00" style="font-size:18px;font-weight:700;">
                 </div>
+                ${EinkaufUst.feldHtml('neu_ustSatz', '', Utils.todayISO())}
                 <div class="form-group">
                     <label class="form-label">Einkaufsquelle</label>
                     <select class="form-select" id="neu_quelle">
@@ -877,6 +878,22 @@ function openNeuArtikelModal() {
             return;
         }
 
+        // USt-Satz: Pflichtfeld bei Regelbesteuerung (Entscheidung User 2026-11-28). §25a-Ware ist
+        // per Definition ohne Vorsteuer erworben: ohne Wahl gilt dort 0 %, ein Satz > 0 widerspricht.
+        const differenz = !!(neuDiffCheckbox && neuDiffCheckbox.checked);
+        let ustSatz = EinkaufUst.ausFeld('neu_ustSatz');
+        if (differenz && ustSatz > 0) {
+            Utils.showToast('Differenzbesteuert heißt ohne Vorsteuer: bitte 0 % wählen', 'warning');
+            document.getElementById('neu_ustSatz')?.focus();
+            return;
+        }
+        if (differenz && ustSatz == null) ustSatz = 0;
+        if (ustSatz === null && EinkaufUst.pflicht(datum)) {
+            Utils.showToast('Bitte den USt-Satz der Rechnung wählen (bei Privatkauf 0 %)', 'warning');
+            document.getElementById('neu_ustSatz')?.focus();
+            return;
+        }
+
         const quelle = document.getElementById('neu_quelle').value;
         if (marke) Store.addBrand(marke);
         Store.addEinkaufsquelle(quelle);
@@ -930,6 +947,7 @@ function openNeuArtikelModal() {
         };
         if (neuFotoBase64) purchase.foto = neuFotoBase64;
         if (artikelNr) purchase.artikelNr = artikelNr;
+        if (ustSatz != null) purchase.ustSatz = ustSatz;
 
         Store.savePurchase(purchase);
         App.closeModal();
@@ -1666,6 +1684,8 @@ function _saveBulkArtikel() {
                         einkaufspreis:      bruttoPerStk,      // Brutto (was ins Lager kommt)
                         einkaufspreis_netto: nettoPerStk,      // Netto gespeichert für Transparenz
                         mwst_satz:          mwstSatz,
+                        // gleicher Satz als ustSatz fuer Vorsteuer/UVA (EinkaufUst); eigener %-Wert ausser 19/7/0 bleibt unklar
+                        ustSatz:            EinkaufUst.norm(mwstSatz),
                         versandanteil:      Math.round(versandPerStk * 100) / 100,
                         anzahl:             1,
                         einkaufsquelle:     quelle,
@@ -1755,6 +1775,8 @@ const ExcelImport = {
             einkaufspreis:find('ek', 'ek-preis', 'einkauf', 'einkaufspreis', 'einkaufskosten', 'preis', 'price', 'cost', 'kaufpreis'),
             quelle:       find('wo', 'quelle', 'source', 'einkaufsquelle', 'händler', 'haendler', 'shop', 'laden'),
             anzahl:       find('anzahl', 'menge', 'quantity', 'qty', 'stück', 'stueck'),
+            // Pflichtfeld seit 2026-11-28; fehlt die Spalte, kommt jede Zeile als „unklar“ mit Hinweis
+            ustSatz:      find('ust-satz', 'ustsatz', 'ust', 'ust %', 'ust-satz %', 'mwst', 'mwst-satz', 'mwstsatz', 'mwst %', 'steuersatz', 'vat', 'vat rate', 'tax rate'),
             verkaufspreis:find('verkauf', 'verkaufspreis', 'vk', 'vk-preis', 'sale', 'sold', 'erlös', 'erloes', 'umsatz'),
             verkaufsdatum:find('verkaufsdatum', 'verkaufdatum', 'vk-datum', 'sale date', 'saledate', 'sold date'),
             verkaufswo:   find('wo2', 'wohin', 'sold to'),
@@ -1980,7 +2002,8 @@ const ExcelImport = {
             { key: 'lagerFach',         label: 'Lagerort: Fach',         required: false },
             { key: 'warenkategorie',    label: 'Warenkategorie',         required: false },
             { key: 'tags',              label: 'Tags (Komma-getrennt)',  required: false },
-            { key: 'notizen',           label: 'Notizen',                required: false }
+            { key: 'notizen',           label: 'Notizen',                required: false },
+            { key: 'ustSatz',           label: 'USt-Satz (19/7/0)',      required: false }
         ];
         const opts = ['<option value="">— nicht zuordnen —</option>',
                       ...this._columns.map(c => `<option value="${Utils.escapeHtml(c)}">${Utils.escapeHtml(c)}</option>`)].join('');
@@ -2038,7 +2061,8 @@ const ExcelImport = {
             quelle: (el('excelQuelle') || {}).value || '',
             nummern: this._nummern,
             bestand: Store.getAllPurchasesRaw ? Store.getAllPurchasesRaw() : [],
-            gesperrt: d => Store.isPeriodLocked(d)
+            gesperrt: d => Store.isPeriodLocked(d),
+            ustPflicht: d => EinkaufUst.pflicht(d)
         });
         return this._erg;
     },
@@ -2159,6 +2183,7 @@ const ExcelImport = {
                         tags:          row.tags.slice(),
                         notizen:       row.notizen
                     };
+                    if (row.ustSatz !== undefined) record.ustSatz = row.ustSatz;
                     // EINDEUTIGE ID vergeben (sonst kollidieren UI-Selektionen)
                     record.id = Store.generateId();
                     record.createdAt = new Date().toISOString();
@@ -2215,7 +2240,7 @@ const ExcelImport = {
                 Store._addAuditEntriesBatch(auditItems);
             }
 
-            const bericht = erg.fehler.length > 0 || dublettenOffen > 0;
+            const bericht = erg.fehler.length > 0 || dublettenOffen > 0 || LagerImport.hinweise(erg).length > 0;
             if (bericht) LagerImport.zeigeBericht('Import-Ergebnis', erg, `${totalToCreate} Artikel importiert${soldToCreate > 0 ? ` (${soldToCreate} als verkauft)` : ''}`);
             else App.closeModal();
             Utils.showToast(`${totalToCreate} Artikel aus Excel importiert${soldToCreate > 0 ? ` · ${soldToCreate} als verkauft` : ''}${skipped > 0 ? ` · ${skipped} übersprungen` : ''}`, 'success');

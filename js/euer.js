@@ -411,8 +411,9 @@ const Euer = {
         const abzugsfaehig = wareneinkauf + versandkosten + plattformgebuehren + fahrtkosten + materialEinkauf + sonstigeAusgaben + eigenbelegeAusgaben + afaKosten + anlagenRestbuchwert + vorsteuerManuell - nichtAbziehbar - privatAnteil;
 
         // ── Vorsteuer: tatsächlicher USt-Satz pro Einkauf (Fix: war pauschal /1.19) ──
-        // Purchases können jetzt ustSatz = 19 | 7 | 0 tragen.
-        // Fallback: 19% wenn kein ustSatz gespeichert (Altdaten-Kompatibilität).
+        // Purchases tragen ustSatz = 19 | 7 | 0 (EinkaufUst.satz). Ohne Satz: keine Vorsteuer,
+        // brutto bleibt Aufwand (Entscheidung User 2026-11-28; vorher 19 %-Fallback).
+        // Gerechnet in SteuerBerechnung.nettoPurchases.
         const vorsteuerTeile = (() => {
             // Einkäufe: nach tatsächlichem Satz gewichtet (gleiches Set wie bisher — periodPurchases
             // ist bereits ohne storniert, der zusätzliche Filter hier ist ein No-Op, aber bewusst

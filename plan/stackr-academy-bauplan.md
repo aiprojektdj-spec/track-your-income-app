@@ -33,6 +33,9 @@ Dateibesitz: `vercel.json` nur academy-seiten. Importcode (`js/import-*.js`, `js
 - Bonus: Einmal-Plan mit 6-Monats-Ablauf + fester Code daran gebunden (User, 2026-11-27; kurz davor Promo-Code 6 Monate genannt, dann korrigiert).
 - Kein `Disallow` in robots.txt für die noindex-Seiten (sonst sieht Google das noindex nicht).
 
+- 2026-11-28 (User): Affiliate-Provision 30 % für die drei Kursprodukte einschalten (**noch nicht umgesetzt**, Whop-Dashboard lud nicht). Kursinhalte zunächst als Textlektionen, Videos später (Session vorgeschlagen). Excel-Vorlage-Import testet der User selbst in einer Testfirma (Testdatei: `output/academy/`, lokal).
+- 2026-11-28: Kursdoku `kurs/stackr-integration.md` und `prompts/99-stackr-bruecke.md` auf Stackr origin/master gebracht (Kursprojekt, nicht committet). Rechts-Session erstellt Anwalt-Paket in `kurs/recht/` (teilweise fertig).
+
 ## Fragen an den User (offen)
 
 0. ~~Branches mergen~~ erledigt 2026-11-27 (474fa0b, eb022d9, 38c347e); von einer anderen Session mit gepusht, live mit noindex seit 2026-11-27 (geprüft 2026-11-28: CSP, noindex, nicht in sitemap). Test-Code TEST_BONUS_PRUEFUNG: kein aktiver Code mehr im Kurs-Business (geprüft 2026-11-28).

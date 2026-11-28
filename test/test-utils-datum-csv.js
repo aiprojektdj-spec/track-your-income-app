@@ -4,8 +4,9 @@
 // Lokalzeit-Fix in toISODate (kein toISOString, sonst Vortag vor 1/2 Uhr nachts) auch in der
 // CI unter UTC greifbar ist.
 //
-// bekannt(): dokumentiert einen gefundenen, noch nicht behobenen Fehler. Laesst den Lauf NICHT
-// scheitern, meldet aber, sobald der Fehler behoben ist — dann in check() umwandeln.
+// Die drei frueheren "bekannten Funde" (zweistelliges Jahr, 31.02., mehrzeiliges CSV-Feld) sind
+// seit 2026-11-28 behoben und hier strikte Checks. Entscheidung des Users: zweistellige Jahre und
+// unmoegliche Daten werden abgelehnt (''), das Datumsfeld zeigt dann den roten Rahmen.
 'use strict';
 process.env.TZ = 'Europe/Berlin';
 const { ladeModule } = require('./_lade-module');
@@ -15,10 +16,6 @@ function check(name, cond) {
     total++;
     if (cond) { pass++; console.log('✓ ' + name); }
     else { console.error('✗ FAIL ' + name); process.exitCode = 1; }
-}
-function bekannt(name, istKorrekt) {
-    if (istKorrekt) console.log('✓ (Fund behoben, bekannt() -> check() umstellen) ' + name);
-    else console.log('⚠ BEKANNTER FUND ' + name);
 }
 
 const U = ladeModule(['js/utils.js'], { document: undefined }).Utils;
@@ -37,12 +34,22 @@ check("'01.12.2026' -> 2026-12-01 (nicht 2026-01-12)", pd('01.12.2026') === '202
 check("'19.04' (ohne Jahr) -> ''", pd('19.04') === '');
 check("'abc' -> ''", pd('abc') === '');
 check("'' / null -> ''", pd('') === '' && pd(null) === '');
-// Fund: zweistelliges Jahr wird zum Jahr 0026 statt 2026 (js/utils.js:145-151).
-// Erreichbar: das Datumsfeld formatiert die Eingabe "190426" zu "19.04.26", _finishDate
-// zeigt dann "19.04.0026" ohne roten Rahmen an.
-bekannt("'19.04.26' -> 2026-04-19 (ist: " + pd('19.04.26') + ')', pd('19.04.26') === '2026-04-19');
-// Fund: keine Plausibilitaetspruefung, 31.02. wird als ISO-Datum durchgereicht.
-bekannt("'31.02.2026' -> '' (ist: " + pd('31.02.2026') + ')', pd('31.02.2026') === '');
+// Zweistelliges Jahr: frueher still '0026-04-19'. Erreichbar ueber das Datumsfeld, das "190426"
+// zu "19.04.26" formatiert. Jetzt abgelehnt -> roter Rahmen in _finishDate.
+check("'19.04.26' (zweistelliges Jahr) -> ''", pd('19.04.26') === '');
+check("'190426' (6 Ziffern) -> ''", pd('190426') === '');
+check("'19/4/26' -> ''", pd('19/4/26') === '');
+check("'26-04-19' (ISO-artig, zweistelliges Jahr) -> ''", pd('26-04-19') === '');
+check("'19.04.2026' (vierstelliges Jahr) bleibt gueltig", pd('19.04.2026') === '2026-04-19');
+// Unmoegliche Daten: Pruefung ueber ein lokales Date-Objekt.
+check("'31.02.2026' -> ''", pd('31.02.2026') === '');
+check("'2026-02-31' (ISO) -> ''", pd('2026-02-31') === '');
+check("'31042026' (31. April, nur Ziffern) -> ''", pd('31042026') === '');
+check("'00.01.2026' / '01.13.2026' -> ''", pd('00.01.2026') === '' && pd('01.13.2026') === '');
+check("'29.02.2028' (Schaltjahr) -> 2028-02-29", pd('29.02.2028') === '2028-02-29');
+check("'29.02.2027' (kein Schaltjahr) -> ''", pd('29.02.2027') === '');
+check("'29.02.2100' (durch 100 teilbar, kein Schaltjahr) -> ''", pd('29.02.2100') === '');
+check("'31.12.2026' -> 2026-12-31", pd('31.12.2026') === '2026-12-31');
 
 // ── 2) toISODate: Lokalzeit, nicht UTC ─────────────────────────────────────────
 check('Neujahr 00:30 Berlin -> 2026-01-01 (UTC waere 2025-12-31)', U.toISODate(new Date(2026, 0, 1, 0, 30)) === '2026-01-01');
@@ -68,11 +75,22 @@ check('Trenner aus Kopfzeile: ein ; dort -> ; gilt (Komma bleibt im Feld, Dezima
 r = U.parseCSV('a;b\n1;');
 check('leeres letztes Feld bleibt erhalten', r[1].length === 2 && r[1][1] === '');
 check("leerer Text -> []", U.parseCSV('').length === 0 && U.parseCSV('\n\n').length === 0);
-// Fund: Zeilenumbruch in einem Feld mit Anfuehrungszeichen (RFC 4180) zerreisst den Datensatz,
-// weil vor dem Quote-Parsing an \n gesplittet wird (js/utils.js:475). Trifft z. B. mehrzeilige
-// Beschreibungen aus Excel-Exporten in den Importen (buchungen, import-ausgaben, import-eigenbelege).
+// RFC 4180: Zeilenumbruch in einem Feld mit Anfuehrungszeichen gehoert zum Feld. Frueher wurde
+// vor dem Quote-Parsing an \n gesplittet und der Datensatz zerrissen (Importe in buchungen,
+// import-ausgaben, import-eigenbelege; z. B. mehrzeilige Beschreibungen aus Excel).
 r = U.parseCSV('a;b\n"zeile1\nzeile2";2');
-bekannt('mehrzeiliges Feld in "" bleibt ein Datensatz (ist: ' + JSON.stringify(r) + ')',
-    r.length === 2 && r[1][0] === 'zeile1\nzeile2' && r[1][1] === '2');
+check('mehrzeiliges Feld (LF) in "" bleibt ein Datensatz',
+    r.length === 2 && r[1].length === 2 && r[1][0] === 'zeile1\nzeile2' && r[1][1] === '2');
+r = U.parseCSV('a;b\r\n"zeile1\r\nzeile2";2\r\n3;4\r\n');
+check('mehrzeiliges Feld mit CRLF: Umbruch bleibt im Feld, CRLF trennt Datensaetze',
+    r.length === 3 && r[1][0] === 'zeile1\r\nzeile2' && r[1][1] === '2' && r[2][0] === '3' && r[2][1] === '4');
+r = U.parseCSV('a;b\r\n"Zoll ""24""\r\nund weiter";x\r\n');
+check('"" im mehrzeiligen Feld mit CRLF -> " und ein Datensatz',
+    r.length === 2 && r[1][0] === 'Zoll "24"\r\nund weiter' && r[1][1] === 'x');
+r = U.parseCSV('a,b\n"leer\n\nzeile",2\n\n3,4');
+check('Leerzeile im Feld bleibt, Leerzeile ausserhalb faellt weg',
+    r.length === 3 && r[1][0] === 'leer\n\nzeile' && r[2][0] === '3');
+r = U.parseCSV('a;b\n;\n');
+check('Zeile nur aus Trennern bleibt erhalten (2 leere Felder)', r.length === 2 && r[1].length === 2 && r[1][0] === '');
 
 console.log('\n' + pass + '/' + total + ' Tests bestanden ' + (pass === total ? '✅' : '❌'));

@@ -125,28 +125,32 @@ const Utils = {
     },
 
     // ── Smarte Datumseingabe ─────────────────────────────────────────────────
-    // Parst "19.04.2026", "19 04 2026", "19042026", "2026-04-19" → "2026-04-19"
+    // Parst "19.04.2026", "19 04 2026", "19042026", "2026-04-19" → "2026-04-19".
+    // Ungültig → '' (das Datumsfeld zeigt dann den roten Rahmen aus _finishDate):
+    // zweistellige Jahre ("19.04.26", "190426") und Daten, die es nicht gibt ("31.02.2026").
     parseDateInput(str) {
         if (!str) return '';
         str = str.trim();
-        // ISO bereits: YYYY-MM-DD
-        if (/^\d{4}-\d{2}-\d{2}$/.test(str)) return str;
-        // Nur Ziffern: 8 Stellen → DDMMYYYY
+        let y, m, d;
         const digits = str.replace(/\D/g, '');
-        if (digits.length === 8) {
-            const d = digits.slice(0,2), m = digits.slice(2,4), y = digits.slice(4,8);
-            return `${y}-${m}-${d}`;
-        }
-        // TT.MM.JJJJ / TT MM JJJJ / TT/MM/JJJJ
         const parts = str.split(/[.\s\/\-]+/);
-        if (parts.length === 3) {
-            // Prüfen ob erstes Teil 4-stellig (YYYY) → ISO-ähnlich
-            if (parts[0].length === 4) {
-                return `${parts[0].padStart(4,'0')}-${parts[1].padStart(2,'0')}-${parts[2].padStart(2,'0')}`;
-            }
-            return `${parts[2].padStart(4,'0')}-${parts[1].padStart(2,'0')}-${parts[0].padStart(2,'0')}`;
+        if (parts.length !== 3 && digits.length === 8) {
+            // Nur Ziffern: 8 Stellen → DDMMYYYY
+            d = digits.slice(0, 2); m = digits.slice(2, 4); y = digits.slice(4, 8);
+        } else if (parts.length === 3) {
+            // Erstes Teil 4-stellig → ISO-ähnlich (YYYY-M-D), sonst TT.MM.JJJJ / TT MM JJJJ / TT/MM/JJJJ
+            if (parts[0].length === 4) [y, m, d] = parts;
+            else [d, m, y] = parts;
+        } else {
+            return '';
         }
-        return '';
+        if (!/^\d{4}$/.test(y) || !/^\d{1,2}$/.test(m) || !/^\d{1,2}$/.test(d)) return '';
+        // Plausibilität über ein lokales Date: 31.02. rollt in den März und fällt damit durch.
+        // setFullYear statt Konstruktor, sonst würde ein Jahr < 100 als 19xx gelesen.
+        const dt = new Date(2000, 0, 1);
+        dt.setFullYear(+y, +m - 1, +d);
+        if (dt.getFullYear() !== +y || dt.getMonth() !== +m - 1 || dt.getDate() !== +d) return '';
+        return `${y}-${m.padStart(2, '0')}-${d.padStart(2, '0')}`;
     },
 
     // "2026-04-19" → "19.04.2026"
@@ -199,12 +203,14 @@ const Utils = {
         }
     },
 
-    // Liest ISO-Wert aus einem Datumsfeld (type="date" gibt bereits ISO zurück)
+    // Liest ISO-Wert aus einem Datumsfeld. type="date" liefert bereits YYYY-MM-DD; das
+    // Text-Feld aus _convertDateInput (Ersatzweg ohne Flatpickr) trägt die ID und liefert
+    // "TT.MM.JJJJ". Beides läuft durch parseDateInput: ungültig → '', damit die
+    // Pflichtfeld-Prüfung des Aufrufers greift und nie der Anzeigetext gespeichert wird.
     getDateInputValue(id) {
         const el = document.getElementById(id);
         if (!el) return '';
-        // type="date" → Wert ist bereits YYYY-MM-DD; text-fallback über parseDateInput
-        return el.value || '';
+        return this.parseDateInput(el.value || '');
     },
 
     // Nettoerlös eines Verkaufs: was nach Plattformgebühr und Porto beim Verkäufer bleibt.
@@ -461,29 +467,37 @@ const Utils = {
         URL.revokeObjectURL(url);
     },
 
+    // CSV nach RFC 4180: Zeilenumbruch (LF oder CRLF) innerhalb von Anführungszeichen gehört
+    // zum Feld, "" ist ein escaptes Anführungszeichen. Trenner ';' wenn die Kopfzeile eins
+    // enthält, sonst ','. Felder werden getrimmt, leere Zeilen (auch nur Leerzeichen) fallen weg.
     parseCSV(text) {
-        const lines = text.split(/\r?\n/).filter(l => l.trim());
-        if (lines.length === 0) return [];
-        const sep = lines[0].includes(';') ? ';' : ',';
-        return lines.map(line => {
-            const result = [];
-            let current = '';
-            let inQuotes = false;
-            for (let i = 0; i < line.length; i++) {
-                const ch = line[i];
-                if (inQuotes) {
-                    if (ch === '"' && line[i + 1] === '"') { current += '"'; i++; }
-                    else if (ch === '"') inQuotes = false;
-                    else current += ch;
-                } else {
-                    if (ch === '"') inQuotes = true;
-                    else if (ch === sep) { result.push(current.trim()); current = ''; }
-                    else current += ch;
-                }
+        const kopf = (text.split(/\r?\n/).find(l => l.trim()) || '');
+        const sep = kopf.includes(';') ? ';' : ',';
+        const rows = [];
+        let row = [], current = '', inQuotes = false, hatInhalt = false;
+        const zeileEnde = () => {
+            row.push(current.trim());
+            if (hatInhalt) rows.push(row);
+            row = []; current = ''; hatInhalt = false;
+        };
+        for (let i = 0; i < text.length; i++) {
+            const ch = text[i];
+            if (inQuotes) {
+                if (ch === '"' && text[i + 1] === '"') { current += '"'; i++; }
+                else if (ch === '"') inQuotes = false;
+                else current += ch;
+            } else if (ch === '"') { inQuotes = true; hatInhalt = true; }
+            else if (ch === sep) { row.push(current.trim()); current = ''; hatInhalt = true; }
+            else if (ch === '\n' || ch === '\r') {
+                if (ch === '\r' && text[i + 1] === '\n') i++;
+                zeileEnde();
+            } else {
+                current += ch;
+                if (ch.trim()) hatInhalt = true;
             }
-            result.push(current.trim());
-            return result;
-        });
+        }
+        zeileEnde();
+        return rows;
     },
 
     // ── aria-live region for screen readers (WCAG 4.1.3) ───────────────────

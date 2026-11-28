@@ -14,7 +14,7 @@ const PasswortDialog = (function () {
         return new Promise(function (resolve) {
             var dlg = document.createElement('dialog');
             dlg.setAttribute('aria-label', 'Passwort eingeben');
-            dlg.style.cssText = 'max-width:420px;width:calc(100% - 32px);padding:20px;border:1px solid var(--border);' +
+            dlg.style.cssText = 'margin:auto;max-width:420px;width:calc(100% - 32px);padding:20px;border:1px solid var(--border);' +
                 'border-radius:12px;background:var(--bg-card, #fff);color:var(--text-primary, inherit);';
 
             var form = document.createElement('form');

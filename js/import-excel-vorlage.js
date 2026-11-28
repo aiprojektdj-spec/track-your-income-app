@@ -26,7 +26,10 @@ const ExcelVorlageImport = (function () {
             { schluessel: 'ekpreis',      titel: 'EK-Preis (€)',       beispiel: '80' },
             { schluessel: 'anzahl',       titel: 'Anzahl',             beispiel: '1' },
             { schluessel: 'einkaufsquelle', titel: 'Einkaufsquelle',   beispiel: 'Privatkauf' },
-            { schluessel: 'notizen',      titel: 'Notizen',            beispiel: '' }
+            { schluessel: 'notizen',      titel: 'Notizen',            beispiel: '' },
+            // Seit 2026-11-28, ganz hinten: aeltere Vorlagen ohne die Spalte bleiben gueltig.
+            // 19, 7 oder 0; fehlt/ungueltig = importiert als unklar (keine Vorsteuer) mit Hinweis.
+            { schluessel: 'ustsatz',      titel: 'USt-Satz (19/7/0)',  beispiel: '0' }
         ],
         verkauf: [
             { schluessel: 'datum',        titel: 'Datum (JJJJ-MM-TT)',   beispiel: '2026-01-20' },
@@ -112,11 +115,13 @@ const ExcelVorlageImport = (function () {
         return { zeilen: zeilen, fehler: fehler };
     }
     function gesperrtFn(opt) { return opt.gesperrt || function () { return false; }; }
+    // USt-Satz-Hinweis nur bei Regelbesteuerung am Kaufdatum (wie LagerImport, s. EinkaufUst.pflicht)
+    function ustPflichtFn(opt) { return opt.ustPflicht || function (d) { return EinkaufUst.pflicht(d); }; }
     function dubl(z, dublette) { z.dublette = dublette; z.importieren = !dublette; return z; }
 
     // ── Einkaeufe ────────────────────────────────────────────────────────────
     function einkaeufe(rows, opt) {
-        var bestand = L._bestandEinkauf(opt.purchases).fp, zaehler = {}, gesperrt = gesperrtFn(opt);
+        var bestand = L._bestandEinkauf(opt.purchases).fp, zaehler = {}, gesperrt = gesperrtFn(opt), ustPflicht = ustPflichtFn(opt);
         return lauf(rows, opt, function (r) {
             var marke = text(r[1]), beschr = text(r[4]);
             var preis = istLeer(r[5]) ? null : K.zahl(r[5], null);
@@ -138,10 +143,11 @@ const ExcelVorlageImport = (function () {
                 notizen: text(r[8]),
                 status: 'verfuegbar'
             };
+            var hinweis = L.ustSatzZeile(purchase, r[9], ustPflicht);
             // Eine Vorlagenzeile ist ein Datensatz (die Anzahl steht im Feld), deshalb +1 je Zeile
             var fp = L.fpEinkauf(d.wert, marke, beschr, purchase.groesse, preis);
             var nr = (zaehler[fp] = (zaehler[fp] || 0) + 1);
-            return dubl({ purchase: purchase, sale: null, label: (marke + ' ' + beschr).trim() + ' · EK ' + eur(preis) }, (bestand[fp] || 0) >= nr);
+            return dubl({ purchase: purchase, sale: null, hinweis: hinweis, label: (marke + ' ' + beschr).trim() + ' · EK ' + eur(preis) }, (bestand[fp] || 0) >= nr);
         });
     }
 
@@ -219,11 +225,12 @@ const ExcelVorlageImport = (function () {
                 else if (n === 'einkauf') cand.einkauf = ci;
                 else if (n === 'verkauf') cand.verkauf = ci;
                 else if (/^wo\d*$/.test(n)) { woSeen++; if (woSeen === 1) cand.quelle = ci; else cand.plattform = ci; }
+                else if (['ustsatz', 'ust', 'mwst', 'mwstsatz', 'steuersatz', 'ustsatz1970'].indexOf(n) > -1) cand.ust = ci;
             });
             if (cand.kaufdatum !== undefined && cand.einkauf !== undefined && cand.verkauf !== undefined) { col = cand; kopfIdx = i; }
         }
         if (!col) return null;
-        var bestand = L._bestandEinkauf(opt.purchases).fp, zaehler = {}, gesperrt = gesperrtFn(opt);
+        var bestand = L._bestandEinkauf(opt.purchases).fp, zaehler = {}, gesperrt = gesperrtFn(opt), ustPflicht = ustPflichtFn(opt);
         var get = function (r, c) { return c === undefined ? '' : r[c]; };
         var o = Object.assign({}, opt, { startZeile: (opt.startZeile || 1) + kopfIdx });
         var erg = lauf(rows.slice(kopfIdx), o, function (r) {
@@ -255,9 +262,10 @@ const ExcelVorlageImport = (function () {
                     notizen: ohneDatum ? 'Verkaufsdatum unbekannt – Kaufdatum übernommen' : ''
                 };
             }
+            var hinweis = L.ustSatzZeile(purchase, get(r, col.ust), ustPflicht);
             var fp = L.fpEinkauf(kd, '', beschr, '', preis);
             var nr = (zaehler[fp] = (zaehler[fp] || 0) + 1);
-            return dubl({ purchase: purchase, sale: sale, label: (beschr || '—') + ' · EK ' + eur(preis) }, (bestand[fp] || 0) >= nr);
+            return dubl({ purchase: purchase, sale: sale, hinweis: hinweis, label: (beschr || '—') + ' · EK ' + eur(preis) }, (bestand[fp] || 0) >= nr);
         });
         erg.zeilen = erg.zeilen.filter(function (z) { return !z.leer; });
         return erg;
@@ -301,7 +309,8 @@ const ExcelVorlageImport = (function () {
         teile.forEach(function (t) {
             t.erg.fehler.forEach(function (f) { fehler.push({ zeile: f.zeile, grund: t.blatt + ': ' + f.grund }); });
             t.erg.zeilen.forEach(function (z) {
-                zeilen.push({ zeile: z.zeile, dublette: z.dublette, importieren: z.importieren, label: t.blatt + ': ' + z.label });
+                zeilen.push({ zeile: z.zeile, dublette: z.dublette, importieren: z.importieren, label: t.blatt + ': ' + z.label,
+                    hinweis: z.hinweis ? t.blatt + ': ' + z.hinweis : '' });
             });
         });
         return { zeilen: zeilen, fehler: fehler };

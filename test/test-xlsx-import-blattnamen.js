@@ -16,7 +16,7 @@ const path = require('path');
 const { ladeModule } = require('./_lade-module');
 
 const SRC = fs.readFileSync(path.join(__dirname, '..', 'js', 'app.js'), 'utf8');
-const X = ladeModule(['js/import-kern.js', 'js/import-lager.js', 'js/import-excel-vorlage.js']).ExcelVorlageImport;
+const X = ladeModule(['js/einkauf-ust.js', 'js/import-kern.js', 'js/import-lager.js', 'js/import-excel-vorlage.js']).ExcelVorlageImport;
 let pass = 0;
 
 // ---------------------------------------------------------------------------

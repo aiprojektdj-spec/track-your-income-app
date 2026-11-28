@@ -139,6 +139,19 @@ früher mit einem Rohdatum wie `08.04.2026` gespeichert wurden, erkennt der Abgl
 **Übersprungen:** „Marke und Beschreibung fehlen“, „EK-Preis fehlt oder ist keine Zahl“, „EK-Preis ist
 negativ“, „Datum fehlt oder ist ungültig“, „Periode festgeschrieben (Kaufdatum …)“.
 
+## Excel-Datenvorlage — Backup & Daten → „Excel-Datei importieren“, Blatt „Einkäufe“
+
+Vorlage: „Excel-Vorlage herunterladen“ im Dialog (`reselling_import_vorlage.xlsx`, Spalten aus
+`ExcelVorlageImport.SPALTEN` in `js/import-excel-vorlage.js`). Spalten des Blatts „Einkäufe“:
+`Datum (JJJJ-MM-TT); Marke; Artikeltyp; Größe; Beschreibung; EK-Preis (€); Anzahl; Einkaufsquelle; Notizen; USt-Satz (19/7/0)`.
+
+| Spalte | Pflicht | Bedeutung |
+|---|---|---|
+| USt-Satz (19/7/0) | nein, aber dringend empfohlen | Seit 2026-11-28, letzte Spalte. `19`, `7` oder `0` (`0` = ohne Vorsteuer, z. B. Privatkauf). Fehlt der Wert oder ist er ungültig, wird die Zeile trotzdem importiert, als „unklar“ ohne Vorsteuer markiert und im Importbericht mit Blatt und Zeile genannt (nur bei Regelbesteuerung). Ältere Vorlagen ohne die Spalte bleiben importierbar. |
+
+Flache Listen (Kaufdatum/Einkauf/Verkauf je Zeile) erkennen eine Spalte `USt-Satz`, `USt`, `MwSt`,
+`MwSt-Satz` oder `Steuersatz` mit derselben Regel.
+
 ## Ausgaben-CSV — Ausgaben → „CSV Import“
 
 Vorlage: Knopf „Vorlage herunterladen (CSV)“ im Dialog (`stackr-ausgaben-vorlage.csv`, eine erfundene

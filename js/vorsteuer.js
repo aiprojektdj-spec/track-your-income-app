@@ -351,31 +351,38 @@ const Vorsteuer = {
     _renderOhneSatzHinweis() {
         const liste = this._ohneSatzListe();
         if (!liste.length) return '';
-        const summe = liste.reduce((a, x) => a + x.betrag, 0);
+        const unklar = liste.filter(x => x.art === 'unklar');
+        const sammel = liste.filter(x => x.art === 'sammel');
+        const summe = unklar.reduce((a, x) => a + x.betrag, 0);
         const gesperrt = liste.filter(x => x.gesperrt).length;
         const kannBearbeiten = typeof Buchungen !== 'undefined' && !!Buchungen._showEditModal;
         return `
         <div class="card" role="alert" style="margin-bottom:16px;padding:14px 16px;border:2px solid var(--warning);">
-            <div style="font-weight:700;font-size:14px;color:var(--warning);margin-bottom:4px;">
-                ${liste.length} ${liste.length === 1 ? 'Einkauf' : 'Einkäufe'} ohne USt-Satz, dadurch keine Vorsteuer
-            </div>
+            ${unklar.length ? `<div style="font-weight:700;font-size:14px;color:var(--warning);margin-bottom:4px;">
+                ${unklar.length} ${unklar.length === 1 ? 'Einkauf' : 'Einkäufe'} ohne USt-Satz, dadurch keine Vorsteuer
+            </div>` : ''}
+            ${sammel.length ? `<div style="font-weight:700;font-size:14px;color:var(--warning);margin-bottom:4px;">
+                ${sammel.length} ${sammel.length === 1 ? 'Sammel-Einkauf' : 'Sammel-Einkäufe'} mit Satz aus der Sammelerfassung, bitte prüfen
+            </div>` : ''}
             <div style="font-size:12px;color:var(--text-muted);margin-bottom:8px;">
-                Brutto zusammen ${Utils.formatCurrency(summe)}. Ohne Satz zieht Stackr keine Vorsteuer ab, denn §15 UStG
-                verlangt eine Rechnung mit ausgewiesenem Satz. Bis 28.11.2026 wurde hier still mit 19 % gerechnet.
-                Bitte den Satz aus der Rechnung nachtragen, bei Privatkauf „0 %“ wählen.
+                ${unklar.length ? `Ohne Satz: brutto zusammen ${Utils.formatCurrency(summe)}. Stackr zieht dafür keine Vorsteuer ab, denn §15 UStG
+                verlangt eine Rechnung mit ausgewiesenem Satz. Bitte den Satz aus der Rechnung nachtragen, bei Privatkauf „0 %“ wählen.` : ''}
+                ${sammel.length ? `${unklar.length ? '<br>' : ''}Sammel-Einkäufe: Es gilt jetzt der dort gewählte MwSt-Satz (meist 0 %), also weniger Vorsteuer. Bitte im Dialog prüfen und speichern.` : ''}
+                Bis 28.11.2026 wurde für alle diese Einkäufe still mit 19 % gerechnet.
                 ${gesperrt ? `<br><strong style="color:var(--danger);">${gesperrt} davon in festgeschriebenen Zeiträumen:</strong> Diese Einkäufe lassen sich nicht mehr ändern. War die Voranmeldung für den Zeitraum schon abgegeben, ist eine Korrektur nur per berichtigter UVA möglich.` : ''}
             </div>
             <div class="table-container" style="border:none;max-height:260px;overflow:auto;">
                 <table class="data-table" style="font-size:12px;">
-                    <thead><tr><th>Datum</th><th>Artikel</th><th style="text-align:right">Betrag</th><th><span class="sr-only">Aktion</span></th></tr></thead>
+                    <thead><tr><th>Datum</th><th>Artikel</th><th style="text-align:right">Betrag</th><th>Hinweis</th><th><span class="sr-only">Aktion</span></th></tr></thead>
                     <tbody>
                         ${liste.map(x => `<tr>
                             <td style="white-space:nowrap;">${Utils.escapeHtml(Utils.formatDate ? Utils.formatDate(x.datum) : x.datum)}</td>
                             <td>${Utils.escapeHtml(x.artikel.substring(0, 60))}</td>
                             <td style="text-align:right">${Utils.formatCurrency(x.betrag)}</td>
+                            <td>${x.art === 'sammel' ? `Satz aus Sammelerfassung (${x.satz} %), bitte prüfen` : 'kein USt-Satz'}</td>
                             <td style="text-align:right;">${x.gesperrt
                                 ? '<span style="color:var(--text-muted);" title="Zeitraum festgeschrieben — Korrektur nur per berichtigter UVA">festgeschrieben</span>'
-                                : (kannBearbeiten ? `<button type="button" class="btn btn-small vst-ohnesatz-edit" data-purchase-id="${Utils.escapeHtml(x.id)}">USt-Satz nachtragen</button>` : '')}</td>
+                                : (kannBearbeiten ? `<button type="button" class="btn btn-small vst-ohnesatz-edit" data-purchase-id="${Utils.escapeHtml(x.id)}">${x.art === 'sammel' ? 'Satz prüfen' : 'USt-Satz nachtragen'}</button>` : '')}</td>
                         </tr>`).join('')}
                     </tbody>
                 </table>

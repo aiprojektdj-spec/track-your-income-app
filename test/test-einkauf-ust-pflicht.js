@@ -124,7 +124,7 @@ check('Buchungen: Kleinunternehmer ohne Feld -> gespeichert, ohne ustSatz', w.ge
 // Bearbeiten-Dialog: Altdaten ohne Satz werden nicht mehr still auf 19 % vorbelegt
 const bsrc = fs.readFileSync(path.join(__dirname, '..', 'js', 'buchungen.js'), 'utf8');
 check('Bearbeiten-Dialog: kein 19-%-Default mehr (EinkaufUst.selectHtml, kein "?? 19")',
-    bsrc.includes("EinkaufUst.selectHtml('ep_ustSatz', p.ustSatz)") && !bsrc.includes("document.getElementById('ep_ustSatz').value) ?? 19"));
+    bsrc.includes("EinkaufUst.selectHtml('ep_ustSatz', EinkaufUst.satz(p) === 'unklar' ? '' : EinkaufUst.satz(p))") && !bsrc.includes("document.getElementById('ep_ustSatz').value) ?? 19"));
 
 // ── 4) Anlege-Pfad Lager-Neuanlage (lager/page.js, openNeuArtikelModal) ─────────
 const psrc = fs.readFileSync(path.join(__dirname, '..', 'lager', 'page.js'), 'utf8');
@@ -169,6 +169,48 @@ const origK = w.d.document.getElementById;
 w.d.document.getElementById = id => id === 'neu_ustSatz' ? null : origK(id);
 klick(w.d, 'saveNeuArtikel');
 check('Lager-Neuanlage: Kleinunternehmer gespeichert ohne ustSatz', w.gespeichert.length === 1 && !('ustSatz' in w.gespeichert[0]));
+
+// ── 4b) Wechsel Kleinunternehmer -> Regelbesteuerung (echtes js/steuerstatus.js) ───────
+const KS = ladeModule(['js/steuerstatus.js', 'js/einkauf-ust.js']);
+const wechsel = KS.SteuerStatus.wechsel({ ustMode: 'klein' }, 'regel', '2026-07-01');
+check('Wechsel: vor dem Stichtag kein Pflichtfeld, ab dem Stichtag Pflicht',
+    KS.EinkaufUst.pflicht('2026-06-30', wechsel) === false && KS.EinkaufUst.pflicht('2026-07-01', wechsel) === true);
+const wl = KS.EinkaufUst.ohneSatz([
+    { id: 'vor', datum: '2026-03-01', einkaufspreis: 10 },
+    { id: 'nach', datum: '2026-08-01', einkaufspreis: 10 },
+    { id: 'gestempelt', datum: '2026-08-02', einkaufspreis: 10, ustBehandlung: 'klein' }
+], wechsel);
+check('Wechsel: Liste zeigt nur den Einkauf ab Stichtag (KU-Zeitraum und KU-Stempel bleiben draussen)',
+    wl.length === 1 && wl[0].id === 'nach');
+check('Wechsel: vorher als KU ohne Liste', KS.EinkaufUst.ohneSatz([{ id: 'x', datum: '2026-08-01', einkaufspreis: 10 }], { ustMode: 'klein' }).length === 0);
+
+// ── 4c) Excel-Datenvorlage (js/import-excel-vorlage.js): Spalte USt-Satz ──────────
+const XV = ladeModule(['js/einkauf-ust.js', 'js/import-kern.js', 'js/import-lager.js', 'js/import-excel-vorlage.js']);
+const XS = XV.ExcelVorlageImport.SPALTEN.einkauf;
+check('Excel-Vorlage: letzte Einkaufsspalte "USt-Satz (19/7/0)", Beispiel 0', XS[XS.length - 1].titel === 'USt-Satz (19/7/0)' && XS[XS.length - 1].beispiel === '0' && XS.length === 10);
+const xkopf = XS.map(s => s.titel);
+const xek = (ust) => ['2026-03-01', 'Nike', 'Schuhe', '42', 'Air', '80', '1', 'Privatkauf', '', ust];
+let xe = XV.ExcelVorlageImport.einkaeufe([xkopf, xek('19'), xek('0'), xek(''), xek('voll')], { heute: '2026-11-28', ustPflicht: () => true });
+check('Excel: 4 Zeilen importiert, keine uebersprungen', xe.zeilen.length === 4 && xe.fehler.length === 0);
+check('Excel: Saetze 19 / 0 am Einkauf, leer/ungueltig ohne ustSatz',
+    xe.zeilen[0].purchase.ustSatz === 19 && xe.zeilen[1].purchase.ustSatz === 0 && !('ustSatz' in xe.zeilen[2].purchase) && !('ustSatz' in xe.zeilen[3].purchase));
+const xb = XV.ExcelVorlageImport.bericht([{ blatt: 'Einkäufe', erg: xe }]);
+const xh = XV.LagerImport.hinweise(xb);
+check('Excel: Bericht nennt Zeile 4 (fehlt) und 5 (ungueltig) mit Blattname',
+    xh.length === 2 && xh[0].zeile === 4 && xh[1].zeile === 5 && xh[0].grund.startsWith('Einkäufe: USt-Satz fehlt') && xh[1].grund.includes('„voll“'));
+check('Excel: Ergebnisfenster zeigt den Hinweisblock', XV.LagerImport.berichtHtml(xb, 'x').includes('2 Zeile(n) ohne gültigen USt-Satz'));
+// Alte Vorlage ohne Spalte: importierbar, Hinweis je Zeile
+xe = XV.ExcelVorlageImport.einkaeufe([xkopf.slice(0, 9), xek('').slice(0, 9)], { heute: '2026-11-28', ustPflicht: () => true });
+check('Excel: alte Vorlage (9 Spalten) bleibt importierbar, mit Hinweis', xe.zeilen.length === 1 && XV.LagerImport.hinweise(xe).length === 1);
+// Kleinunternehmer: kein Hinweis
+xe = XV.ExcelVorlageImport.einkaeufe([xkopf, xek('')], { heute: '2026-11-28', ustPflicht: () => false });
+check('Excel: Kleinunternehmer ohne Satz -> kein Hinweis', XV.LagerImport.hinweise(xe).length === 0);
+// Flache Liste mit MwSt-Spalte
+xe = XV.ExcelVorlageImport.flach([['Kaufdatum', 'Was', 'Einkauf', 'Verkauf', 'MwSt'], ['2026-03-01', 'Jacke', '10', '', '7'], ['2026-03-02', 'Hose', '5', '', '']],
+    { heute: '2026-11-28', ustPflicht: () => true });
+check('Excel flach: MwSt-Spalte erkannt (7), leer -> Hinweis', xe.zeilen[0].purchase.ustSatz === 7 && XV.LagerImport.hinweise(xe).length === 1);
+const asrc = fs.readFileSync(path.join(__dirname, '..', 'js', 'app.js'), 'utf8');
+check('Excel: Ergebnisfenster auch bei nur Hinweisen (app.js)', asrc.includes('if (nicht || LagerImport.hinweise(bericht).length) LagerImport.zeigeBericht('));
 
 // ── 5) Rechenstellen stimmen ueberein: ohne Satz ueberall 0 Vorsteuer ──────────
 const S = ladeModule(['js/einkauf-ust.js', 'js/steuer-berechnung.js']).SteuerBerechnung;

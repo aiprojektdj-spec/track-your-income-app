@@ -74,9 +74,25 @@ const EinkaufUst = {
         return this.norm(el.value);
     },
 
-    // Altdaten: Einkäufe ohne Satz, die zu ihrem Datum regelbesteuert waren und nicht storniert
-    // sind — genau die, denen dadurch Vorsteuer fehlt. Optional auf einen Zeitraum begrenzt.
-    // istGesperrt(datum) markiert Einträge in festgeschriebenen Zeiträumen (Korrektur nur per
+    // Alter Sammel-Einkauf (lager/page.js, Bulk) mit Satz unter 19 %: trägt nur `mwst_satz`, kein
+    // `ustSatz`-Feld. Bis 28.11.2026 bekam er still 19 % Vorsteuer, jetzt gilt der gespeicherte Satz
+    // — also weniger. Neue Sammel-Einkäufe schreiben `ustSatz` mit (Zahl oder null), damit ist alt/neu
+    // ohne Migration und ohne Datumsvergleich erkennbar. Wer den Satz im Bearbeiten-Dialog bestätigt,
+    // setzt `ustSatz` und fällt damit aus der Liste. Entscheidung User 2026-11-28.
+    altSammel(p) {
+        if (!p || p.ustSatz !== undefined) return false;
+        if (p.mwst_satz === undefined || p.mwst_satz === null || p.mwst_satz === '') return false;
+        const n = parseFloat(p.mwst_satz);
+        return !isNaN(n) && n < 19;
+    },
+
+    // Hinweisliste der Vorsteuer-Seite: Einkäufe, die zu ihrem Datum regelbesteuert waren und nicht
+    // storniert sind, und denen gegenüber dem alten 19 %-Fallback Vorsteuer fehlt:
+    //   art 'unklar' = kein Satz, keine Vorsteuer
+    //   art 'sammel' = alter Sammel-Einkauf, Satz aus der Sammelerfassung (s. altSammel), bitte prüfen
+    // Kleinunternehmer-Zeiträume fallen über SteuerStatus heraus; nach einem Wechsel in die
+    // Regelbesteuerung erscheinen die Einkäufe ab dem Wechseldatum. Optional auf einen Zeitraum
+    // begrenzt. istGesperrt(datum) markiert festgeschriebene Zeiträume (Korrektur nur per
     // berichtigter UVA). Ergebnis nach Datum sortiert.
     ohneSatz(purchases, settings, opt) {
         const o = opt || {};
@@ -85,9 +101,11 @@ const EinkaufUst = {
             .filter(p => !o.von || (p.datum || '') >= o.von)
             .filter(p => !o.bis || (p.datum || '') <= o.bis)
             .filter(p => typeof SteuerStatus === 'undefined' || SteuerStatus.istRegel(p, settings || {}))
-            .filter(p => this.satz(p) === 'unklar')
+            .filter(p => this.satz(p) === 'unklar' || this.altSammel(p))
             .map(p => ({
                 id: p.id,
+                art: this.satz(p) === 'unklar' ? 'unklar' : 'sammel',
+                satz: this.satz(p),
                 datum: p.datum || '',
                 artikel: [p.artikelNr, p.marke, p.beschreibung || p.artikeltyp].filter(Boolean).join(' · ') || '—',
                 betrag: (parseFloat(p.einkaufspreis) || 0) * (parseInt(p.anzahl) || 1),

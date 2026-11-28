@@ -167,24 +167,38 @@ daten.purchases = [
     { id: 'd', datum: '2026-04-04', einkaufspreis: 50, ustSatz: 0 },                     // 0 % ist ein Satz
     { id: 'e', datum: '2026-04-05', einkaufspreis: 70, storniert: true },                // storniert
     { id: 'f', datum: '2026-04-06', einkaufspreis: 30, ku: true },                       // KU-Zeitraum
-    { id: 'g', datum: '2026-04-07', einkaufspreis: 40, mwst_satz: 7 }                    // Bulk mit Satz
+    { id: 'g', datum: '2026-04-07', einkaufspreis: 40, mwst_satz: 7 },                   // alter Bulk, 7 % -> pruefen
+    { id: 'h', datum: '2026-04-08', einkaufspreis: 40, mwst_satz: 19 },                  // alter Bulk 19 %: keine Aenderung
+    { id: 'i', datum: '2026-04-09', einkaufspreis: 40, mwst_satz: 0, ustSatz: 0 },       // neuer Bulk (ustSatz mitgeschrieben)
+    { id: 'j', datum: '2026-04-10', einkaufspreis: 40, mwst_satz: 16, ustSatz: null }    // neuer Bulk, eigener Satz
 ];
 ctx.SteuerStatus = { istRegel: r => !r.ku };
 let liste = V._ohneSatzListe();
-check('Altdaten: 2 Einkaeufe ohne Satz (Satz/0 %/storniert/KU/Bulk-Satz zaehlen nicht)', liste.length === 2);
-check('Altdaten: nach Datum sortiert, aeltester zuerst', liste[0].id === 'b' && liste[1].id === 'a');
+check('Altdaten: 3 Eintraege (2 ohne Satz + 1 alter Sammel-Einkauf unter 19 %)', liste.length === 3);
+check('Altdaten: nach Datum sortiert, aeltester zuerst', liste[0].id === 'b' && liste[1].id === 'a' && liste[2].id === 'g');
+check('Altdaten: Kennzeichnung unklar / sammel mit Satz 7', liste[0].art === 'unklar' && liste[1].art === 'unklar' && liste[2].art === 'sammel' && liste[2].satz === 7);
 check('Altdaten: Betrag mit Menge (20 x 3 = 60)', liste[1].betrag === 60);
 check('Altdaten: Artikeltext aus Nr, Marke, Beschreibung', liste[1].artikel === '2026-001 · Nike · Jacke');
 check('Altdaten: festgeschrieben markiert, offener nicht', liste[0].gesperrt === true && liste[1].gesperrt === false);
 delete ctx.SteuerStatus;
-check('Altdaten: ohne SteuerStatus zaehlt auch der KU-Einkauf (3)', V._ohneSatzListe().length === 3);
+check('Altdaten: ohne SteuerStatus zaehlt auch der KU-Einkauf (4)', V._ohneSatzListe().length === 4);
 ctx.SteuerStatus = { istRegel: r => !r.ku };
 // Hinweis-HTML: Anzahl, Hinweis auf berichtigte UVA, Knopf nur fuer offene Zeitraeume
 ctx.Buchungen = { _showEditModal() {} };
 const html = V._renderOhneSatzHinweis();
 check('Hinweis: Ueberschrift nennt 2 Einkaeufe ohne USt-Satz', html.includes('2 Einkäufe ohne USt-Satz, dadurch keine Vorsteuer'));
 check('Hinweis: festgeschriebener Zeitraum -> berichtigte UVA', html.includes('1 davon in festgeschriebenen Zeiträumen') && html.includes('berichtigter UVA'));
-check('Hinweis: genau 1 Bearbeiten-Knopf (fuer den offenen Einkauf a)', (html.match(/vst-ohnesatz-edit/g) || []).length === 1 && html.includes('data-purchase-id="a"'));
+check('Hinweis: 2 Bearbeiten-Knoepfe (a, g), keiner fuer den festgeschriebenen b',
+    (html.match(/vst-ohnesatz-edit/g) || []).length === 2 && html.includes('data-purchase-id="a"') && html.includes('data-purchase-id="g"') && !html.includes('data-purchase-id="b"'));
+check('Hinweis: Sammel-Ueberschrift und Kennzeichnung', html.includes('1 Sammel-Einkauf mit Satz aus der Sammelerfassung, bitte prüfen') && html.includes('Satz aus Sammelerfassung (7 %), bitte prüfen'));
+// Festgeschriebener alter Sammel-Einkauf: gleiche Warnung, kein Knopf
+daten.purchases = [{ id: 's', datum: '2025-06-01', einkaufspreis: 40, mwst_satz: 0 }];
+const htmlS = V._renderOhneSatzHinweis();
+check('Hinweis: festgeschriebener Sammel-Einkauf -> berichtigte UVA, kein Knopf',
+    htmlS.includes('1 davon in festgeschriebenen Zeiträumen') && htmlS.includes('berichtigter UVA') && !htmlS.includes('vst-ohnesatz-edit') && !htmlS.includes('ohne USt-Satz, dadurch'));
+// Vorsteuer des alten Sammel-Einkaufs: gespeicherter Satz gilt (0 % -> keine), nicht unklar
+p = V._calcFromPurchases('2025-01-01', '2025-12-31');
+check('Sammel alt 0 %: keine Vorsteuer, nicht unklar', p.vst19 === 0 && p.unklarCount === 0);
 daten.purchases = [{ id: 'c', datum: '2026-04-03', einkaufspreis: 50, ustSatz: 19 }];
 check('Hinweis: ohne betroffene Einkaeufe leer', V._renderOhneSatzHinweis() === '');
 delete ctx.SteuerStatus; delete ctx.Buchungen; daten.gesperrtBis = null;

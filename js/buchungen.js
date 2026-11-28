@@ -1457,7 +1457,7 @@ const Buchungen = {
                         </div>
                         <div class="form-group">
                             <label class="form-label" for="ep_ustSatz">USt-Satz${EinkaufUst.pflicht(p.datum) ? ' *' : ''}</label>
-                            ${EinkaufUst.selectHtml('ep_ustSatz', p.ustSatz)}
+                            ${EinkaufUst.selectHtml('ep_ustSatz', EinkaufUst.satz(p) === 'unklar' ? '' : EinkaufUst.satz(p))}
                         </div>
                     </div>
                     <div class="form-row">

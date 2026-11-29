@@ -50,6 +50,13 @@ check("'29.02.2028' (Schaltjahr) -> 2028-02-29", pd('29.02.2028') === '2028-02-2
 check("'29.02.2027' (kein Schaltjahr) -> ''", pd('29.02.2027') === '');
 check("'29.02.2100' (durch 100 teilbar, kein Schaltjahr) -> ''", pd('29.02.2100') === '');
 check("'31.12.2026' -> 2026-12-31", pd('31.12.2026') === '2026-12-31');
+// Untergrenze 1900: vierstellige Tippfehler-Jahre wie "0026" fallen durch.
+check("'19.04.0026' -> ''", pd('19.04.0026') === '');
+check("'0026-04-19' (type=date) -> ''", pd('0026-04-19') === '');
+check("'31.12.1899' -> ''", pd('31.12.1899') === '');
+check("'1900-01-01' -> 1900-01-01", pd('1900-01-01') === '1900-01-01');
+check("'01.01.1900' -> 1900-01-01", pd('01.01.1900') === '1900-01-01');
+check("'19.04.2026' (2026) bleibt gueltig", pd('19.04.2026') === '2026-04-19');
 
 // getDateInputValue: nie den Anzeigetext, nie ein ungueltiges Datum zurueckgeben.
 // Stub-Dokument mit einem Feld je Fall (das sichtbare Feld traegt die ID, s. _convertDateInput).
@@ -60,6 +67,7 @@ const felder = {
     textKurz: { value: '19.04.26' },
     textUnmoeglich: { value: '31.02.2026' },
     textMuell: { value: 'abc' },
+    nativAltJahr: { value: '0026-04-19' }, // type="date" mit Tippfehler-Jahr
 };
 const UD = ladeModule(['js/utils.js'], { document: {
     readyState: 'loading', addEventListener() {},   // Label-Observer beim Laden nicht starten
@@ -71,6 +79,7 @@ check("getDateInputValue: Text 'TT.MM.JJJJ' -> ISO statt Anzeigetext", gv('text'
 check("getDateInputValue: '19.04.26' -> ''", gv('textKurz') === '');
 check("getDateInputValue: '31.02.2026' -> ''", gv('textUnmoeglich') === '');
 check("getDateInputValue: 'abc' -> ''", gv('textMuell') === '');
+check("getDateInputValue: type=date '0026-04-19' -> ''", gv('nativAltJahr') === '');
 check("getDateInputValue: unbekannte ID -> ''", gv('gibtsnicht') === '');
 
 // ── 2) toISODate: Lokalzeit, nicht UTC ─────────────────────────────────────────

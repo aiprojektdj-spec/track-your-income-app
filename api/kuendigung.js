@@ -94,7 +94,13 @@ async function _whop(pfad, opts) {
         headers: Object.assign({ 'Authorization': 'Bearer ' + _env('WHOP_API_KEY'), 'Accept': 'application/json' },
                                (opts && opts.headers) || {})
     }));
-    if (!r.ok) { var e = new Error('Whop ' + pfad.split('?')[0].replace(/mem_\w+/, 'mem_…') + ' HTTP ' + r.status); e.httpStatus = r.status; throw e; }
+    if (!r.ok) {
+        // Whop nennt den Grund (z. B. bei 400) nur im Antwort-Body — ohne ihn ist der Fehler nicht diagnostizierbar
+        var grund = '';
+        try { grund = (await r.text()).replace(/mem_\w+/g, 'mem_…').replace(/\s+/g, ' ').slice(0, 200); } catch (x) { /* Body egal */ }
+        var e = new Error('Whop ' + pfad.split('?')[0].replace(/mem_\w+/, 'mem_…') + ' HTTP ' + r.status + (grund ? ': ' + grund : ''));
+        e.httpStatus = r.status; throw e;
+    }
     return r.json();
 }
 
@@ -226,6 +232,8 @@ async function _melden(d, b, w) {
                 email:       d.email,
                 name:        d.name,
                 whop_status: w.status,
+                // 'detail' liest die Make-Vorlage (Zeile „Detail:“), whop_detail bleibt für Bestandsszenarien
+                detail:      String(w.detail || '').slice(0, 300),
                 whop_detail: String(w.detail || '').slice(0, 300),
                 mail_betreff: 'Eingangsbestätigung deiner Kündigung bei Stackr' + (b.nr ? ' (' + b.nr + ')' : ''),
                 mail_text:   text

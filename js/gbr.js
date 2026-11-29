@@ -604,7 +604,7 @@ const GbR = {
             if (!Number.isFinite(anteilRaw) || anteilRaw < 0) anteilInvalid = true;
             const rolleEl = document.getElementById('gs_rolle_' + rowId);
             const rolle   = rolleEl ? rolleEl.value : 'gesellschafter';
-            const eintritt = document.getElementById('gs_eintritt_' + rowId)?.value || '';
+            const eintritt = Utils.getDateInputValue('gs_eintritt_' + rowId);
             if (!name) return;  // leere Zeilen überspringen
             // Bestehende ID behalten oder neue vergeben
             const existing = this.getGesellschafter().find(g => g.id === rowId);
@@ -1165,7 +1165,7 @@ const GbR = {
     },
 
     _saveNewAuszahlung(year, month, gsId) {
-        const datum  = document.getElementById('nausz_datum')?.value;
+        const datum  = Utils.getDateInputValue('nausz_datum');
         const betrag = parseFloat(document.getElementById('nausz_betrag')?.value);
         const typ    = document.querySelector('input[name="nausz_typ"]:checked')?.value || 'gewinnvorauszahlung';
         const notiz  = document.getElementById('nausz_notiz')?.value?.trim() || '';

@@ -341,7 +341,7 @@ const Steuertermine = {
 
         document.getElementById('terminForm').addEventListener('submit', e => {
             e.preventDefault();
-            const datum = document.getElementById('st_datum').value;
+            const datum = Utils.getDateInputValue('st_datum');
             const beschreibung = document.getElementById('st_beschreibung').value.trim();
             if (!datum || !beschreibung) {
                 Utils.showToast('Datum und Beschreibung sind Pflichtfelder', 'warning');

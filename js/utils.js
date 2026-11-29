@@ -473,13 +473,16 @@ const Utils = {
     // CSV nach RFC 4180: Zeilenumbruch (LF oder CRLF) innerhalb von Anführungszeichen gehört
     // zum Feld, "" ist ein escaptes Anführungszeichen. Trenner ';' wenn die Kopfzeile eins
     // enthält, sonst ','. Felder werden getrimmt, leere Zeilen (auch nur Leerzeichen) fallen weg.
+    // Jede Zeile trägt in .zeile ihre Startzeile in der Datei (1-basiert, mehrzeilige Felder
+    // mitgezählt), damit Import-Fehlermeldungen auf die richtige Dateizeile zeigen.
     parseCSV(text) {
         const kopf = (text.split(/\r?\n/).find(l => l.trim()) || '');
         const sep = kopf.includes(';') ? ';' : ',';
         const rows = [];
-        let row = [], current = '', inQuotes = false, hatInhalt = false;
+        let row = [], current = '', inQuotes = false, hatInhalt = false, nr = 1, startNr = 1;
         const zeileEnde = () => {
             row.push(current.trim());
+            row.zeile = startNr;
             if (hatInhalt) rows.push(row);
             row = []; current = ''; hatInhalt = false;
         };
@@ -488,12 +491,16 @@ const Utils = {
             if (inQuotes) {
                 if (ch === '"' && text[i + 1] === '"') { current += '"'; i++; }
                 else if (ch === '"') inQuotes = false;
-                else current += ch;
+                else {
+                    current += ch;
+                    if (ch === '\n' || (ch === '\r' && text[i + 1] !== '\n')) nr++;
+                }
             } else if (ch === '"') { inQuotes = true; hatInhalt = true; }
             else if (ch === sep) { row.push(current.trim()); current = ''; hatInhalt = true; }
             else if (ch === '\n' || ch === '\r') {
                 if (ch === '\r' && text[i + 1] === '\n') i++;
                 zeileEnde();
+                startNr = ++nr;
             } else {
                 current += ch;
                 if (ch.trim()) hatInhalt = true;

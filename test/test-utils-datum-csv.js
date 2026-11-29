@@ -124,4 +124,14 @@ check('Leerzeile im Feld bleibt, Leerzeile ausserhalb faellt weg',
 r = U.parseCSV('a;b\n;\n');
 check('Zeile nur aus Trennern bleibt erhalten (2 leere Felder)', r.length === 2 && r[1].length === 2 && r[1][0] === '');
 
+// .zeile = Startzeile in der Datei, damit Import-Fehler auf die richtige Zeile zeigen. Frueher
+// zaehlten die Importe ueber split(/\r?\n/) und lagen nach mehrzeiligen Feldern zu hoch.
+const zn = t => U.parseCSV(t).map(x => x.zeile).join(',');
+check('.zeile einfach: 1,2,3', zn('a;b\n1;2\n3;4') === '1,2,3');
+check('.zeile mit Leerzeilen: 1,2,5', zn('a;b\r\n1;2\r\n\r\n   \n3;4') === '1,2,5');
+check('.zeile nach mehrzeiligem Feld (LF): 1,2,4', zn('a;b\n"x\ny";2\n3;4') === '1,2,4');
+check('.zeile nach mehrzeiligem Feld (CRLF): 1,2,4', zn('a;b\r\n"x\r\ny";2\r\n3;4\r\n') === '1,2,4');
+check('.zeile Leerzeile im Feld und danach: 1,2,6', zn('a,b\n"leer\n\nzeile",2\n\n3,4') === '1,2,6');
+check('.zeile nur CR als Umbruch: 1,2,4', zn('a;b\r"x\ry";2\r3;4') === '1,2,4');
+
 console.log('\n' + pass + '/' + total + ' Tests bestanden ' + (pass === total ? '✅' : '❌'));

@@ -127,7 +127,8 @@ const Utils = {
     // ── Smarte Datumseingabe ─────────────────────────────────────────────────
     // Parst "19.04.2026", "19 04 2026", "19042026", "2026-04-19" → "2026-04-19".
     // Ungültig → '' (das Datumsfeld zeigt dann den roten Rahmen aus _finishDate):
-    // zweistellige Jahre ("19.04.26", "190426") und Daten, die es nicht gibt ("31.02.2026").
+    // zweistellige Jahre ("19.04.26", "190426"), Jahre vor 1900 ("0026") und Daten, die es
+    // nicht gibt ("31.02.2026").
     parseDateInput(str) {
         if (!str) return '';
         str = str.trim();
@@ -145,6 +146,8 @@ const Utils = {
             return '';
         }
         if (!/^\d{4}$/.test(y) || !/^\d{1,2}$/.test(m) || !/^\d{1,2}$/.test(d)) return '';
+        // Untergrenze 1900 (Vorgabe, kein Gesetzeswert): fängt Tippfehler wie "0026" ab.
+        if (+y < 1900) return '';
         // Plausibilität über ein lokales Date: 31.02. rollt in den März und fällt damit durch.
         // setFullYear statt Konstruktor, sonst würde ein Jahr < 100 als 19xx gelesen.
         const dt = new Date(2000, 0, 1);

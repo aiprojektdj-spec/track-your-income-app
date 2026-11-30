@@ -281,6 +281,10 @@ var AuthUI = (function () {
         var urlParams = new URLSearchParams(location.search);
         var code      = urlParams.get('code');
         var error     = urlParams.get('error');
+        // ?login=1 kommt vom „Anmelden“-Link der Landingpage: ohne gueltige Sitzung direkt zu
+        // Whop, statt erst den eigenen Login-Screen mit nochmaligem Klick zu zeigen.
+        var directLogin = urlParams.get('login') === '1';
+        if (directLogin) history.replaceState({}, '', location.pathname);
 
         if (error) {
             history.replaceState({}, '', location.pathname);
@@ -312,6 +316,9 @@ var AuthUI = (function () {
             if (ok) return;
         }
 
+        // Nur ohne jedes Token: wer eins hat, aber kein Abo oder eine abgelaufene Sitzung,
+        // bekommt wie bisher den eigenen Screen mit Erklaerung.
+        if (directLogin && !token) { await _loginWithWhop(); return; }
         _hideLoader();
         _showLoginScreen();
     }

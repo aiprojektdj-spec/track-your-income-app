@@ -356,27 +356,15 @@ const CompanyManager = {
     renderSwitcherBtn() {
         this._injectStyles();
         const co    = this.getActive();
-        const color = (co && /^#[0-9a-fA-F]{6}$/.test(co.farbe)) ? co.farbe : '#10b981';
         const name  = co ? co.name  : '—';
 
+        // Optik in css/topnav-menus.css (2026-11-30: monochrom, ohne Firmenfarbe im Header).
         return `
-        <div id="companySwitcherBtn" class="company-switcher-btn" data-action="co-toggle-dropdown" title="Firma wechseln" style="
-            position:relative;
-            display:flex;align-items:center;gap:7px;
-            padding:5px 12px;
-            background:rgba(255,255,255,.07);
-            border:1px solid rgba(255,255,255,.15);
-            border-radius:20px;cursor:pointer;
-            font-size:13px;font-weight:600;
-            color:var(--text-primary);
-            white-space:nowrap;
-            transition:background .15s;
-            user-select:none;
-        ">
-            <span style="width:10px;height:10px;border-radius:50%;background:${color};display:inline-block;flex-shrink:0;"></span>
-            <span style="max-width:140px;overflow:hidden;text-overflow:ellipsis;">${Utils.escapeHtml(name)}</span>
-            <span id="companySwitcherChevron" style="font-size:10px;opacity:.6;transition:transform .2s;">▾</span>
-        </div>`;
+        <button type="button" id="companySwitcherBtn" class="company-switcher-btn" data-action="co-toggle-dropdown"
+                title="Firma wechseln" aria-haspopup="true" aria-expanded="false">
+            <span class="co-switcher-name">${Utils.escapeHtml(name)}</span>
+            <i id="companySwitcherChevron" class="ti ti-chevron-down" aria-hidden="true"></i>
+        </button>`;
     },
 
     // Dropdown ein-/ausblenden
@@ -392,77 +380,39 @@ const CompanyManager = {
         const companies = this.getAll();
         const activeId  = this.getActiveId();
 
+        // Ganze Zeile = Wechseln; aktive Firma mit Haekchen, Zahnrad als eigener Button daneben.
         const rows = companies.map(co => {
             const isActive = co.id === activeId;
+            const main = isActive
+                ? `data-action="co-close-dropdown" aria-current="true"`
+                : `data-action="co-switch" data-args='["${co.id}"]'`;
             return `
-            <div class="co-dropdown-row${isActive ? ' active' : ''}" style="
-                display:flex;align-items:center;gap:10px;
-                padding:10px 14px;
-                border-bottom:1px solid var(--border);
-                background:${isActive ? 'rgba(99,102,241,.10)' : 'transparent'};
-                transition:background .12s;
-            ">
-                <span style="width:12px;height:12px;border-radius:50%;background:${/^#[0-9a-fA-F]{6}$/.test(co.farbe) ? co.farbe : '#10b981'};flex-shrink:0;"></span>
-                <div style="flex:1;min-width:0;">
-                    <div style="font-weight:600;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
-                        ${Utils.escapeHtml(co.name)}
-                    </div>
-                    <div style="font-size:11px;color:var(--text-muted);">${Utils.escapeHtml(co.branche || '')} · 🇩🇪</div>
-                </div>
-                ${isActive
-                    ? `<span style="font-size:11px;padding:2px 8px;background:rgba(99,102,241,.2);color:#818cf8;border-radius:10px;font-weight:600;white-space:nowrap;">Aktiv</span>`
-                    : `<button class="btn btn-small" data-action="co-switch" data-args='["${co.id}"]' 
-                               style="font-size:11px;white-space:nowrap;">Wechseln</button>`
-                }
-                <button data-action="co-manage" data-args='["${co.id}"]' 
-                        title="Bearbeiten"
-                        style="background:none;border:none;cursor:pointer;color:var(--text-muted);font-size:14px;padding:2px 4px;flex-shrink:0;" aria-label="Bearbeiten"><i class="ti ti-settings" aria-hidden="true"></i></button>
+            <div class="co-menu-row${isActive ? ' is-active' : ''}">
+                <button type="button" class="co-menu-main" role="menuitem" ${main}>
+                    <i class="ti ti-check co-menu-check" aria-hidden="true"></i>
+                    <span class="co-menu-text">
+                        <span class="co-menu-name">${Utils.escapeHtml(co.name)}</span>
+                        <span class="co-menu-sub">${Utils.escapeHtml(co.branche || '')}</span>
+                    </span>
+                </button>
+                <button type="button" class="co-menu-gear" data-action="co-manage" data-args='["${co.id}"]'
+                        title="${Utils.escapeHtml(co.name)} bearbeiten" aria-label="${Utils.escapeHtml(co.name)} bearbeiten"><i class="ti ti-settings" aria-hidden="true"></i></button>
             </div>`;
         }).join('');
 
         const dropdown = document.createElement('div');
         dropdown.id = 'companySwitcherDropdown';
-        dropdown.style.cssText = `
-            position:fixed;
-            z-index:99999;
-            min-width:280px;
-            max-width:340px;
-            background:var(--bg-card);
-            border:1px solid var(--border);
-            border-radius:12px;
-            box-shadow:0 8px 32px rgba(0,0,0,.45);
-            overflow:hidden;
-            animation:dropdownIn .15s ease;
-        `;
+        dropdown.className = 'sr-menu';
+        dropdown.setAttribute('role', 'menu');
+        dropdown.setAttribute('aria-label', 'Unternehmen');
 
         dropdown.innerHTML = `
-            <style>
-                @keyframes dropdownIn {
-                    from { opacity:0; transform:translateY(-6px); }
-                    to   { opacity:1; transform:translateY(0); }
-                }
-            </style>
-            <!-- Header -->
-            <div style="padding:12px 14px;background:var(--bg-secondary);border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;">
-                <div>
-                    <div style="font-weight:700;font-size:13px;">Unternehmen</div>
-                    <div style="font-size:11px;color:var(--text-muted);margin-top:1px;">${companies.length} angelegt</div>
-                </div>
-                <button data-action="co-close-dropdown" style="background:none;border:none;cursor:pointer;color:var(--text-muted);font-size:18px;line-height:1;padding:0 2px;">×</button>
-            </div>
-
-            <!-- Firmen-Liste -->
-            <div style="max-height:300px;overflow-y:auto;">
-                ${rows}
-            </div>
-
-            <!-- Footer -->
-            <div style="padding:10px 14px;border-top:1px solid var(--border);">
-                <button class="btn btn-outline" data-action="co-create"
-                        style="width:100%;font-size:13px;display:flex;align-items:center;justify-content:center;gap:6px;">
-                    <span style="font-size:16px;">＋</span> Neues Unternehmen anlegen
-                </button>
-            </div>`;
+            <div class="sr-menu-label">Unternehmen · ${companies.length}</div>
+            <div class="co-menu-list">${rows}</div>
+            <div class="sr-menu-sep"></div>
+            <button type="button" class="sr-menu-item" role="menuitem" data-action="co-create">
+                <i class="ti ti-plus" aria-hidden="true"></i> Neues Unternehmen anlegen
+            </button>`;
 
         document.body.appendChild(dropdown);
 
@@ -476,6 +426,7 @@ const CompanyManager = {
         // Chevron drehen
         const chevron = document.getElementById('companySwitcherChevron');
         if (chevron) chevron.style.transform = 'rotate(180deg)';
+        if (btn) btn.setAttribute('aria-expanded', 'true');
 
         // Click-Outside → schließen
         setTimeout(() => {
@@ -495,6 +446,8 @@ const CompanyManager = {
         if (dd) dd.remove();
         const chevron = document.getElementById('companySwitcherChevron');
         if (chevron) chevron.style.transform = 'rotate(0deg)';
+        const swBtn = document.getElementById('companySwitcherBtn');
+        if (swBtn) swBtn.setAttribute('aria-expanded', 'false');
         document.removeEventListener('click', this._outsideClickHandler);
     },
 

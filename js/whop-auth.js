@@ -824,10 +824,11 @@ var AuthUI = (function () {
         if (!w) return;
         if (user) {
             var name = user.username || (user.email || '').split('@')[0] || 'Whop';
+            // Konto als runder Initial-Button (2026-11-30); Name steht im Menue und im aria-label.
             w.innerHTML =
                 '<span id="cloudSyncDot" style="font-size:14px;color:var(--accent,#10b981);" title="Whop Pro aktiv">◆</span>' +
-                '<button class="auth-user-btn" data-action="wa-user-menu" aria-haspopup="true" aria-expanded="false" title="' + _esc(user.email || user.username || '') + '">' +
-                '<i class="ti ti-user" style="font-size:13px;"></i> ' + _esc(name.substring(0, 14)) +
+                '<button class="auth-user-btn" data-action="wa-user-menu" aria-haspopup="true" aria-expanded="false" aria-label="Konto: ' + _esc(name) + '" title="' + _esc(user.email || user.username || '') + '">' +
+                '<span class="auth-avatar" aria-hidden="true">' + _esc(name.charAt(0).toUpperCase()) + '</span>' +
                 '</button>';
         } else {
             w.innerHTML = '<button class="auth-login-btn" data-action="wa-login">Anmelden</button>';
@@ -854,24 +855,34 @@ var AuthUI = (function () {
         menu.id = 'authUserMenu';
         menu.setAttribute('role', 'menu');
         menu.setAttribute('aria-label', 'Konto-Menü');
-        menu.style.cssText = 'position:fixed;top:' + (rect.bottom + 6) + 'px;right:' + (window.innerWidth - rect.right) + 'px;background:var(--surface,#1e1e2e);border:1px solid var(--border,#2e2e42);border-radius:8px;padding:4px;min-width:210px;z-index:9999;box-shadow:0 8px 28px rgba(0,0,0,.45);';
+        // Optik in css/topnav-menus.css (.sr-menu), gemeinsam mit dem Firmen-Dropdown.
+        menu.className = 'sr-menu';
+        menu.style.cssText = 'top:' + (rect.bottom + 6) + 'px;right:' + (window.innerWidth - rect.right) + 'px;';
 
         var user = {};
         try { user = JSON.parse(localStorage.getItem(LS_USER) || '{}'); } catch (e) {}
 
+        function item(action, icon, label, cls) {
+            return '<button type="button" role="menuitem" class="sr-menu-item' + (cls ? ' ' + cls : '') + '" data-action="' + action + '">' +
+                '<i class="ti ti-' + icon + '" aria-hidden="true"></i>' + label + '</button>';
+        }
+
         menu.innerHTML =
-            '<div style="padding:8px 12px 6px;font-size:11px;color:var(--text-muted,#888);word-break:break-all;">' +
-            _esc(user.email || user.username || 'Whop User') + '</div>' +
-            '<div style="font-size:10px;color:var(--accent,#10b981);padding:0 12px 8px;">◆ Stackr Pro aktiv</div>' +
-            '<hr style="border:none;border-top:1px solid var(--border,#2e2e42);margin:2px 0;">' +
-            '<button role="menuitem" style="display:block;width:100%;padding:8px 12px;background:none;border:none;color:var(--text-primary,#fff);cursor:pointer;text-align:left;font-size:13px;border-radius:5px;" data-action="wa-referral">Stackr empfehlen</button>' +
-            '<button role="menuitem" style="display:block;width:100%;padding:8px 12px;background:none;border:none;color:var(--text-primary,#fff);cursor:pointer;text-align:left;font-size:13px;border-radius:5px;" data-action="stb-invite">Steuerberater einladen</button>' +
-            '<button role="menuitem" style="display:block;width:100%;padding:8px 12px;background:none;border:none;color:var(--text-primary,#fff);cursor:pointer;text-align:left;font-size:13px;border-radius:5px;" data-action="stb-clients">Mandanten (als Steuerberater)</button>' +
-            '<button role="menuitem" style="display:block;width:100%;padding:8px 12px;background:none;border:none;color:var(--text-muted,#888);cursor:pointer;text-align:left;font-size:12px;border-radius:5px;" data-action="stb-my-code">Mein Freigabe-Code</button>' +
-            '<button role="menuitem" style="display:block;width:100%;padding:8px 12px;background:none;border:none;color:var(--text-muted,#888);cursor:pointer;text-align:left;font-size:12px;border-radius:5px;" data-action="stb-manage">Freigaben verwalten</button>' +
-            '<hr style="border:none;border-top:1px solid var(--border,#2e2e42);margin:2px 0;">' +
-            '<button role="menuitem" style="display:block;width:100%;padding:8px 12px;background:none;border:none;color:var(--text-primary,#fff);cursor:pointer;text-align:left;font-size:13px;border-radius:5px;" data-action="wa-manage-membership">Verträge hier kündigen</button>' +
-            '<button role="menuitem" style="display:block;width:100%;padding:8px 12px;background:none;border:none;color:#ef4444;cursor:pointer;text-align:left;font-size:13px;border-radius:5px;" data-action="wa-logout">Abmelden</button>';
+            '<div class="sr-menu-account">' +
+                '<span class="sr-menu-account-name">' + _esc(user.email || user.username || 'Whop User') + '</span>' +
+                '<span class="sr-menu-badge">Pro</span>' +
+            '</div>' +
+            '<div class="sr-menu-sep"></div>' +
+            item('wa-referral', 'link', 'Stackr empfehlen') +
+            '<div class="sr-menu-sep"></div>' +
+            '<div class="sr-menu-label">Steuerberater</div>' +
+            item('stb-invite', 'users', 'Steuerberater einladen') +
+            item('stb-manage', 'shield-lock', 'Freigaben verwalten') +
+            item('stb-clients', 'briefcase', 'Mandanten (als Steuerberater)') +
+            item('stb-my-code', 'lock', 'Mein Freigabe-Code') +
+            '<div class="sr-menu-sep"></div>' +
+            item('wa-manage-membership', 'credit-card', 'Verträge hier kündigen') +
+            item('wa-logout', 'arrow-right', 'Abmelden', 'is-danger');
 
         document.body.appendChild(menu);
         btn.setAttribute('aria-expanded', 'true');

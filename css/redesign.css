@@ -399,7 +399,7 @@ body > :not(.print-container):not(#printArea) :is(#content, .modal, .onboarding-
 #whopLoginOverlay [style*="color:var(--accent"] { color: var(--text) !important; }
 .stackr-shell .company-switcher-btn { background: transparent !important; color: var(--text) !important; min-height: 44px; border: 0 !important; border-radius: 6px !important; }
 .stackr-shell .company-switcher-btn [style*="background:"] { background: var(--text) !important; }
-#authGateOverlay, #authLoadingOverlay { background: var(--bg) !important; }
+#authGateOverlay, #authLoadingOverlay:not(.auth-loading--skel) { background: var(--bg) !important; }
 #authGateOverlay > div { border: 1px solid var(--line) !important; border-radius: 8px !important; background: var(--surface) !important; box-shadow: none !important; max-width: 480px !important; padding: 40px !important; }
 #authGateOverlay h2 { font-size: 28px !important; font-weight: 450 !important; }
 #authGateOverlay p, #authLoadingMsg { font-size: 16px !important; color: var(--muted) !important; }

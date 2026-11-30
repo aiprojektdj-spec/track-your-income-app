@@ -956,15 +956,18 @@ var AuthUI = (function () {
     // ── Lade-Overlay ──────────────────────────────────────────
     function _showLoader(msg) {
         if (document.getElementById('authLoadingOverlay')) { _updateLoader(msg); return; }
+        // Kein Spinner mehr (2026-11-30): Auf app.html bleibt das Overlay durchsichtig, man sieht
+        // das App-Skelett (#appLoadingSkeleton) darunter; es sperrt nur Klicks bis zur Freigabe.
+        // Seiten ohne Skelett (Lager, Rechnungen, Eigenbelege) zeigen eine ruhige leere Flaeche.
+        // Der Statustext bleibt fuer Screenreader (role=status), sichtbar ist er nicht.
+        var skel = !!document.getElementById('appLoadingSkeleton');
         var overlay = document.createElement('div');
         overlay.id = 'authLoadingOverlay';
-        overlay.style.cssText = 'position:fixed;inset:0;background:var(--bg,#08080f);display:flex;align-items:center;justify-content:center;z-index:9998;flex-direction:column;gap:16px;';
+        if (skel) overlay.className = 'auth-loading--skel';
+        overlay.setAttribute('role', 'status');
+        overlay.style.cssText = 'position:fixed;inset:0;z-index:9998;background:' + (skel ? 'transparent' : 'var(--bg,#08080f)') + ';';
         overlay.innerHTML =
-            '<div style="font-size:36px;color:var(--accent,#10b981);animation:whop-spin 1.2s linear infinite;">◆</div>' +
-            // @keyframes whop-spin liegt in css/style.css. Frueher stand hier ein
-            // <style>-Block — style-src-elem 'self' hat ihn geblockt, der Spinner
-            // stand still. Gilt fuer jede Seite, die whop-auth.js einbindet.
-            '<div id="authLoadingMsg" style="color:var(--text-muted,#888);font-size:13px;">' + _esc(msg || 'Lade...') + '</div>';
+            '<span id="authLoadingMsg" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;">' + _esc(msg || 'Lade...') + '</span>';
         document.body.appendChild(overlay);
     }
 

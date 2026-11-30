@@ -148,7 +148,8 @@ test('Ohne JavaScript bleiben Inhalt, Anmeldung und korrekt beschrifteter Monats
     assert.match(get('[data-renewal]').textContent, /automatisch/);
     assert.match(get('.trial-note').textContent, /7 Tage[\s\S]*Zahlungsmittel/);
     assert.match(get('.tax-note').textContent, /§ 19 UStG/);
-    assert.strictEqual(get('[data-login]').href, 'app.html');
+    // ?login=1: ohne Sitzung leitet app.html direkt zu Whop weiter (kein Zwischen-Screen)
+    assert.strictEqual(get('[data-login]').href, 'app.html?login=1');
     assert.strictEqual(get('[data-session-link]').href, '#preise');
     assert.strictEqual(get('[data-consent-settings]').href, 'cookies.html');
     assert.strictEqual(get('.menu-toggle').hidden, true);

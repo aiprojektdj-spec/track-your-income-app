@@ -1,9 +1,14 @@
 # Stackr Web 1.7
 
 Buchhaltung für Selbstständige. Vanilla JS, **kein Build-Schritt**, statisches Hosting auf Vercel
-plus 7 Serverless-Endpunkte in `api/` (`_alert.js` ist Helfer, kein Endpunkt). Auth und Zahlung
-über **Whop**. Buchhaltungsdaten liegen local-first im Browser; Cloud-Sync speichert
-ausschließlich Chiffrat.
+plus Serverless-Endpunkte in `api/` (Zahl: `ls api/*.js | grep -v '/_'`; `_*.js` sind Helfer).
+Auth und Zahlung über **Whop**.
+
+**Richtung seit 2026-10-21: Server führt, Daten lesbar (Supabase)** — Local-First/E2E ist
+aufgegeben ([`plan/02-ENTSCHEIDUNGEN.md`](plan/02-ENTSCHEIDUNGEN.md), oben). Umbau nach
+[`plan/server-umbau-2026-10-22.md`](plan/server-umbau-2026-10-22.md): R1–R6 gebaut, R7 ff. offen.
+**Bis zum Livegang (R9) laufen Bestandskunden weiter local-first mit Chiffrat-Sync** —
+Landing, AGB und DSE werden erst am Tag des Livegangs umgestellt, nicht vorher.
 
 Antworten, Code-Kommentare und Commit-Messages auf **Deutsch**.
 

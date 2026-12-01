@@ -3,6 +3,20 @@
 **Stand: 2026-08-25**, jeder Punkt an diesem Tag gegen den Code verifiziert — nicht aus einer
 Vorgängerliste übernommen.
 
+> **Nachtrag 2026-12-01 — der größte offene Block steht nicht hier.** Seit dem 2026-10-21 wird
+> Stackr serverführend (Supabase, lesbare Daten). Dessen Schritte führt
+> [`server-umbau-2026-10-22.md`](server-umbau-2026-10-22.md), Abschnitt 7: R1–R6 gebaut,
+> **R7** (Regeln je Modul, StB-Rolle), **R8** (Rechtstexte, Anwalt) und **R9** (Livegang) offen.
+> Folgen für diese Liste:
+> - **1.7 (StB-Allowlist)** wird mit R7 gegenstandslos — StB wird dort zur Rolle
+>   `company_members.rolle = 'stb_lesen'` auf dem Server. Nicht mehr in `js/stb-share.js` investieren.
+> - **2.3 Live-Tests Cloud-Sync und StB-Zugang** betreffen den alten Weg, der nach dem Stichtag
+>   entfällt. Nur noch testen, solange Bestandskunden darauf laufen.
+> - **3. AV-Verträge:** Supabase- und Vercel-DPA am 2026-10-28 geprüft (automatisch wirksam).
+>   Offen bleiben Whop, Upstash und der Anwalt-Termin.
+> - **Shopify:** Install-Test im Dev-Store offen ([`shopify-livetest-2026-10-24.md`](shopify-livetest-2026-10-24.md));
+>   Owner-Prüfung `TODO R5` in `api/shopify-install.js` — R5 ist gebaut, sie gehört jetzt wieder hinein.
+
 Einstieg: [`00-STAND.md`](00-STAND.md) · Nicht-zu-Ändern: [`02-ENTSCHEIDUNGEN.md`](02-ENTSCHEIDUNGEN.md)
 · Abgeschlossenes: [`ERLEDIGT-2026-08.md`](ERLEDIGT-2026-08.md)
 

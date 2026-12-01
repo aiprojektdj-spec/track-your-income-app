@@ -420,7 +420,8 @@ const App = {
             // Focus-Trap: Tab bleibt im Modal (WCAG 2.4.3)
             if (modalOpen && e.key === 'Tab') {
                 const modal = document.getElementById('modal');
-                const focusables = modal.querySelectorAll('button, input, select, textarea, [href], [tabindex]:not([tabindex="-1"])');
+                const focusables = Array.from(modal.querySelectorAll('button:not(:disabled), input:not([type="hidden"]):not(:disabled), select:not(:disabled), textarea:not(:disabled), [href], [tabindex]:not([tabindex="-1"])'))
+                    .filter(el => el.offsetParent !== null || el === document.activeElement);
                 if (!focusables.length) return;
                 const first = focusables[0], last = focusables[focusables.length - 1];
                 if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
@@ -490,7 +491,6 @@ const App = {
 
     // ── Dirty-Form Tracking ──────────────────────────────────────────────────
     _formDirty: false,
-    markDirty()  { this._formDirty = true; },
     markClean()  { this._formDirty = false; },
 
     // ── Backup-Hinweis-Banner (C) ─────────────────────────────────────────────

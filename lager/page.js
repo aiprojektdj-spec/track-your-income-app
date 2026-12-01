@@ -3,12 +3,21 @@
 // ── Minimaler App-Shim ────────────────────────────────────────────────────
 const App = {
     currentPage: 'lager',
+    _modalTrigger: null,
 
     navigate(page) {
         window.location.href = '../app.html?page=' + encodeURIComponent(page);
     },
 
+    _modalFocusables(modal) {
+        return Array.from(modal.querySelectorAll('button:not(:disabled), input:not([type="hidden"]):not(:disabled), select:not(:disabled), textarea:not(:disabled), [href], [tabindex]:not([tabindex="-1"])'))
+            .filter(el => el.offsetParent !== null || el === document.activeElement);
+    },
+
     showModal(title, bodyHtml, footerHtml) {
+        if (!document.getElementById('modalOverlay').classList.contains('active')) {
+            this._modalTrigger = document.activeElement;
+        }
         const modal = document.getElementById('modal');
         modal.innerHTML = `
             <div class="modal-header">
@@ -19,20 +28,36 @@ const App = {
             ${footerHtml ? `<div class="modal-footer">${footerHtml}</div>` : ''}
         `;
         document.getElementById('modalOverlay').classList.add('active');
+        const focusables = this._modalFocusables(modal);
+        if (focusables.length) focusables[0].focus();
     },
 
     closeModal() {
         document.getElementById('modalOverlay').classList.remove('active');
         document.getElementById('modal').innerHTML = '';
+        if (this._modalTrigger && typeof this._modalTrigger.focus === 'function') {
+            this._modalTrigger.focus();
+        }
+        this._modalTrigger = null;
     }
 };
 
-// Modal schließen bei Klick auf Overlay / Escape
+// Modal schließen bei Klick auf Overlay / Escape + Focus-Trap (WCAG 2.4.3 / 2.1.2)
 document.getElementById('modalOverlay').addEventListener('click', e => {
     if (e.target === e.currentTarget) App.closeModal();
 });
 document.addEventListener('keydown', e => {
-    if (e.key === 'Escape') App.closeModal();
+    const overlay = document.getElementById('modalOverlay');
+    if (!overlay || !overlay.classList.contains('active')) return;
+    if (e.key === 'Tab') {
+        const focusables = App._modalFocusables(document.getElementById('modal'));
+        if (!focusables.length) return;
+        const first = focusables[0], last = focusables[focusables.length - 1];
+        if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+        else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+    } else if (e.key === 'Escape') {
+        App.closeModal();
+    }
 });
 
 // ── Sidebar-Collapse (Legacy — Button ist hidden, kein Effekt nötig) ──────
@@ -175,7 +200,7 @@ const LagerPage = {
                         <span style="color:var(--text-secondary);">Gewinn: <strong id="buchSelGewinn" style="color:var(--success);">—</strong></span>
                     </div>
 
-                    <div style="max-height:420px;overflow-y:auto;" id="buchArtikelList">
+                    <div style="max-height:420px;overflow:auto;" id="buchArtikelList">
                         ${filteredCount === 0
                             ? `<div style="padding:40px;text-align:center;color:var(--text-secondary);">Keine verfügbaren Artikel</div>`
                             : `<table style="width:100%;border-collapse:collapse;">
@@ -2080,6 +2105,7 @@ const ExcelImport = {
                </div>`
             : '';
         const html = (erg ? LagerImport.vorschauHtml(erg) : '') + warn + `
+            <div style="overflow-x:auto;">
             <table style="width:100%;border-collapse:collapse;font-size:11px;">
                 <thead style="background:var(--bg-secondary);position:sticky;top:0;">
                     <tr>${this._columns.map(c => `<th style="padding:5px 8px;text-align:left;border-bottom:1px solid var(--border);font-weight:600;">${Utils.escapeHtml(c)}</th>`).join('')}</tr>
@@ -2088,6 +2114,7 @@ const ExcelImport = {
                     ${rows.map(r => `<tr>${this._columns.map(c => `<td style="padding:4px 8px;border-bottom:1px solid var(--border);">${Utils.escapeHtml(String(r[c] || ''))}</td>`).join('')}</tr>`).join('')}
                 </tbody>
             </table>
+            </div>
             ${this._rows.length > 10 ? `<div style="padding:8px;text-align:center;font-size:11px;color:var(--text-muted);background:var(--bg-secondary);">… und ${this._rows.length - 10} weitere Zeilen</div>` : ''}
         `;
         document.getElementById('excelPreview').innerHTML = html;
@@ -2548,6 +2575,7 @@ const SalesImport = {
 
         const fmt = v => Utils.formatCurrency(v);
         const html = `
+            <div style="overflow-x:auto;">
             <table style="width:100%;border-collapse:collapse;font-size:11px;">
                 <thead style="background:var(--bg-secondary);position:sticky;top:0;">
                     <tr>
@@ -2574,6 +2602,7 @@ const SalesImport = {
                     `).join('')}
                 </tbody>
             </table>
+            </div>
             ${this._rows.length > 8 ? `<div style="padding:8px;text-align:center;font-size:11px;color:var(--text-muted);background:var(--bg-secondary);">… und ${this._rows.length - 8} weitere Zeilen</div>` : ''}
         `;
         document.getElementById('salesPreview').innerHTML = html;

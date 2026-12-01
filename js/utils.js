@@ -694,22 +694,6 @@ const Utils = {
         });
     },
 
-    // Startet den globalen MutationObserver (einmalig beim App-Start aufrufen)
-    startDateObserver() {
-        if (this._dateObserver) return; // bereits gestartet
-        const convert = (node) => {
-            if (node.nodeType !== 1) return;
-            if (node.tagName === 'INPUT' && node.type === 'date') this._convertDateInput(node);
-            if (node.querySelectorAll) node.querySelectorAll('input[type="date"]:not([data-smart-converted])').forEach(el => this._convertDateInput(el));
-        };
-        this._dateObserver = new MutationObserver(mutations => {
-            mutations.forEach(m => m.addedNodes.forEach(convert));
-        });
-        this._dateObserver.observe(document.body, { childList: true, subtree: true });
-        // Bestehende konvertieren
-        this.initSmartDates(document);
-    },
-
     // ── Sortierbare Tabellenköpfe ─────────────────────────────────────────────
     // Der Mechanismus war bis 2026-08-14 nur ad-hoc in js/buchungen.js gebaut; das CSS dazu
     // (th.sorted-asc ▲ / th.sorted-desc ▼) ist seit je global in css/style.css. Hier einmal

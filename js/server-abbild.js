@@ -19,9 +19,10 @@
 //   ord__<art> = [ids in Browser-Reihenfolge] — auch für leere Listen (der Schlüssel existiert).
 //   R6 baut daraus die Arrays wieder auf.
 //
-// Annahme: Zähler (invoice_counter …) und Festschreibungen (closed_years, ust_perioden)
-// liegen bis R7 als gewöhnliche settings auf dem Server; nummernkreise/perioden füllt erst
-// R7. Die Nummer vergibt bis dahin der Browser, die Spalte `nummer` bleibt leer.
+// Zähler (invoice_counter …) und Festschreibungen (closed_years, ust_perioden) liegen als
+// gewöhnliche settings auf dem Server. R7 (Rechnungen): ein Trigger spiegelt closed_years/
+// ust_perioden nach `perioden`; die Rechnungsnummer zieht der Server über nummernkreise
+// (api/data.js action 'nummer'), der Zähler in settings dient nur als Startwert.
 // ============================================================================
 const ServerAbbild = {
     FIRMA_RE: /^(co_[a-z0-9]{1,40})__(.+)$/,
@@ -111,7 +112,8 @@ const ServerAbbild = {
             const t = new Date(datum + 'T00:00:00Z');
             if (isNaN(t.getTime()) || t.toISOString().slice(0, 10) !== datum) datum = null;
         }
-        const grund = d.storniert ? 'storniert'
+        // status 'storniert': Rechnungsbuch-Dokumente (R7) tragen das Storno im Status
+        const grund = (d.storniert || d.status === 'storniert') ? 'storniert'
             : (d.gegengebucht || d._gegenbuchungZu) ? 'gegengebucht'
             : d.gesperrt ? 'gesperrt' : null;
         let quelle = null;

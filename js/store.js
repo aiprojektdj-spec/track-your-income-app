@@ -2479,6 +2479,8 @@ const Store = {
     },
 
     async nextStornoNumber() {
+        // R7: „Server führt“ → der Server vergibt (js/server-store.js)
+        if (typeof ServerStore !== 'undefined' && ServerStore.vergibtNummer(this._companyId)) return ServerStore.nummer(this._companyId, 'stornorechnung');
         return this._withLock(this._rechPrefix + 'invoice_counter', () => {
             const counter = this.getRechInvoiceCounter();
             const year = new Date().getFullYear();
@@ -2614,6 +2616,8 @@ const Store = {
     },
 
     async nextRechInvoiceNumber(typ) {
+        // R7: „Server führt“ → der Server vergibt (js/server-store.js)
+        if (typeof ServerStore !== 'undefined' && ServerStore.vergibtNummer(this._companyId)) return ServerStore.nummer(this._companyId, typ);
         return this._withLock(this._rechPrefix + 'invoice_counter', async () => {
             // Frischer IDB-Read statt this._cache — s. Kommentar bei _idbGetAsync (Mehrtab-Race-Fix).
             const [freshCounterRaw, freshDocsRaw] = await Promise.all([

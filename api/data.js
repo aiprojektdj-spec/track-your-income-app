@@ -23,6 +23,8 @@
 //   pruefsumme     { company } → { pruefsumme, records, settings } (Abgleich, täglich)
 //   status         { company } → { firma, rolle, seq, umgezogen_am, server_fuehrt }
 //   modus          { company, server_fuehrt } → { server_fuehrt } (R6, nur Owner)
+//   nummer         { company, typ: rechnung|angebot|gutschrift|stornorechnung } → { nummer }
+//                  (R7, N1 a: Server zieht die Rechnungsnummer vor dem Speichern, nur Owner)
 //
 // Body: JSON, oder gzip-komprimiertes JSON als application/octet-stream (der Browser
 // komprimiert große Anfragen, damit Anhänge über 3,5 MB noch unter Vercels 4,5-MB-Grenze
@@ -30,8 +32,10 @@
 //
 // Grenzen: Vercel nimmt höchstens 4,5 MB Body — der Browser schickt in Stücken (MAX_OPS,
 // MAX_AUDIT); was darüber liegt, lehnt Vercel selbst mit 413 ab. Spalten für Regeln (datum,
-// quelle, gesperrt_grund) bestimmt dieser Endpunkt über js/server-abbild.js, nicht der Browser;
-// Nummernkreis (p_kreis) und nummer bleiben bis R7 leer.
+// quelle, gesperrt_grund) bestimmt dieser Endpunkt über js/server-abbild.js, nicht der Browser.
+// nummer (R7): bei rech_dokumente die Dokumentnummer aus dem Inhalt; vergeben wird sie vorher
+// über action 'nummer' (supabase/migrations/20261201000001_r7_rechnungen.sql). p_kreis bleibt
+// leer. Antwort 'gesperrt' trägt den Server-Stand (data, version), den der Browser übernimmt.
 //
 // Env: SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY (api/_db.js), Whop/Owner wie api/sync.js.
 // =============================================================================
@@ -52,6 +56,7 @@ var PARALLEL    = 4;                       // gleichzeitige RPCs je Request (DB 
 var RATE_MAX    = 120;                     // je Nutzer und Minute — der Umzug schickt viele Stücke
 var IP_RATE_MAX = 120;                     // je IP und Minute, vor Whop
 var MAX_ENTPACKT = 64 * 1024 * 1024;       // gzip-Body entpackt (Schutz gegen gzip-Bomben)
+var PRAEFIX     = { rechnung: 'RE', angebot: 'AN', gutschrift: 'GU', stornorechnung: 'SR' };   // wie Store
 
 function sha256(s) { return crypto.createHash('sha256').update(s, 'utf8').digest('hex'); }
 
@@ -105,13 +110,19 @@ async function schreibeOp(userId, company, op, umzug) {
         if (!version) version = alt.version;
     }
     var sp = Abbild.spalten(data);
+    var nummer = (op.art === 'rech_dokumente' && typeof data.nummer === 'string' && data.nummer) ? data.nummer.slice(0, 100) : null;
     var r = await db.rpc('datensatz_schreiben', {
         p_user: userId, p_company: company, p_art: op.art, p_id: op.id, p_data: data,
-        p_version: version, p_datum: sp.datum, p_nummer: null, p_quelle: sp.quelle,
+        p_version: version, p_datum: sp.datum, p_nummer: nummer, p_quelle: sp.quelle,
         p_gesperrt_grund: sp.gesperrt_grund, p_geloescht: !!op.geloescht, p_kreis: null
     });
     if (umzug && r.status === 'konflikt' && Abbild.kanonisch(r.data) === Abbild.kanonisch(data))
         r = { status: 'vorhanden', version: r.version };
+    // Gesperrt: Server-Stand mitgeben, damit der Browser ihn übernehmen kann (Server führt)
+    if (r.status === 'gesperrt') {
+        var stand = await db.rpc('datensatz_lesen', { p_user: userId, p_company: company, p_art: op.art, p_id: op.id });
+        if (stand) r = Object.assign({}, r, { data: stand.data, version: stand.version, geloescht: !!stand.geloescht });
+    }
     return Object.assign({ t: 'r', art: op.art, id: op.id }, r);
 }
 
@@ -241,6 +252,12 @@ module.exports = async function handler(req, res) {
         if (action === 'modus') {
             if (typeof body.server_fuehrt !== 'boolean') return res.status(400).json({ error: 'bad_modus' });
             return res.status(200).json(await db.rpc('firma_modus', { p_user: userId, p_company: company, p_server_fuehrt: body.server_fuehrt }));
+        }
+
+        if (action === 'nummer') {
+            var praefix = PRAEFIX[body.typ];
+            if (!praefix) return res.status(400).json({ error: 'bad_typ' });
+            return res.status(200).json(await db.rpc('nummer_vergeben', { p_user: userId, p_company: company, p_praefix: praefix }));
         }
 
         if (action === 'pruefsumme') {

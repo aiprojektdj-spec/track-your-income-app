@@ -278,6 +278,16 @@ R5  Umzugsdialog + migrate (Abschnitt 3), Prüfsummen-Vergleich          ← R4 
 R6  P2 Server liest mit, je Firma umschaltbar; 2-Geräte-Test            ← R5  — gebaut 2026-10-30
 R7  P3 Regeln je Modul (Rechnungen → Eigenbelege → Verkauf/Lager →     ← R6
     Retouren → Rest); StB-Rolle
+    Rechnungen gebaut 2026-12-01 (Branch claude/r7-rechnungen-73527f, User: N1 a, S1 ja,
+    S2 ja): Migration 20261201000001_r7_rechnungen.sql — nummer_vergeben (Server zieht
+    RE/AN/GU/SR je Jahr vor dem Speichern, for update, Audit 'nummer_vergeben'; Start nach
+    Umzug = max(Zähler, höchste Nummer)+1), perioden aus closed_years/ust_perioden
+    gespiegelt, §14-Sperre für rech_dokumente (storniert/versendet/bezahlt/Periode: nur
+    Ablauf-Felder änderbar, kein Löschen). api/data.js action 'nummer', p_nummer, 'gesperrt'
+    mit Server-Stand; js/server-store.js übernimmt ihn; Store-Haken in
+    nextRechInvoiceNumber/nextStornoNumber; rechnungen/index.html lädt den Spiegel.
+    Audit je Schreibung lag schon seit R2 vor. Test: test/test-server-r7-rechnungen.js.
+    OFFEN: Preview-Branch-Test (Prüfliste im Testkopf), Kostenfreigabe User ausstehend.
 R8  Rechtstexte + Landing final, Anwalt-Freigabe                        ← R1, vor R9
 R9  Livegang: prod-Migration, Ankündigung, Stichtag setzen              ← R7 (mind. Verkauf/
                                                                           Lager/Retoure/Rechnung), R8

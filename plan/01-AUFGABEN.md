@@ -15,7 +15,9 @@ Vorgängerliste übernommen.
 > - **3. AV-Verträge:** Supabase- und Vercel-DPA am 2026-10-28 geprüft (automatisch wirksam).
 >   Offen bleiben Whop, Upstash und der Anwalt-Termin.
 > - **Shopify:** Install-Test im Dev-Store offen ([`shopify-livetest-2026-10-24.md`](shopify-livetest-2026-10-24.md));
->   Owner-Prüfung `TODO R5` in `api/shopify-install.js` — R5 ist gebaut, sie gehört jetzt wieder hinein.
+>   Owner-Prüfung `TODO R9` in `api/shopify-install.js` erst **mit dem Livegang** wieder einbauen:
+>   `firma_rolle` kommt aus `20261022000002_server_datenmodell`, die auf Prod noch fehlt
+>   (am 2026-12-01 per Migrationsliste geprüft) — vorher scheitert jede Installation.
 
 Einstieg: [`00-STAND.md`](00-STAND.md) · Nicht-zu-Ändern: [`02-ENTSCHEIDUNGEN.md`](02-ENTSCHEIDUNGEN.md)
 · Abgeschlossenes: [`ERLEDIGT-2026-08.md`](ERLEDIGT-2026-08.md)

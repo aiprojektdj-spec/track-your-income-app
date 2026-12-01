@@ -209,7 +209,7 @@ dauerhafter Local-only-Modus (doppelte Pflege).
 - **Aufbewahrung:** Belege 8 Jahre (seit BEG IV, ab 2025), Bücher/Abschlüsse 10 Jahre
   (§147 AO, §257 HGB). Pflicht trifft den Kunden; Stackr muss Export in maschinell
   auswertbarer Form liefern (Datenzugriff Z3). **Nach Kündigung — entschieden (User,
-  2026-10-22):** 90 Tage Lesen + Export, dann Löschung mit Vorwarnung (E-Mail vor Ablauf).
+  2026-10-22, **ersetzt 2026-10-26: 30 Tage**):** 30 Tage Lesen + Export, dann Löschung mit Vorwarnung (E-Mail vor Ablauf).
   In AGB §7 und Verfahrensdokumentation aufnehmen; der Kunde bleibt für die Aufbewahrung
   selbst verantwortlich.
 - **Datensicherung — entschieden (User, 2026-10-22): kein PITR**, die täglichen Pro-Backups
@@ -296,7 +296,7 @@ mit dem User abstimmen. Prod-Migrationen führt der User aus, nie eine Session.
 | F1 | RLS-Weg | **Annahme E-A** (eigene Rolle + `set_config`, Browser nur über `api/`) — nicht vom User gefragt, technische Empfehlung übernommen |
 | F2 | Offline | **User:** nur lesen |
 | F3 | Nicht umgezogene Kunden | **User:** Stichtag 6 Monate, danach altes Chiffrat löschen, mit Vorwarnung |
-| F4 | Nach Kündigung | **User:** 90 Tage Lesen + Export, dann Löschung mit Vorwarnung |
+| F4 | Nach Kündigung | **User:** ~~90 Tage~~ **30 Tage** (entschieden 2026-10-26) Lesen + Export, dann Löschung mit Vorwarnung |
 | F5 | PITR | **User:** nein; tägliche Pro-Backups, bis zu 1 Tag Datenverlust bewusst akzeptiert (→ Verfahrensdokumentation) |
 | F6 | Datenmodell | **Annahme:** jsonb-Datensatztabelle `records` statt Fachtabellen — nicht vom User gefragt, technische Empfehlung übernommen |
 

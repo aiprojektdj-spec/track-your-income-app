@@ -318,7 +318,7 @@ const Ksk = {
     },
 
     _saveMeldung() {
-        const datum  = document.getElementById('ksk_datum')?.value;
+        const datum  = Utils.getDateInputValue('ksk_datum');
         const typ    = document.getElementById('ksk_typ')?.value;
         const betrag = parseFloat(document.getElementById('ksk_betrag')?.value) || 0;
         const notiz  = document.getElementById('ksk_notiz')?.value?.trim();

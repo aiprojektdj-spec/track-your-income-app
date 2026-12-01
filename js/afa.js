@@ -498,7 +498,7 @@ const Afa = {
 
     _saveForm(existingId) {
         const bez = document.getElementById('afa_bez')?.value?.trim();
-        const datum = document.getElementById('afa_datum')?.value;
+        const datum = Utils.getDateInputValue('afa_datum');
         const ak = parseFloat(document.getElementById('afa_ak')?.value) || 0;
         let nd = parseInt(document.getElementById('afa_nd')?.value) || 0;
         const methode = document.getElementById('afa_methode')?.value || 'linear';

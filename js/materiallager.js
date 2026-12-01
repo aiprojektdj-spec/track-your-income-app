@@ -639,6 +639,8 @@ const Materiallager = {
             const menge = parseInt(document.getElementById('mle_menge').value) || 0;
             const gesamt = parseFloat(document.getElementById('mle_gesamt').value) || 0;
             if (!matId || menge <= 0) { Utils.showToast('Bitte Material und Menge angeben', 'warning'); return; }
+            const datum = Utils.getDateInputValue('mle_datum');
+            if (!datum) { Utils.showToast('Datum fehlt oder ist ungültig', 'warning'); return; }
             const mat = Store.getMaterialBestand().find(m => m.id === matId);
             if (!mat) return;
             const kostenProEinheit = menge > 0 ? Math.round(gesamt / menge * 1000) / 1000 : 0;
@@ -650,7 +652,7 @@ const Materiallager = {
             Store.saveMaterialBestandItem(mat);
 
             Store.saveMaterialEinkauf({
-                datum: document.getElementById('mle_datum').value,
+                datum,
                 materialId: matId, materialName: mat.name, einheit: mat.einheit || 'Stück',
                 menge, gesamtkosten: gesamt, kostenProEinheit,
                 lieferant: document.getElementById('mle_lieferant').value.trim()
@@ -679,6 +681,8 @@ const Materiallager = {
             const menge = parseInt(document.getElementById('mlv_menge').value) || 0;
             const grund = document.getElementById('mlv_grund').value.trim() || 'manuell';
             if (!matId || menge <= 0) { Utils.showToast('Bitte Material und Menge angeben', 'warning'); return; }
+            const datum = Utils.getDateInputValue('mlv_datum');
+            if (!datum) { Utils.showToast('Datum fehlt oder ist ungültig', 'warning'); return; }
             const mat = Store.getMaterialBestand().find(m => m.id === matId);
             if (!mat) return;
             if (menge > (parseInt(mat.bestand) || 0)) {
@@ -686,7 +690,7 @@ const Materiallager = {
             }
             Store.bookMaterialVerbrauch(
                 [{ materialId: matId, menge }],
-                document.getElementById('mlv_datum').value,
+                datum,
                 grund, null, ''
             );
             Utils.showToast(`${menge} × ${Utils.escapeHtml(mat.name)} verbraucht`, 'success');

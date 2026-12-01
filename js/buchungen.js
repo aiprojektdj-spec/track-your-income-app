@@ -213,6 +213,7 @@ const Buchungen = {
                         <label class="form-label">Anzahl</label>
                         <input type="number" min="1" max="9999" class="form-input" id="item_anzahl" value="1">
                     </div>
+                    ${EinkaufUst.feldHtml('item_ustSatz', '', Utils.todayISO())}
                     <div class="form-group" style="align-self:flex-end;">
                         <button type="button" class="btn btn-primary" id="addItemBtn"><i class="ti ti-plus"></i> Hinzufügen</button>
                     </div>
@@ -277,7 +278,17 @@ const Buchungen = {
                     return;
                 }
 
-                this._sessionItems.push({ marke, artikeltyp, groesse, beschreibung, warenkategorie, einkaufspreis: preis, anzahl });
+                // USt-Satz: Pflichtfeld bei Regelbesteuerung (Entscheidung User 2026-11-28).
+                // Fehlt das Feld (Kleinunternehmer), bleibt der Satz leer.
+                const ustSatz = EinkaufUst.ausFeld('item_ustSatz');
+                if (ustSatz === null) {
+                    Utils.showToast('Bitte den USt-Satz der Rechnung wählen (bei Privatkauf 0 %)', 'warning');
+                    return;
+                }
+
+                const item = { marke, artikeltyp, groesse, beschreibung, warenkategorie, einkaufspreis: preis, anzahl };
+                if (ustSatz !== undefined) item.ustSatz = ustSatz;
+                this._sessionItems.push(item);
 
                 // Clear item fields
                 document.getElementById('item_marke').value = '';
@@ -349,7 +360,7 @@ const Buchungen = {
                     // Anzahl > 1 → in einzelne Datensätze aufteilen (jedes Stück separat verkaufbar)
                     const qty = parseInt(item.anzahl) || 1;
                     for (let i = 0; i < qty; i++) {
-                        Store.savePurchase({
+                        const neu = {
                             datum: sDatum,
                             marke: item.marke,
                             artikeltyp: item.artikeltyp,
@@ -362,7 +373,9 @@ const Buchungen = {
                             lieferantName,
                             lieferantSteuerId,
                             status: 'verfuegbar'
-                        });
+                        };
+                        if (item.ustSatz !== undefined) neu.ustSatz = item.ustSatz;
+                        Store.savePurchase(neu);
                         savedCount++;
                     }
                 });
@@ -1384,7 +1397,8 @@ const Buchungen = {
     },
 
     // ======== EDIT MODAL ========
-    _showEditModal(id, source) {
+    // onSaved: optional, ersetzt das Neuzeichnen des Buchungen-Tabs (Aufruf von der Vorsteuer-Seite)
+    _showEditModal(id, source, onSaved) {
         if (source === 'purchase') {
             const p = Store.getPurchases().find(x => x.id === id);
             if (!p) return;
@@ -1442,12 +1456,8 @@ const Buchungen = {
                             <input type="number" min="1" max="9999999" class="form-input" id="ep_anzahl" value="${p.anzahl || 1}">
                         </div>
                         <div class="form-group">
-                            <label class="form-label" for="ep_ustSatz">USt-Satz</label>
-                            <select class="form-select" id="ep_ustSatz">
-                                <option value="19" ${(p.ustSatz === 19 || p.ustSatz == null) ? 'selected' : ''}>19 % (Standard)</option>
-                                <option value="7"  ${p.ustSatz === 7 ? 'selected' : ''}>7 % (ermäßigt)</option>
-                                <option value="0"  ${p.ustSatz === 0 ? 'selected' : ''}>0 % (keine USt)</option>
-                            </select>
+                            <label class="form-label" for="ep_ustSatz">USt-Satz${EinkaufUst.pflicht(p.datum) ? ' *' : ''}</label>
+                            ${EinkaufUst.selectHtml('ep_ustSatz', EinkaufUst.satz(p) === 'unklar' ? '' : EinkaufUst.satz(p))}
                         </div>
                     </div>
                     <div class="form-row">
@@ -1487,7 +1497,11 @@ const Buchungen = {
             const epBelegFotoViewLink = document.getElementById('ep_belegFotoView');
             if (epBelegFotoViewLink) epBelegFotoViewLink.addEventListener('click', (ev) => {
                 ev.preventDefault();
-                App.showModal('Beleg-Foto', `<img src="${p.belegFoto}" style="max-width:100%;border-radius:var(--radius-sm);">`, '<button class="btn" data-action="close-modal">Schließen</button>');
+                const safeFoto = Utils.safeImageDataUrl(p.belegFoto);
+                const modalBody = safeFoto
+                    ? `<img src="${Utils.escapeHtml(safeFoto)}" alt="Belegfoto" style="max-width:100%;border-radius:var(--radius-sm);">`
+                    : '<p class="text-muted">Ungültiges Beleg-Foto.</p>';
+                App.showModal('Beleg-Foto', modalBody, '<button class="btn" data-action="close-modal">Schließen</button>');
             });
 
             document.getElementById('savePurchaseEdit').addEventListener('click', async () => {
@@ -1520,6 +1534,13 @@ const Buchungen = {
                     Utils.showToast('Anzahl muss mindestens 1 sein', 'warning');
                     return;
                 }
+                // Kein stiller 19-%-Default mehr (Entscheidung User 2026-11-28): ohne Wahl bleibt
+                // der Satz leer = unklar; bei Regelbesteuerung ist die Wahl Pflicht.
+                const epUst = EinkaufUst.ausFeld('ep_ustSatz');
+                if (epUst === null && EinkaufUst.pflicht(Utils.getDateInputValue('ep_datum'))) {
+                    Utils.showToast('Bitte den USt-Satz der Rechnung wählen (bei Privatkauf 0 %)', 'warning');
+                    return;
+                }
 
                 Store.savePurchase({
                     id: p.id,
@@ -1530,7 +1551,7 @@ const Buchungen = {
                     beschreibung: document.getElementById('ep_beschreibung').value.trim(),
                     einkaufspreis: epPreisVal,
                     anzahl: epAnzahlVal,
-                    ustSatz: parseInt(document.getElementById('ep_ustSatz').value) ?? 19,
+                    ustSatz: epUst == null ? null : epUst,
                     einkaufsquelle: einkaufsquelle,
                     lieferantName: document.getElementById('ep_lieferant').value.trim(),
                     lieferantSteuerId: document.getElementById('ep_lieferantSteuerId').value.trim(),
@@ -1541,7 +1562,7 @@ const Buchungen = {
                 });
                 App.closeModal();
                 Utils.showToast('Einkauf aktualisiert', 'success');
-                this._renderTab();
+                if (typeof onSaved === 'function') onSaved(); else this._renderTab();
             });
         } else {
             const s = Store.getSales().find(x => x.id === id);
@@ -1723,8 +1744,8 @@ const Buchungen = {
 
         document.getElementById('csvTemplateEinkaufBtn').addEventListener('click', () => {
             Utils.downloadCSV([
-                ['Datum', 'Marke', 'Artikeltyp', 'Größe', 'Beschreibung', 'Einkaufspreis', 'Anzahl', 'Einkaufsquelle', 'Notizen'],
-                ['2026-04-08', 'Nike', 'Schuhe', '42', 'Air Max 90', '80.00', '1', 'Privatkauf', '']
+                ['Datum', 'Marke', 'Artikeltyp', 'Größe', 'Beschreibung', 'Einkaufspreis', 'Anzahl', 'Einkaufsquelle', 'Notizen', 'USt-Satz'],
+                ['2026-04-08', 'Nike', 'Schuhe', '42', 'Air Max 90', '80.00', '1', 'Privatkauf', '', '0']
             ], 'Einkauf-Template.csv');
         });
 
@@ -1754,8 +1775,8 @@ const Buchungen = {
             document.getElementById('csvPreview').innerHTML = previewHtml;
 
             // Show mapping
-            const fields = ['-- Ignorieren --', 'datum', 'marke', 'artikeltyp', 'groesse', 'beschreibung', 'einkaufspreis', 'anzahl', 'einkaufsquelle', 'notizen'];
-            const fieldLabels = ['-- Ignorieren --', 'Datum', 'Marke', 'Artikeltyp', 'Größe', 'Beschreibung', 'Einkaufspreis', 'Anzahl', 'Einkaufsquelle', 'Notizen'];
+            const fields = ['-- Ignorieren --', 'datum', 'marke', 'artikeltyp', 'groesse', 'beschreibung', 'einkaufspreis', 'anzahl', 'einkaufsquelle', 'notizen', 'ustSatz'];
+            const fieldLabels = ['-- Ignorieren --', 'Datum', 'Marke', 'Artikeltyp', 'Größe', 'Beschreibung', 'Einkaufspreis', 'Anzahl', 'Einkaufsquelle', 'Notizen', 'USt-Satz'];
             let mappingHtml = '';
             headers.forEach((h, i) => {
                 const normalizedHeader = h.toLowerCase().trim().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss');
@@ -1819,9 +1840,8 @@ const Buchungen = {
                 const reader = new FileReader();
                 reader.onload = (ev) => {
                     parsedRows = Utils.parseCSV(ev.target.result);
-                    // parseCSV laesst Leerzeilen weg; die Nummern muessen trotzdem zur Datei passen
-                    zeilenNr = [];
-                    String(ev.target.result).split(/\r?\n/).forEach((l, i) => { if (l.trim()) zeilenNr.push(i + 1); });
+                    // parseCSV laesst Leerzeilen weg; .zeile ist die Dateizeile (auch bei mehrzeiligen Feldern)
+                    zeilenNr = parsedRows.map(r => r.zeile);
                     processCSVRows();
                 };
                 reader.readAsText(file);
@@ -1842,7 +1862,8 @@ const Buchungen = {
                 erg = BuchungenImport.einkaufsZeilen(parsedRows.slice(1), mappings, {
                     nummern: zeilenNr.slice(1),
                     bestand: Store.getAllPurchasesRaw(),
-                    gesperrt: d => Store.isPeriodLocked(d)
+                    gesperrt: d => Store.isPeriodLocked(d),
+                    ustPflicht: d => EinkaufUst.pflicht(d)
                 });
                 const resultEl = document.getElementById('csvImportResult');
                 resultEl.style.display = 'block';
@@ -1861,7 +1882,7 @@ const Buchungen = {
                 const saved = Store.savePurchase(obj);
                 if (saved && saved.id) imported++;
             });
-            if (LagerImport.nichtImportiert(erg).length > 0) LagerImport.zeigeBericht('Import-Ergebnis', erg, `${imported} Einkäufe importiert`);
+            if (LagerImport.nichtImportiert(erg).length > 0 || LagerImport.hinweise(erg).length > 0) LagerImport.zeigeBericht('Import-Ergebnis', erg, `${imported} Einkäufe importiert`);
             else { App.closeModal(); Utils.showToast(`${imported} Einkäufe importiert`, 'success'); }
             this._renderTab();
         });

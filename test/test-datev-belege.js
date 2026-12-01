@@ -26,6 +26,8 @@ function check(name, cond, detail) {
 const wurzel = path.join(__dirname, '..');
 // js/euer.js / js/datev.js filtern Eigenbelege ueber EigenbelegStatus (unbestaetigte zaehlen nicht); echtes Modul als Global
 global.EigenbelegStatus = require('./_lade-module').ladeModule(['js/eigenbeleg-status.js']).EigenbelegStatus;
+// Satz je Einkauf (ohne Satz = unklar, Wareneingang ohne Vorsteuer) — echtes Modul als Global
+global.EinkaufUst = require('./_lade-module').ladeModule(['js/einkauf-ust.js']).EinkaufUst;
 const datevSrc = fs.readFileSync(path.join(wurzel, 'js', 'datev.js'), 'utf8');
 
 // StackrZip kommt echt herein, nicht als Attrappe: ausDataUrl() entscheidet ueber Endung und

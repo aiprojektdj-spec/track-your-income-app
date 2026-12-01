@@ -12,8 +12,8 @@ const App = {
         const modal = document.getElementById('modal');
         modal.innerHTML = `
             <div class="modal-header">
-                <h3>${title}</h3>
-                <button class="modal-close" data-action="close-modal">&times;</button>
+                <h3 id="modalTitle">${title}</h3>
+                <button class="modal-close" data-action="close-modal" aria-label="Schließen">&times;</button>
             </div>
             <div class="modal-body">${bodyHtml}</div>
             ${footerHtml ? `<div class="modal-footer">${footerHtml}</div>` : ''}
@@ -138,7 +138,7 @@ const LagerPage = {
                            style="width:16px;height:16px;cursor:pointer;accent-color:var(--accent);"
                            data-action="stop">
                 </td>
-                ${p.foto ? `<td style="width:40px;padding:4px;"><img src="${p.foto}" style="width:34px;height:34px;object-fit:cover;border-radius:4px;vertical-align:middle;"></td>`
+                ${p.foto ? `<td style="width:40px;padding:4px;"><img src="${p.foto}" alt="" style="width:34px;height:34px;object-fit:cover;border-radius:4px;vertical-align:middle;"></td>`
                           : `<td style="width:40px;text-align:center;color:var(--text-muted);font-size:18px;"><i class="ti ti-package" aria-hidden="true"></i></td>`}
                 <td style="padding:6px 8px;font-family:monospace;font-size:11px;white-space:nowrap;color:var(--text-muted);">${Utils.escapeHtml(p.artikelNr||'—')}</td>
                 <td style="padding:6px 8px;font-size:13px;font-weight:600;">${Utils.escapeHtml((p.marke||'—')+' '+(p.artikeltyp||''))}</td>
@@ -718,7 +718,7 @@ function openNeuArtikelModal() {
                     <option value="Sonstiges">Sonstiges …</option>
                 </select>
                 <div id="neu_customHaendlerGroup" style="display:none;margin-top:6px;">
-                    <input type="text" class="form-input" id="neu_customHaendler" placeholder="Name eingeben...">
+                    <input type="text" class="form-input" id="neu_customHaendler" aria-label="Eigener Händler" placeholder="Name eingeben...">
                 </div>
             </div>
 
@@ -731,6 +731,7 @@ function openNeuArtikelModal() {
                     <input type="number" step="0.01" min="0" class="form-input" id="neu_preis"
                            placeholder="0,00" style="font-size:18px;font-weight:700;">
                 </div>
+                ${EinkaufUst.feldHtml('neu_ustSatz', '', Utils.todayISO())}
                 <div class="form-group">
                     <label class="form-label">Einkaufsquelle</label>
                     <select class="form-select" id="neu_quelle">
@@ -828,7 +829,7 @@ function openNeuArtikelModal() {
                 canvas.getContext('2d').drawImage(img, 0, 0, w, h);
                 neuFotoBase64 = canvas.toDataURL('image/jpeg', 0.78);
                 const wrap = document.getElementById('neuFotoPreviewWrap');
-                wrap.innerHTML = `<img src="${neuFotoBase64}" style="width:100%;height:100%;object-fit:cover;border-radius:6px;">`;
+                wrap.innerHTML = `<img src="${neuFotoBase64}" alt="Fotovorschau" style="width:100%;height:100%;object-fit:cover;border-radius:6px;">`;
                 wrap.style.border = 'none';
             };
             img.src = ev.target.result;
@@ -874,6 +875,22 @@ function openNeuArtikelModal() {
         if (isNaN(preis) || preis < 0) {
             Utils.showToast('Bitte gültigen EK-Preis eingeben', 'warning');
             document.getElementById('neu_preis').focus();
+            return;
+        }
+
+        // USt-Satz: Pflichtfeld bei Regelbesteuerung (Entscheidung User 2026-11-28). §25a-Ware ist
+        // per Definition ohne Vorsteuer erworben: ohne Wahl gilt dort 0 %, ein Satz > 0 widerspricht.
+        const differenz = !!(neuDiffCheckbox && neuDiffCheckbox.checked);
+        let ustSatz = EinkaufUst.ausFeld('neu_ustSatz');
+        if (differenz && ustSatz > 0) {
+            Utils.showToast('Differenzbesteuert heißt ohne Vorsteuer: bitte 0 % wählen', 'warning');
+            document.getElementById('neu_ustSatz')?.focus();
+            return;
+        }
+        if (differenz && ustSatz == null) ustSatz = 0;
+        if (ustSatz === null && EinkaufUst.pflicht(datum)) {
+            Utils.showToast('Bitte den USt-Satz der Rechnung wählen (bei Privatkauf 0 %)', 'warning');
+            document.getElementById('neu_ustSatz')?.focus();
             return;
         }
 
@@ -930,6 +947,7 @@ function openNeuArtikelModal() {
         };
         if (neuFotoBase64) purchase.foto = neuFotoBase64;
         if (artikelNr) purchase.artikelNr = artikelNr;
+        if (ustSatz != null) purchase.ustSatz = ustSatz;
 
         Store.savePurchase(purchase);
         App.closeModal();
@@ -957,7 +975,7 @@ function openKategorienModal() {
                 `).join('') || '<div style="font-size:13px;color:var(--text-muted);">Keine Kategorien angelegt</div>'}
             </div>
             <div style="display:flex;gap:8px;">
-                <input type="text" class="form-input" id="katNeuInput" placeholder="Neue Kategorie …" style="flex:1;">
+                <input type="text" class="form-input" id="katNeuInput" aria-label="Neue Kategorie" placeholder="Neue Kategorie …" style="flex:1;">
                 <button class="btn btn-primary" id="katNeuBtn">+ Hinzufügen</button>
             </div>
             <div style="font-size:11px;color:var(--text-muted);margin-top:10px;">Löschen entfernt die Kategorie nur aus der Auswahlliste — bereits zugeordnete Artikel behalten ihre Kategorie-Angabe.</div>
@@ -1019,9 +1037,9 @@ function openStatusModal() {
                 `).join('')}
             </div>
             <div style="display:flex;gap:8px;align-items:center;">
-                <input type="color" id="statusNeuFarbe" value="#6b7280" style="width:38px;height:38px;padding:2px;border-radius:6px;cursor:pointer;">
-                <input type="text" class="form-input" id="statusNeuIcon" placeholder="Icon (z.B. ★)" maxlength="4" style="width:70px;">
-                <input type="text" class="form-input" id="statusNeuInput" placeholder="Neuer Status …" style="flex:1;">
+                <input type="color" id="statusNeuFarbe" aria-label="Farbe des neuen Status" value="#6b7280" style="width:38px;height:38px;padding:2px;border-radius:6px;cursor:pointer;">
+                <input type="text" class="form-input" id="statusNeuIcon" aria-label="Icon des neuen Status" placeholder="Icon (z.B. ★)" maxlength="4" style="width:70px;">
+                <input type="text" class="form-input" id="statusNeuInput" aria-label="Neuer Status" placeholder="Neuer Status …" style="flex:1;">
                 <button class="btn btn-primary" id="statusNeuBtn">+ Hinzufügen</button>
             </div>
             <div style="font-size:11px;color:var(--text-muted);margin-top:10px;">Umbenennen ändert nur die Anzeige, bestehende Artikel bleiben zugeordnet. Löschen ist nur möglich, wenn kein Artikel mehr diesen Status hat.</div>
@@ -1142,7 +1160,7 @@ function openBulkArtikelModal() {
                 <option value="Sonstiges">Sonstiges …</option>
             </select>
             <div id="bulk_customHaendlerGroup" style="display:none;margin-top:6px;">
-                <input type="text" class="form-input" id="bulk_customHaendler" placeholder="Name eingeben...">
+                <input type="text" class="form-input" id="bulk_customHaendler" aria-label="Eigener Händler" placeholder="Name eingeben...">
             </div>
         </div>
 
@@ -1325,7 +1343,7 @@ function _renderBulkRows() {
     tbody.innerHTML = _bulkRows.map(row => {
         const foto = _bulkPhotos[row.id];
         const photoHtml = foto
-            ? `<img id="bulkPh_${row.id}" src="${foto}" role="button" tabindex="0"
+            ? `<img id="bulkPh_${row.id}" src="${foto}" alt="Foto ändern" role="button" tabindex="0"
                     aria-label="Foto ändern"
                     style="width:40px;height:40px;object-fit:cover;border-radius:4px;cursor:pointer;vertical-align:middle;"
                     title="Klicken zum Ändern">`
@@ -1666,6 +1684,8 @@ function _saveBulkArtikel() {
                         einkaufspreis:      bruttoPerStk,      // Brutto (was ins Lager kommt)
                         einkaufspreis_netto: nettoPerStk,      // Netto gespeichert für Transparenz
                         mwst_satz:          mwstSatz,
+                        // gleicher Satz als ustSatz fuer Vorsteuer/UVA (EinkaufUst); eigener %-Wert ausser 19/7/0 bleibt unklar
+                        ustSatz:            EinkaufUst.norm(mwstSatz),
                         versandanteil:      Math.round(versandPerStk * 100) / 100,
                         anzahl:             1,
                         einkaufsquelle:     quelle,
@@ -1755,6 +1775,8 @@ const ExcelImport = {
             einkaufspreis:find('ek', 'ek-preis', 'einkauf', 'einkaufspreis', 'einkaufskosten', 'preis', 'price', 'cost', 'kaufpreis'),
             quelle:       find('wo', 'quelle', 'source', 'einkaufsquelle', 'händler', 'haendler', 'shop', 'laden'),
             anzahl:       find('anzahl', 'menge', 'quantity', 'qty', 'stück', 'stueck'),
+            // Pflichtfeld seit 2026-11-28; fehlt die Spalte, kommt jede Zeile als „unklar“ mit Hinweis
+            ustSatz:      find('ust-satz', 'ustsatz', 'ust', 'ust %', 'ust-satz %', 'mwst', 'mwst-satz', 'mwstsatz', 'mwst %', 'steuersatz', 'vat', 'vat rate', 'tax rate'),
             verkaufspreis:find('verkauf', 'verkaufspreis', 'vk', 'vk-preis', 'sale', 'sold', 'erlös', 'erloes', 'umsatz'),
             verkaufsdatum:find('verkaufsdatum', 'verkaufdatum', 'vk-datum', 'sale date', 'saledate', 'sold date'),
             verkaufswo:   find('wo2', 'wohin', 'sold to'),
@@ -1980,7 +2002,8 @@ const ExcelImport = {
             { key: 'lagerFach',         label: 'Lagerort: Fach',         required: false },
             { key: 'warenkategorie',    label: 'Warenkategorie',         required: false },
             { key: 'tags',              label: 'Tags (Komma-getrennt)',  required: false },
-            { key: 'notizen',           label: 'Notizen',                required: false }
+            { key: 'notizen',           label: 'Notizen',                required: false },
+            { key: 'ustSatz',           label: 'USt-Satz (19/7/0)',      required: false }
         ];
         const opts = ['<option value="">— nicht zuordnen —</option>',
                       ...this._columns.map(c => `<option value="${Utils.escapeHtml(c)}">${Utils.escapeHtml(c)}</option>`)].join('');
@@ -2038,7 +2061,8 @@ const ExcelImport = {
             quelle: (el('excelQuelle') || {}).value || '',
             nummern: this._nummern,
             bestand: Store.getAllPurchasesRaw ? Store.getAllPurchasesRaw() : [],
-            gesperrt: d => Store.isPeriodLocked(d)
+            gesperrt: d => Store.isPeriodLocked(d),
+            ustPflicht: d => EinkaufUst.pflicht(d)
         });
         return this._erg;
     },
@@ -2159,6 +2183,7 @@ const ExcelImport = {
                         tags:          row.tags.slice(),
                         notizen:       row.notizen
                     };
+                    if (row.ustSatz !== undefined) record.ustSatz = row.ustSatz;
                     // EINDEUTIGE ID vergeben (sonst kollidieren UI-Selektionen)
                     record.id = Store.generateId();
                     record.createdAt = new Date().toISOString();
@@ -2215,7 +2240,7 @@ const ExcelImport = {
                 Store._addAuditEntriesBatch(auditItems);
             }
 
-            const bericht = erg.fehler.length > 0 || dublettenOffen > 0;
+            const bericht = erg.fehler.length > 0 || dublettenOffen > 0 || LagerImport.hinweise(erg).length > 0;
             if (bericht) LagerImport.zeigeBericht('Import-Ergebnis', erg, `${totalToCreate} Artikel importiert${soldToCreate > 0 ? ` (${soldToCreate} als verkauft)` : ''}`);
             else App.closeModal();
             Utils.showToast(`${totalToCreate} Artikel aus Excel importiert${soldToCreate > 0 ? ` · ${soldToCreate} als verkauft` : ''}${skipped > 0 ? ` · ${skipped} übersprungen` : ''}`, 'success');

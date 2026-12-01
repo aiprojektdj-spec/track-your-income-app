@@ -172,6 +172,13 @@ const Statistiken = {
         return { verkaeufe: Infinity, verguetung: Infinity };  // vor 2023 gab es keine Meldepflicht
     },
 
+    // PStTG-relevanter Umsatz eines Verkaufs: Artikelpreis + Käufer-Versand (Begründung s.
+    // _renderPlatformAnalyse). Einzige Quelle, auch für js/steuertermine.js — dort zählte bis
+    // 2026-11-28 nur der Artikelpreis (Entscheidung User 2026-11-28: mit Versand).
+    _pstTgUmsatz(s) {
+        return (parseFloat(s.verkaufspreis) || 0) + (parseFloat(s.versandkostenKaeufer) || 0);
+    },
+
     _renderPlatformAnalyse(sales, allPurchases) {
         const section = document.getElementById('platAnalyseSection');
         if (!section) return;
@@ -185,7 +192,7 @@ const Statistiken = {
             // zeigte "✓ OK", während die Plattform 2.030 € meldet. Entschieden vom Betreiber
             // (plan/funde-statistiken-2026-09-13.md); die Lesart "brutto, vor Gebühren" warnt im
             // Zweifel früher, nicht später.
-            platData[p].umsatz += (parseFloat(s.verkaufspreis) || 0) + (parseFloat(s.versandkostenKaeufer) || 0);
+            platData[p].umsatz += this._pstTgUmsatz(s);
             platData[p].count++;
             // Menge mitrechnen: einkaufspreis ist der Stückpreis, ein Verkauf nimmt den
             // ganzen Einkaufssatz mit (Store.saveSale setzt den Satz komplett auf 'verkauft',

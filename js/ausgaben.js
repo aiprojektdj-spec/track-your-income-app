@@ -655,7 +655,7 @@ const Ausgaben = {
             const datum = Utils.getDateInputValue('exp_datum');
             const betrag = parseFloat(document.getElementById('exp_betrag').value) || 0;
             if (!Number.isFinite(betrag) || betrag < 0 || betrag > 99999999) {
-                Utils.showToast('Betrag ungültig', 'error');
+                Utils.showToast('Betrag ungültig. Bitte 0 € oder einen positiven Betrag eingeben.', 'error');
                 return;
             }
             if (this._leseProzent('exp_privatAnteil') === null) {
@@ -823,7 +823,11 @@ const Ausgaben = {
                 const belegFotoViewLink = document.getElementById('ee_belegFotoView');
                 if (belegFotoViewLink) belegFotoViewLink.addEventListener('click', (ev) => {
                     ev.preventDefault();
-                    App.showModal('Beleg-Foto', `<img src="${exp.belegFoto}" style="max-width:100%;border-radius:var(--radius-sm);">`, '<button class="btn" data-action="close-modal">Schließen</button>');
+                    const safeFoto = Utils.safeImageDataUrl(exp.belegFoto);
+                    const modalBody = safeFoto
+                        ? `<img src="${Utils.escapeHtml(safeFoto)}" alt="Belegfoto" style="max-width:100%;border-radius:var(--radius-sm);">`
+                        : '<p class="text-muted">Ungültiges Beleg-Foto.</p>';
+                    App.showModal('Beleg-Foto', modalBody, '<button class="btn" data-action="close-modal">Schließen</button>');
                 });
                 document.getElementById('saveExpenseEdit').addEventListener('click', async () => {
                     const newFotoFile = document.getElementById('ee_belegFoto')?.files?.[0];
@@ -876,7 +880,7 @@ const Ausgaben = {
         // Storno
         document.querySelectorAll('[data-storno-expense]').forEach(btn => {
             btn.addEventListener('click', () => {
-                const grund = prompt('Stornogrund angeben (Pflicht fuer Revisionssicherheit):');
+                const grund = prompt('Stornogrund angeben (Pflicht für Revisionssicherheit):');
                 if (!grund) return;
                 Store.stornoExpense(btn.dataset.stornoExpense, grund);
                 Utils.showToast('Ausgabe storniert', 'success');

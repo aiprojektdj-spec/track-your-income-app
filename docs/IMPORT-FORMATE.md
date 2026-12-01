@@ -41,6 +41,7 @@ Dublette, die zweite ist neu.
 | Tags | nein | Komma-getrennt (`Vintage, Nike`), Doppelte und Leere entfallen |
 | Notizen / Bemerkung | nein | Freitext am Artikel |
 | Typ, Größe, Einkaufsquelle, Anzahl | nein | Anzahl > 1 legt mehrere Artikel an (`NR-1`, `NR-2`, …) |
+| USt-Satz / USt / MwSt / Steuersatz | nein, aber dringend empfohlen | Satz der Einkaufsrechnung: `19`, `7` oder `0` (auch `19 %`). `0` = ohne Vorsteuer, z. B. Privatkauf. **Fehlt er oder ist er ungültig, wird die Zeile trotzdem importiert**, aber als „unklar“ ohne Vorsteuer. Bei Regelbesteuerung nennt die Vorschau und das Ergebnisfenster jede solche Zeile als Hinweis („USt-Satz fehlt“ / „ungültig“); die Vorsteuer-Seite listet sie zum Nachtragen. Kleinunternehmer bekommen keinen Hinweis (kein Vorsteuerabzug). Seit 2026-11-28 |
 | Verkaufspreis, Verkaufsdatum, Plattform, Käufer, Versand Käufer, Versand Verkäufer, Gebühr EUR (oder Plattformgebühr %) | nein | Ist ein Verkaufspreis > 0 da, gilt der Artikel als verkauft und der Verkauf wird in derselben Zeile mit angelegt. Verkaufsdatum leer = Kaufdatum, gefüllt aber ungültig = Zeile übersprungen. Plattform leer = „Sonstiges“. Gebühr EUR wird auf Prozent von (Preis + Versand Käufer) umgerechnet, 2 Nachkommastellen; steht auch eine Prozent-Spalte da, gilt diese. Bei Anzahl > 1 gilt Verkaufspreis für die ganze Zeile. |
 
 **Dublette, wenn:** die Artikelnummer schon vergeben ist (auch eine stornierte Nummer; bei Anzahl > 1
@@ -58,7 +59,10 @@ Ein Artikel je Zeile, Verkauf optional in derselben Zeile. Im Dialog „Excel-Im
 Import löschen). Die Spalten, genau in dieser Schreibweise und Reihenfolge (so erkennt Stackr sie
 ohne Zuordnung):
 
-`Artikelnummer; Kaufdatum; Marke; Beschreibung; Artikeltyp; Größe; Anzahl; Einkaufspreis; Einkaufsquelle; Lagerbereich; Lagerregal; Lagerfach; Warenkategorie; Tags; Notizen; Verkaufsdatum; Verkaufspreis; Plattform; Gebühr EUR; Versand Käufer; Versand Verkäufer; Käufer`
+`Artikelnummer; Kaufdatum; Marke; Beschreibung; Artikeltyp; Größe; Anzahl; Einkaufspreis; Einkaufsquelle; Lagerbereich; Lagerregal; Lagerfach; Warenkategorie; Tags; Notizen; Verkaufsdatum; Verkaufspreis; Plattform; Gebühr EUR; Versand Käufer; Versand Verkäufer; Käufer; USt-Satz`
+
+`USt-Satz` (seit 2026-11-28, letzte Spalte): `19`, `7` oder `0`; leer = unklar, keine Vorsteuer (siehe
+Tabelle oben). Ältere Dateien ohne die Spalte bleiben importierbar, jede Zeile kommt dann mit Hinweis an.
 
 Format: CSV, UTF-8 (mit oder ohne BOM), Semikolon als Trenner, Dezimalpunkt (`12.50`, ohne
 Tausendertrenner), Datum `JJJJ-MM-TT`, Tags kommagetrennt in einer Zelle. Pflicht: `Einkaufspreis` und
@@ -72,6 +76,7 @@ Excel-Import einlesen; im selben Bestand sind dann alle Zeilen Dubletten (0 neue
 
 - Stornierte Artikel und stornierte Verkäufe entfallen (ein Reimport würde sie sonst als aktive Ware anlegen).
 - `Anzahl` ist immer 1 (jeder Artikel hat eine eigene Zeile und Artikelnummer).
+- `USt-Satz` = gespeicherter Satz des Einkaufs (bei Sammel-Einkäufen der dort gewählte MwSt-Satz), leer, wenn er fehlt.
 - `Gebühr EUR` = (Verkaufspreis + Versand Käufer) × Gebühr-%, auf Cent gerundet.
 - Sammelverkäufe (ein Verkauf, mehrere Artikel) werden gleichmäßig auf die Artikel verteilt, der Cent-Rest geht an den ersten.
 - Textzellen, die mit `=`, `+`, `-` oder `@` beginnen, bekommen ein führendes `'` (Schutz vor Formeln in Excel).
@@ -111,7 +116,7 @@ Prozent angegeben, gilt Prozent.
 ## Einkaufs-CSV — Dialog „CSV Import“ unter Buchungen
 
 Vorlage: Knopf „Einkauf-Template.csv“ im Dialog. Spalten (die Zuordnung im Dialog lässt sich ändern):
-`Datum; Marke; Artikeltyp; Größe; Beschreibung; Einkaufspreis; Anzahl; Einkaufsquelle; Notizen`. Alte
+`Datum; Marke; Artikeltyp; Größe; Beschreibung; Einkaufspreis; Anzahl; Einkaufsquelle; Notizen; USt-Satz`. Alte
 Vorlagen bleiben importierbar. Trenner Semikolon oder Komma, auch `.xlsx`/`.xls`.
 
 | Spalte | Pflicht | Bedeutung |
@@ -121,6 +126,7 @@ Vorlagen bleiben importierbar. Trenner Semikolon oder Komma, auch `.xlsx`/`.xls`
 | Marke **oder** Beschreibung | **ja** (mindestens eins) | |
 | Artikeltyp, Größe, Einkaufsquelle, Notizen | nein | Freitext |
 | Anzahl | nein | wird als Feld am Artikel gespeichert (kein Vervielfacher: eine Zeile = ein Datensatz) |
+| USt-Satz | nein, aber dringend empfohlen | `19`, `7` oder `0`; fehlt/ungültig = importiert als „unklar“ ohne Vorsteuer, mit Hinweis (wie Lager-Import) |
 
 Ablauf: erster Klick auf „Importieren“ zeigt die Vorschau (neu / Dubletten / übersprungen), zweiter Klick
 legt an. Wer ein Artikelnummernschema, Lagerort oder Verkaufsdaten braucht, nimmt stattdessen den
@@ -132,6 +138,19 @@ früher mit einem Rohdatum wie `08.04.2026` gespeichert wurden, erkennt der Abgl
 
 **Übersprungen:** „Marke und Beschreibung fehlen“, „EK-Preis fehlt oder ist keine Zahl“, „EK-Preis ist
 negativ“, „Datum fehlt oder ist ungültig“, „Periode festgeschrieben (Kaufdatum …)“.
+
+## Excel-Datenvorlage — Backup & Daten → „Excel-Datei importieren“, Blatt „Einkäufe“
+
+Vorlage: „Excel-Vorlage herunterladen“ im Dialog (`reselling_import_vorlage.xlsx`, Spalten aus
+`ExcelVorlageImport.SPALTEN` in `js/import-excel-vorlage.js`). Spalten des Blatts „Einkäufe“:
+`Datum (JJJJ-MM-TT); Marke; Artikeltyp; Größe; Beschreibung; EK-Preis (€); Anzahl; Einkaufsquelle; Notizen; USt-Satz (19/7/0)`.
+
+| Spalte | Pflicht | Bedeutung |
+|---|---|---|
+| USt-Satz (19/7/0) | nein, aber dringend empfohlen | Seit 2026-11-28, letzte Spalte. `19`, `7` oder `0` (`0` = ohne Vorsteuer, z. B. Privatkauf). Fehlt der Wert oder ist er ungültig, wird die Zeile trotzdem importiert, als „unklar“ ohne Vorsteuer markiert und im Importbericht mit Blatt und Zeile genannt (nur bei Regelbesteuerung). Ältere Vorlagen ohne die Spalte bleiben importierbar. |
+
+Flache Listen (Kaufdatum/Einkauf/Verkauf je Zeile) erkennen eine Spalte `USt-Satz`, `USt`, `MwSt`,
+`MwSt-Satz` oder `Steuersatz` mit derselben Regel.
 
 ## Ausgaben-CSV — Ausgaben → „CSV Import“
 

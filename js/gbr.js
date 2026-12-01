@@ -13,8 +13,8 @@ const GbR = {
 
     // Standard-Hebesatz (bundesweiter Durchschnitt ~400%)
     DEFAULT_HEBESATZ: 400,
-    FREIBETRAG_GBR:   24500,   // §11 Abs. 1 GewStG – Freibetrag für Personengesellschaften
-    MESSZAHL:         0.035,   // 3,5% Steuermesszahl §11 Abs. 2 GewStG
+    // Freibetrag und Messzahl (§11 GewStG) kommen aus Gewerbesteuer._getGewStWerte(year) —
+    // bis 2026-11-27 standen sie hier ein zweites Mal als Konstante (CLAUDE.md Regel 7).
 
     // ── Einstellungen ──────────────────────────────────────────────────────
     getEinstellungen() {
@@ -62,39 +62,6 @@ const GbR = {
         Store.set(this.KEY_GS, list);
     },
 
-    addGesellschafter(name, anteil, adresse, eingetreten, rolle) {
-        const list = this.getGesellschafter();
-        list.push({
-            id:         Store.generateId(),
-            name:       name.trim(),
-            adresse:    adresse || '',
-            anteil:     parseFloat(anteil) || 0,
-            eingetreten: eingetreten || new Date().toLocaleDateString('sv-SE'),
-            rolle:      rolle || 'gesellschafter', // gesellschafter | komplementaer | kommanditist | geschaeftsfuehrer
-        });
-        this.saveGesellschafter(list);
-    },
-
-    // KG: Komplementäre und Kommanditisten getrennt
-    getKomplementaere() {
-        return this.getGesellschafter().filter(g => g.rolle === 'komplementaer');
-    },
-    getKommanditisten() {
-        return this.getGesellschafter().filter(g => g.rolle === 'kommanditist');
-    },
-
-    updateGesellschafter(id, data) {
-        const list = this.getGesellschafter();
-        const idx  = list.findIndex(g => g.id === id);
-        if (idx < 0) return;
-        list[idx] = { ...list[idx], ...data };
-        this.saveGesellschafter(list);
-    },
-
-    removeGesellschafter(id) {
-        this.saveGesellschafter(this.getGesellschafter().filter(g => g.id !== id));
-    },
-
     // Summe aller Anteile (sollte 100 sein)
     sumAnteile() {
         return this.getGesellschafter().reduce((s, g) => s + (parseFloat(g.anteil) || 0), 0);
@@ -108,14 +75,11 @@ const GbR = {
     // und ohne Sonderbetriebsergebnis).
     berechneGewSt(gewinn, year) {
         if (typeof Rechtsform !== 'undefined' && !Rechtsform.brauchtGewSt()) return 0;
-        const sonder = (year && typeof Gewerbesteuer !== 'undefined') ? Gewerbesteuer._sonderSaldo(year) : 0;
-        if (typeof Gewerbesteuer !== 'undefined' && Gewerbesteuer.berechne) {
-            return Gewerbesteuer.berechne(gewinn + sonder, { freibetrag: true, hebesatz: parseFloat(this.getEinstellungen().hebesatz) || this.DEFAULT_HEBESATZ }).gewSt;
-        }
-        const einst     = this.getEinstellungen();
-        const hebesatz  = parseFloat(einst.hebesatz) || this.DEFAULT_HEBESATZ;
-        const gewerbeertrag = Math.max(0, Math.floor((gewinn + sonder) / 100) * 100 - this.FREIBETRAG_GBR);
-        return Math.round(gewerbeertrag * this.MESSZAHL * hebesatz) / 100;
+        // js/gewerbesteuer.js lädt in js/app-loader.js vor dieser Datei. Der frühere Rückfall mit
+        // eigener Formel und eigenen Konstanten ist weg: eine zweite Quelle für §11 GewStG soll es
+        // nicht geben.
+        const sonder = year ? Gewerbesteuer._sonderSaldo(year) : 0;
+        return Gewerbesteuer.berechne(gewinn + sonder, { freibetrag: true, hebesatz: parseFloat(this.getEinstellungen().hebesatz) || this.DEFAULT_HEBESATZ, year }).gewSt;
     },
 
     // Gewinnverteilung auf alle Gesellschafter
@@ -230,7 +194,8 @@ const GbR = {
                 </td>
             </tr>`).join('');
 
-        const gewerbeertrag = Math.max(0, gewinn - this.FREIBETRAG_GBR);
+        const gewFreibetrag = Gewerbesteuer._getGewStWerte(year).freibetrag;
+        const gewerbeertrag = Math.max(0, gewinn - gewFreibetrag);
 
         return `
         <div class="card" style="margin-top:20px;border:1px solid rgba(99,102,241,.3);">
@@ -288,7 +253,7 @@ const GbR = {
 
             <div style="padding:12px;background:var(--bg-secondary);border-top:1px solid var(--border);font-size:12px;color:var(--text-muted);display:flex;gap:20px;flex-wrap:wrap;">
                 <span><i class="ti ti-chart-bar"></i> Hebesatz: <strong style="color:var(--text-primary);">${hebesatz} %</strong></span>
-                <span><i class="ti ti-trending-down"></i> GewSt-Freibetrag: <strong style="color:var(--text-primary);">${fmt(this.FREIBETRAG_GBR)}</strong></span>
+                <span><i class="ti ti-trending-down"></i> GewSt-Freibetrag: <strong style="color:var(--text-primary);">${fmt(gewFreibetrag)}</strong></span>
                 <span><i class="ti ti-coin"></i> Gewerbeertrag: <strong style="color:var(--text-primary);">${fmt(gewerbeertrag)}</strong></span>
                 <span><i class="ti ti-building-bank"></i> GewSt gesamt: <strong style="color:var(--danger);">${fmt(gewSt)}</strong></span>
             </div>`}
@@ -639,7 +604,7 @@ const GbR = {
             if (!Number.isFinite(anteilRaw) || anteilRaw < 0) anteilInvalid = true;
             const rolleEl = document.getElementById('gs_rolle_' + rowId);
             const rolle   = rolleEl ? rolleEl.value : 'gesellschafter';
-            const eintritt = document.getElementById('gs_eintritt_' + rowId)?.value || '';
+            const eintritt = Utils.getDateInputValue('gs_eintritt_' + rowId);
             if (!name) return;  // leere Zeilen überspringen
             // Bestehende ID behalten oder neue vergeben
             const existing = this.getGesellschafter().find(g => g.id === rowId);
@@ -741,10 +706,6 @@ const GbR = {
         return Store.get(this.KEY_AUSZ) || {};
     },
 
-    saveAuszahlungen(data) {
-        Store.set(this.KEY_AUSZ, data);
-    },
-
     // ── Teilauszahlungen V2 ───────────────────────────────────────────────
     // Datenformat: { "2026-01": { "gs_id": [{id, datum, betrag, typ, notiz}] } }
 
@@ -795,7 +756,9 @@ const GbR = {
         d[monthKey][gsId].push({
             id:    Store.generateId(),
             datum: eintrag.datum,
-            betrag: Math.round((parseFloat(eintrag.betrag) || 0) * 100) / 100,
+            betrag: (typeof RechnungSummen !== 'undefined' && RechnungSummen.r2)
+                ? RechnungSummen.r2(parseFloat(eintrag.betrag) || 0)
+                : Math.round(Math.abs(parseFloat(eintrag.betrag) || 0) * 100 + 1e-7) / 100 * ((parseFloat(eintrag.betrag) || 0) < 0 ? -1 : 1),
             typ:   eintrag.typ || 'gewinnvorauszahlung',
             notiz: eintrag.notiz || ''
         });
@@ -883,9 +846,9 @@ const GbR = {
         const wareneinkauf = purchases.filter(p => !p.eigenbeleg_id).reduce((sum, p) => {
             const brutto = (parseFloat(p.einkaufspreis) || 0) * (parseInt(p.anzahl) || 1);
             if (!isRegel) return sum + brutto;
-            const rateRaw = (p.ustSatz != null && p.ustSatz !== '') ? parseFloat(p.ustSatz) : 19;
-            const rate = isNaN(rateRaw) ? 19 : rateRaw;
-            return sum + brutto / (1 + rate / 100);
+            // ohne Satz keine Vorsteuer: brutto ist Aufwand (EinkaufUst, Entscheidung User 2026-11-28)
+            const rate = EinkaufUst.satz(p);
+            return sum + (rate === 'unklar' ? brutto : brutto / (1 + rate / 100));
         }, 0);
         // Versand/Plattform/Fahrt/Material: keine Satz-Info je Posten gespeichert → pauschal 19% netten (wie euer.js vstOther)
         const versandkosten = sales.reduce((sum, s) =>
@@ -1204,7 +1167,7 @@ const GbR = {
     },
 
     _saveNewAuszahlung(year, month, gsId) {
-        const datum  = document.getElementById('nausz_datum')?.value;
+        const datum  = Utils.getDateInputValue('nausz_datum');
         const betrag = parseFloat(document.getElementById('nausz_betrag')?.value);
         const typ    = document.querySelector('input[name="nausz_typ"]:checked')?.value || 'gewinnvorauszahlung';
         const notiz  = document.getElementById('nausz_notiz')?.value?.trim() || '';

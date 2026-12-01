@@ -52,9 +52,9 @@ Server führt, Daten lesbar in Supabase, Browser nur noch Offline-Lesekopie.
 | Preis | 15 €/Monat · 135 €/Jahr (inkl. MwSt.), **7-Tage-Trial mit Kartenpflicht** |
 | Zugang | Hard-Gate `AuthUI.boot()`, kein Free-Tier im Web |
 | Architektur | Vanilla JS, **kein Build-Schritt**, 1 Produktiv-Abhängigkeit (`@vercel/blob`) |
-| Umfang | 28 registrierte Module + 3 Sub-Apps (Rechnungen, Lager, Eigenbelege) |
-| Serverless | Endpunkte in `api/` (`ls api/*.js \| grep -v '/_'` — `_*.js` sind Helfer); am 2026-12-01 waren es 14 |
-| Tests | Node-Harnesses in `test/`, cache-immun — Zahl über `ls test/*.js \| wc -l`, am 2026-12-01 waren es 173 |
+| Umfang | Einträge in `App.pages` (`js/app.js`): 28 Module + 2 eingebettete Sub-Apps (Rechnungen, Eigenbelege); dazu eigenständige Sub-Apps `rechnungen/`, `lager/`, `eigenbelege/` |
+| Serverless | Endpunkte in `api/` — Zahl über `ls api/*.js \| grep -v '/_' \| wc -l` (`_`-Dateien sind Helfer) |
+| Tests | Node-Harnesses in `test/`, cache-immun — Zahl über `ls test/*.js \| wc -l` |
 | Hosting | Vercel; Cloud-Sync-Speicher je nach `STORAGE_BACKEND` Upstash Redis oder Supabase (`api/_sync-store.js`), Anhänge in Vercel Blob |
 | Integrationen | Shopify als OAuth-App (Public, ungelistet), Endpunkte `api/shopify-*.js`; Install-Test im Dev-Store offen |
 

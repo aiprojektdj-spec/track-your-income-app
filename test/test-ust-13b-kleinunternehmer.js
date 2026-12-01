@@ -30,7 +30,7 @@ function welt(over) {
         get: k => d[k] || null, set: (k, v) => { d[k] = v; },
         salePerRate: s => [{ satz: parseFloat(s.steuersatz) || 19, brutto: +s.verkaufspreis || 0 }]
     };
-    const c = ladeModule(['js/steuerstatus.js', 'js/rechnung-summen.js', 'js/steuer-berechnung.js', 'js/afa.js',
+    const c = ladeModule(['js/einkauf-ust.js', 'js/steuerstatus.js', 'js/rechnung-summen.js', 'js/steuer-berechnung.js', 'js/afa.js',
         'js/vorsteuer.js', 'js/oss.js', 'js/euer.js', 'js/ustvoranmeldung.js', 'js/steuertermine.js'], { Store, Utils });
     c.UstVoranmeldung._year = 2026;
     return c;

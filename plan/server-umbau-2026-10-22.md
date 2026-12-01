@@ -287,7 +287,12 @@ R7  P3 Regeln je Modul (Rechnungen → Eigenbelege → Verkauf/Lager →     ←
     mit Server-Stand; js/server-store.js übernimmt ihn; Store-Haken in
     nextRechInvoiceNumber/nextStornoNumber; rechnungen/index.html lädt den Spiegel.
     Audit je Schreibung lag schon seit R2 vor. Test: test/test-server-r7-rechnungen.js.
-    OFFEN: Preview-Branch-Test (Prüfliste im Testkopf), Kostenfreigabe User ausstehend.
+    Preview-Branch r7-rechnungen 2026-12-01 getestet und gelöscht (Basis: Shopify-Tabellen +
+    Datenmodell ohne Lese-/Umzugsfunktionen + R7): Nummern 7 Fälle grün (Start nach Umzug
+    max(Zähler, Nummer)+1, belegte übersprungen, SR aus Zähler, fremder Nutzer 42501,
+    5 Audit-Einträge), Sperre/Perioden 14 Fälle grün (versendet/bezahlt/storniert/Jahr/
+    Quartal/Monat, Wiederöffnen, sales alte Regel), Audit-Kette 0 Brüche.
+    Offen für Rechnungen: Prod-Migration beim Livegang (User).
 R8  Rechtstexte + Landing final, Anwalt-Freigabe                        ← R1, vor R9
 R9  Livegang: prod-Migration, Ankündigung, Stichtag setzen              ← R7 (mind. Verkauf/
                                                                           Lager/Retoure/Rechnung), R8

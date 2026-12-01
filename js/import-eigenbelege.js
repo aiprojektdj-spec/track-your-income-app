@@ -120,11 +120,12 @@ const EigenbelegImport = (function () {
     // Legt die ausgewaehlten Zeilen als UNBESTAETIGTE Belege an (gleiche Felder wie saveBeleg im Formular).
     // d = { genId(), calcMwst(brutto, satz), heute(), einstellungen, getBelege(), saveBelege(liste), audit(id, beleg) }
     // Die Belegnummer wird erst hier vergeben (nicht in der Vorschau), damit keine Nummern verbraucht werden.
-    function anlegen(erg, d) {
+    // ids: vorab gezogene Nummern (R7, bei „Server führt“ vom Server, d.genIds), sonst d.genId() je Zeile.
+    function anlegen(erg, d, ids) {
         var belege = d.getBelege().slice(), neu = [];
         erg.zeilen.forEach(function (z) {
             if (!z.importieren) return;
-            var r = z.row, id = d.genId(), m = d.calcMwst(r.betragBrutto, r.mwstSatz);
+            var r = z.row, id = ids ? ids.shift() : d.genId(), m = d.calcMwst(r.betragBrutto, r.mwstSatz);
             var beleg = {
                 id: id, erstelltAm: d.heute(), belegDatum: r.belegDatum, zahlungsDatum: r.belegDatum,
                 zahlungsweg: r.zahlungsweg, zahlungswegSonstig: '', zweck: r.zweck, kategorie: r.kategorie,
@@ -192,9 +193,15 @@ const EigenbelegImport = (function () {
             };
             reader.readAsText(file);
         });
-        $('ebImpGo').addEventListener('click', function () {
-            if (!erg) return;
-            var n = anlegen(erg, d);
+        $('ebImpGo').addEventListener('click', async function () {
+            if (!erg || this.disabled) return;
+            var ids = null;
+            var anzahl = erg.zeilen.filter(function (z) { return z.importieren; }).length;
+            if (d.genIds && anzahl) {
+                this.disabled = true;
+                try { ids = await d.genIds(anzahl); } catch (e) { this.disabled = false; return; }   // Hinweis kommt vom ServerStore
+            }
+            var n = anlegen(erg, d, ids);
             if (LagerImport.nichtImportiert(erg).length > 0) {
                 d.modal.innerHTML = '<div style="padding:20px;background:var(--bg-secondary);max-width:640px;">' + LagerImport.berichtHtml(erg, n + ' Eigenbelege importiert (unbestätigt)') +
                     '<div style="text-align:right;margin-top:12px;"><button class="btn btn-primary" id="ebImpFertig">Schließen</button></div></div>';

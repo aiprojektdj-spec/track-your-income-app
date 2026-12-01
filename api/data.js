@@ -25,6 +25,8 @@
 //   modus          { company, server_fuehrt } → { server_fuehrt } (R6, nur Owner)
 //   nummer         { company, typ: rechnung|angebot|gutschrift|stornorechnung } → { nummer }
 //                  (R7, N1 a: Server zieht die Rechnungsnummer vor dem Speichern, nur Owner)
+//                  { company, typ: eigenbeleg, anzahl 1–500 } → { nummern: [...] } (R7 Eigenbelege,
+//                  E1/E2: Formular 1, CSV-Import n Nummern in einem Aufruf)
 //
 // Body: JSON, oder gzip-komprimiertes JSON als application/octet-stream (der Browser
 // komprimiert große Anfragen, damit Anhänge über 3,5 MB noch unter Vercels 4,5-MB-Grenze
@@ -34,7 +36,8 @@
 // MAX_AUDIT); was darüber liegt, lehnt Vercel selbst mit 413 ab. Spalten für Regeln (datum,
 // quelle, gesperrt_grund) bestimmt dieser Endpunkt über js/server-abbild.js, nicht der Browser.
 // nummer (R7): bei rech_dokumente die Dokumentnummer aus dem Inhalt; vergeben wird sie vorher
-// über action 'nummer' (supabase/migrations/20261201000001_r7_rechnungen.sql). p_kreis bleibt
+// über action 'nummer' (supabase/migrations/20261201000001_r7_rechnungen.sql). Bei eb_belege ist
+// die Belegnummer die id (20261201000002_r7_eigenbelege.sql). p_kreis bleibt
 // leer. Antwort 'gesperrt' trägt den Server-Stand (data, version), den der Browser übernimmt.
 //
 // Env: SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY (api/_db.js), Whop/Owner wie api/sync.js.
@@ -110,7 +113,8 @@ async function schreibeOp(userId, company, op, umzug) {
         if (!version) version = alt.version;
     }
     var sp = Abbild.spalten(data);
-    var nummer = (op.art === 'rech_dokumente' && typeof data.nummer === 'string' && data.nummer) ? data.nummer.slice(0, 100) : null;
+    var nr = op.art === 'rech_dokumente' ? data.nummer : op.art === 'eb_belege' ? data.id : null;
+    var nummer = (typeof nr === 'string' && nr) ? nr.slice(0, 100) : null;
     var r = await db.rpc('datensatz_schreiben', {
         p_user: userId, p_company: company, p_art: op.art, p_id: op.id, p_data: data,
         p_version: version, p_datum: sp.datum, p_nummer: nummer, p_quelle: sp.quelle,
@@ -254,6 +258,11 @@ module.exports = async function handler(req, res) {
             return res.status(200).json(await db.rpc('firma_modus', { p_user: userId, p_company: company, p_server_fuehrt: body.server_fuehrt }));
         }
 
+        if (action === 'nummer' && body.typ === 'eigenbeleg') {
+            var anzahl = body.anzahl === undefined ? 1 : body.anzahl;
+            if (!Number.isInteger(anzahl) || anzahl < 1 || anzahl > 500) return res.status(400).json({ error: 'bad_anzahl' });
+            return res.status(200).json(await db.rpc('eb_nummern_vergeben', { p_user: userId, p_company: company, p_anzahl: anzahl }));
+        }
         if (action === 'nummer') {
             var praefix = PRAEFIX[body.typ];
             if (!praefix) return res.status(400).json({ error: 'bad_typ' });

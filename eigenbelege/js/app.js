@@ -30,7 +30,14 @@ async function _ebEnsureStoreReady() {
 
 const EB = {
     getBelege:        () => _ebRead('eigenbelege_belege', []),
-    saveBelege:       v  => _ebWrite('eigenbelege_belege', v),
+    // R7 (E4): _ebWrite umgeht Store.set — Nur-Lese-Sperre (offline bei „Server führt“, StB-Ansicht) hier prüfen
+    saveBelege(v) {
+        if (typeof Store !== 'undefined' && Store._isReadonlyCompany()) {
+            Store._refuseReadonly('eigenbelege_belege');
+            throw new Error('Nur lesen — Eigenbeleg nicht gespeichert');
+        }
+        _ebWrite('eigenbelege_belege', v);
+    },
     getKategorien:    () => _ebRead('eigenbelege_kategorien', []),
     saveKategorien:   v  => _ebWrite('eigenbelege_kategorien', v),
 
@@ -64,6 +71,22 @@ const EB = {
         const s = this.getEinstellungen();
         const n = this.bumpNum();
         return `${s.prefix||'EB'}-${new Date().getFullYear()}-${String(n).padStart(3,'0')}`;
+    },
+    // R7 (E1/E2): bei „Server führt“ vergibt der Server die Nummern (js/server-store.js), sonst
+    // lokal über genId. Ohne Server-Antwort wirft es (Hinweis kommt von ServerStore).
+    async neueIds(anzahl) {
+        const co = localStorage.getItem('oyi_active_company') || '';   // dieselbe Firma wie _ebPrefix
+        if (typeof ServerStore === 'undefined' || !ServerStore.vergibtNummer(co)) {
+            const l = [];
+            for (let i = 0; i < anzahl; i++) l.push(this.genId());
+            return l;
+        }
+        const l = await ServerStore.ebNummern(co, anzahl);
+        // lokalen Zähler nur für die Vorschau (peekId) auf die höchste Server-Nummer heben
+        let jahr = 0, max = 0;
+        l.forEach(nr => { const m = /-(\d{4})-(\d+)$/.exec(nr); if (m && +m[2] > max) { jahr = +m[1]; max = +m[2]; } });
+        if (max && this.getNextNum() <= max) _ebWrite('eigenbelege_naechste_nummer', { year: jahr, num: max + 1 });
+        return l;
     },
 
     // ── Produkt-Vorlagen ──
@@ -929,7 +952,8 @@ async function saveBeleg(e, editId) {
     const brutto   = (parseFloat(bruttoRaw) || 0);
     const mwstSatz = parseInt(document.getElementById('eb-mwst').value || 0);
     const { netto, mwst } = calcMwst(brutto, mwstSatz);
-    const id  = editId || EB.genId();
+    let id = editId;
+    if (!id) { try { id = (await EB.neueIds(1))[0]; } catch (err) { return; } }   // R7: Nummer ggf. vom Server
     const old = editId ? EB.getBelege().find(b=>b.id===editId) : null;
     if (editId && isBelegGesperrt(old)) {
         toast('Dieser Eigenbeleg liegt in einer GoBD-festgeschriebenen Periode und kann nicht mehr bearbeitet werden.', 'warning');
@@ -1493,7 +1517,7 @@ function csvImportOeffnen() {
         // _ebPrefix() liest localStorage, Store.setCompany() setzt Store._companyId: beide muessen dieselbe Firma meinen
         firmaPasst: () => typeof Store === 'undefined' || (Store._companyId || '') === (localStorage.getItem('oyi_active_company') || ''),
         modal: document.getElementById('modal'), openModal, closeModal, toast, nachImport: () => applyFilter(),
-        genId: () => EB.genId(), calcMwst, heute: today, einstellungen: EB.getEinstellungen(),
+        genId: () => EB.genId(), genIds: n => EB.neueIds(n), calcMwst, heute: today, einstellungen: EB.getEinstellungen(),
         getBelege: () => EB.getBelege(), saveBelege: v => EB.saveBelege(v),
         audit: (id, b) => { if (typeof Store !== 'undefined') Store._addAuditEntry('erstellt', 'eigenbeleg', id, null, b, 'Eigenbeleg erstellt (CSV-Import, unbestätigt): ' + id); }
     });

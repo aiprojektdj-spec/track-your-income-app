@@ -1497,7 +1497,11 @@ const Buchungen = {
             const epBelegFotoViewLink = document.getElementById('ep_belegFotoView');
             if (epBelegFotoViewLink) epBelegFotoViewLink.addEventListener('click', (ev) => {
                 ev.preventDefault();
-                App.showModal('Beleg-Foto', `<img src="${p.belegFoto}" alt="Belegfoto" style="max-width:100%;border-radius:var(--radius-sm);">`, '<button class="btn" data-action="close-modal">Schließen</button>');
+                const safeFoto = Utils.safeImageDataUrl(p.belegFoto);
+                const modalBody = safeFoto
+                    ? `<img src="${Utils.escapeHtml(safeFoto)}" alt="Belegfoto" style="max-width:100%;border-radius:var(--radius-sm);">`
+                    : '<p class="text-muted">Ungültiges Beleg-Foto.</p>';
+                App.showModal('Beleg-Foto', modalBody, '<button class="btn" data-action="close-modal">Schließen</button>');
             });
 
             document.getElementById('savePurchaseEdit').addEventListener('click', async () => {

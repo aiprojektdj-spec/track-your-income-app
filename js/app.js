@@ -420,7 +420,8 @@ const App = {
             // Focus-Trap: Tab bleibt im Modal (WCAG 2.4.3)
             if (modalOpen && e.key === 'Tab') {
                 const modal = document.getElementById('modal');
-                const focusables = modal.querySelectorAll('button, input, select, textarea, [href], [tabindex]:not([tabindex="-1"])');
+                const focusables = Array.from(modal.querySelectorAll('button:not(:disabled), input:not([type="hidden"]):not(:disabled), select:not(:disabled), textarea:not(:disabled), [href], [tabindex]:not([tabindex="-1"])'))
+                    .filter(el => el.offsetParent !== null || el === document.activeElement);
                 if (!focusables.length) return;
                 const first = focusables[0], last = focusables[focusables.length - 1];
                 if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
@@ -490,7 +491,6 @@ const App = {
 
     // ── Dirty-Form Tracking ──────────────────────────────────────────────────
     _formDirty: false,
-    markDirty()  { this._formDirty = true; },
     markClean()  { this._formDirty = false; },
 
     // ── Backup-Hinweis-Banner (C) ─────────────────────────────────────────────
@@ -523,10 +523,6 @@ const App = {
     },
 
     _updateGbrTabVisibility() {
-        const isGbR = (typeof GbR !== 'undefined' && GbR.isPersonengesellschaft());
-        const gbrTabEl = document.getElementById('toolTabGbr');
-        if (gbrTabEl) gbrTabEl.style.display = isGbR ? '' : 'none';
-
         // Sidebar-Links je nach Rechtsform ein-/ausblenden
         if (typeof Rechtsform !== 'undefined') {
             const cfg = Rechtsform.getConfig();
@@ -634,15 +630,12 @@ const App = {
         // Akademie: Sidebar ausblenden → volle Breite
         if (sidebarEl) sidebarEl.classList.toggle('euer-hidden', page === 'akademie');
 
-        // GbR-Sektion ein-/ausblenden + Topnav-Tab zeigen/verbergen
+        // GbR-Sektion ein-/ausblenden
         const onGbr = (page === 'gbr');
-        const isGbR = (typeof GbR !== 'undefined' && GbR.isPersonengesellschaft());
         const gbrSection  = document.getElementById('gbrSidebarSection');
         const gbrItems    = document.getElementById('gbrSidebarItems');
-        const gbrTabEl    = document.getElementById('toolTabGbr');
         if (gbrSection) gbrSection.style.display = onGbr ? '' : 'none';
         if (gbrItems)   gbrItems.style.display   = onGbr ? '' : 'none';
-        if (gbrTabEl)   gbrTabEl.style.display   = isGbR ? '' : 'none';
 
         // GbR Tab aktiv markieren
         if (onGbr && typeof GbrModul !== 'undefined') {
@@ -660,10 +653,7 @@ const App = {
         if (euerItems)   euerItems.style.display    = (onEuer && !onGbr) ? '' : 'none';
 
         // Finanzen-Modul: transaktionale Seiten teilen sich eine persistente Sub-Nav
-        const onFinanzen = App.FINANZ_PAGES.includes(page);
         this._renderModuleSubnav(page);
-        const finanzTab = document.getElementById('toolTabFinanzen');
-        if (finanzTab) finanzTab.classList.toggle('active', onFinanzen);
 
         // Steuer & Soziales Sektion ein-/ausblenden
         // (afa + bankimport sind ins Finanzen-Modul gewandert → hier raus)

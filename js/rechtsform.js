@@ -318,10 +318,6 @@ const Rechtsform = {
         return this.getConfig(form).gesellschafter;
     },
 
-    kannKleinunternehmer(form) {
-        return this.getConfig(form).kleinunternehmer;
-    },
-
     // Alle verfügbaren Rechtsformen als Options-Array
     getAllOptions() {
         return Object.keys(this.FORMEN).map(key => ({

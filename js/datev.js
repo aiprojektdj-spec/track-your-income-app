@@ -490,11 +490,14 @@ var DatevExport = (function () {
             var teile = [];
             var privat = A ? A._privatBetrag(e) : 0;
             var betrieb = betrag - privat;
+            var r2 = (typeof RechnungSummen !== 'undefined' && RechnungSummen.r2)
+                ? RechnungSummen.r2.bind(RechnungSummen)
+                : function (v) { var n = Number(v) || 0; return (n < 0 ? -1 : 1) * Math.round(Math.abs(n) * 100 + 1e-7) / 100; };
             if (privat > 0.004) teile.push({ betrag: privat, konto: accounts.privatentnahme, bu: '', text: 'Privatanteil ' });
             if (A && e.kategorie === A.KAT_BEWIRTUNG) {
-                var abz = Math.round(betrieb * A._bewirtungAbziehbar(String(e.datum || '').slice(0, 4)) * 100) / 100;
+                var abz = r2(betrieb * A._bewirtungAbziehbar(String(e.datum || '').slice(0, 4)));
                 teile.push({ betrag: abz, konto: accounts.bewirtung, bu: bu, text: '' });
-                teile.push({ betrag: Math.round((betrieb - abz) * 100) / 100, konto: accounts.bewirtung_na, bu: bu, text: 'n.abz. ' });
+                teile.push({ betrag: r2(betrieb - abz), konto: accounts.bewirtung_na, bu: bu, text: 'n.abz. ' });
             } else if (A && e.kategorie === A.KAT_GESCHENKE && A._geschenkUeberGrenze(e)) {
                 teile.push({ betrag: betrieb, konto: accounts.geschenke_na, bu: '', text: '' });
             } else if (A && e.kategorie === A.KAT_GEWST) {
@@ -504,7 +507,7 @@ var DatevExport = (function () {
             }
             teile.filter(function (t) { return t.betrag > 0.004; }).forEach(function (t) {
             rows.push({
-                umsatz:       Math.round(t.betrag * 100) / 100,
+                umsatz:       r2(t.betrag),
                 // Erstattung vom Finanzamt ist ein Zufluss: Haben auf dem USt-Konto, Soll Bank
                 sh:           /erstattung/i.test(e.kategorie || '') && istUstFA ? 'H' : 'S',
                 konto:        t.konto,
@@ -661,10 +664,13 @@ var DatevExport = (function () {
         // bei E-Autos kann der Rest negativ sein (ESt-Wert gemindert, USt-Bemessung nicht); dann
         // dreht die S/H-Logik unten das Vorzeichen.
         if (typeof Afa !== 'undefined' && Afa.nutzungsentnahme) {
+            var r2Kfz = (typeof RechnungSummen !== 'undefined' && RechnungSummen.r2)
+                ? RechnungSummen.r2.bind(RechnungSummen)
+                : function (v) { var n = Number(v) || 0; return (n < 0 ? -1 : 1) * Math.round(Math.abs(n) * 100 + 1e-7) / 100; };
             Afa.nutzungsentnahme(vonDate, bisDate).monate.forEach(function (m) {
                 var tag = new Date(Date.UTC(+m.monat.slice(0, 4), +m.monat.slice(5, 7), 0)).toISOString().slice(0, 10);
-                var mitUst = Math.round((m.bemessung + m.ust) * 100) / 100;
-                var rest = Math.round((m.wert - m.bemessung) * 100) / 100;
+                var mitUst = r2Kfz(m.bemessung + m.ust);
+                var rest = r2Kfz(m.wert - m.bemessung);
                 [[mitUst, accounts.kfz_nutzung_19], [rest, accounts.kfz_nutzung_0]].forEach(function (t) {
                     if (Math.abs(t[0]) < 0.005) return;
                     rows.push({

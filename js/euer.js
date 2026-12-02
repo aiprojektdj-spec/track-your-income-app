@@ -259,8 +259,11 @@ const Euer = {
         // Bei Jahresauswertung: voller Jahres-AfA-Betrag; bei Teilzeitraum: zeitanteilig
         const afaAnlagen = (typeof Store.getAfaAnlagen === 'function') ? Store.getAfaAnlagen().filter(a => !a.storniert) : [];
         const daysInYear = 365;
-        const periodStart = new Date(startDate);
-        const periodEnd   = new Date(endDate);
+        const parseL = (d) => (typeof Utils !== 'undefined' && Utils.parseLocalDate)
+            ? Utils.parseLocalDate(d)
+            : (() => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(d || '')); return m ? new Date(+m[1], +m[2] - 1, +m[3]) : new Date(d); })();
+        const periodStart = parseL(startDate);
+        const periodEnd   = parseL(endDate);
         const daysInPeriod = Math.max(1, Math.round((periodEnd - periodStart) / (1000 * 60 * 60 * 24)) + 1);
         const afaRatio = period === 'jahr' ? 1 : (daysInPeriod / daysInYear);
         const afaKosten = afaAnlagen.reduce((sum, a) => {
@@ -473,8 +476,11 @@ const Euer = {
             const mSales = Store.getSales().filter(s => !s.storniert && Utils.isInPeriod(s.datum, mS, mE));
             const mPurch = Store.getPurchases().filter(p => !p.storniert && Utils.isInPeriod(p.datum, mS, mE));
             const mExp   = Store.getExpenses().filter(e => Utils.isInPeriod(e.datum, mS, mE));
-            const ein = Math.round(mSales.reduce((s,x) => s+(parseFloat(x.verkaufspreis)||0)+(parseFloat(x.versandkostenKaeufer)||0), 0)*100)/100;
-            const aus = Math.round((mPurch.reduce((s,p) => s+(parseFloat(p.einkaufspreis)||0)*(parseInt(p.anzahl)||1), 0)+mExp.reduce((s,e) => s+(parseFloat(e.betrag)||0),0))*100)/100;
+            const r2 = (v) => (typeof RechnungSummen !== 'undefined' && RechnungSummen.r2)
+                ? RechnungSummen.r2(v)
+                : ((n) => (n < 0 ? -1 : 1) * Math.round(Math.abs(n) * 100 + 1e-7) / 100)(Number(v) || 0);
+            const ein = r2(mSales.reduce((s,x) => s+(parseFloat(x.verkaufspreis)||0)+(parseFloat(x.versandkostenKaeufer)||0), 0));
+            const aus = r2(mPurch.reduce((s,p) => s+(parseFloat(p.einkaufspreis)||0)*(parseInt(p.anzahl)||1), 0)+mExp.reduce((s,e) => s+(parseFloat(e.betrag)||0),0));
             return { ein, aus };
         });
 

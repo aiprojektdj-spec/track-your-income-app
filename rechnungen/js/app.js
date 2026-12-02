@@ -181,9 +181,20 @@ var RechApp = (function() {
         window.scrollTo(0, 0);
     }
 
+    var _modalTrigger = null;
+
+    function _modalFocusables(modal) {
+        return Array.prototype.slice.call(
+            modal.querySelectorAll('button:not(:disabled), input:not([type="hidden"]):not(:disabled), select:not(:disabled), textarea:not(:disabled), [href], [tabindex]:not([tabindex="-1"])')
+        ).filter(function(el) { return el.offsetParent !== null || el === document.activeElement; });
+    }
+
     function showModal(title, bodyHtml, footerHtml) {
         var modal = document.getElementById('modal');
         var overlay = document.getElementById('modalOverlay');
+        if (overlay && !overlay.classList.contains('active')) {
+            _modalTrigger = document.activeElement;
+        }
 
         var html = '<div class="modal-header">';
         html += '<h3 id="modalTitle">' + title + '</h3>';
@@ -202,14 +213,18 @@ var RechApp = (function() {
             if (e.target === overlay) closeModal();
         });
 
-        var focusable = modal.querySelector('button, input, select, textarea, [href], [tabindex]:not([tabindex="-1"])');
-        if (focusable) focusable.focus();
+        var focusables = _modalFocusables(modal);
+        if (focusables.length) focusables[0].focus();
     }
 
     function closeModal() {
         var overlay = document.getElementById('modalOverlay');
         if (overlay) overlay.classList.remove('active');
         document.getElementById('modal').innerHTML = '';
+        if (_modalTrigger && typeof _modalTrigger.focus === 'function') {
+            _modalTrigger.focus();
+        }
+        _modalTrigger = null;
     }
 
     // Fokus-Trap (Tab bleibt im Modal) + ESC schließt (WCAG 2.4.3/2.1.2)
@@ -219,7 +234,7 @@ var RechApp = (function() {
         if (!modalOpen) return;
         var modal = document.getElementById('modal');
         if (e.key === 'Tab') {
-            var focusables = modal.querySelectorAll('button, input, select, textarea, [href], [tabindex]:not([tabindex="-1"])');
+            var focusables = _modalFocusables(modal);
             if (!focusables.length) return;
             var first = focusables[0], last = focusables[focusables.length - 1];
             if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }

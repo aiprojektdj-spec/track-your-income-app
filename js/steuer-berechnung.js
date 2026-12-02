@@ -8,14 +8,20 @@
 // ============================================
 const SteuerBerechnung = {
 
+    _r2(v) {
+        if (typeof RechnungSummen !== 'undefined' && RechnungSummen.r2) return RechnungSummen.r2(v);
+        const n = Number(v) || 0;
+        return (n < 0 ? -1 : 1) * Math.round(Math.abs(n) * 100 + 1e-7) / 100;
+    },
+
     // Netto/USt aus einem Brutto-Betrag bei gegebenem Satz. 0% ist ein gültiger,
     // expliziter Satz (steuerfreie Ausgabe / Privatankauf) — fällt NICHT auf den
     // 19%-Fallback zurück. Nur null/''/NaN fallen auf 19% (Altdaten ohne Satz-Feld).
     nettoAusBrutto(brutto, rate) {
         const parsed = (rate != null && rate !== '') ? parseFloat(rate) : NaN;
         const r = isNaN(parsed) ? 19 : parsed;
-        const netto = brutto / (1 + r / 100);
-        return { netto, ust: brutto - netto, rate: r };
+        const netto = this._r2(brutto / (1 + r / 100));
+        return { netto, ust: this._r2(brutto - netto), rate: r };
     },
 
     // Verkäufe: Brutto = Verkaufspreis + Versand vom Käufer, genettet am Satz je Verkauf.
@@ -46,7 +52,7 @@ const SteuerBerechnung = {
     },
     _margeUst(vk, d) {
         const marge = d.pauschal ? Math.max(0, vk * this.pauschalmargeSatz(d.jahr)) : Math.max(0, vk - d.ek);
-        return marge * 19 / 119;   // §25a Abs. 5 S. 1 UStG: immer allgemeiner Steuersatz
+        return this._r2(marge * 19 / 119);   // §25a Abs. 5 S. 1 UStG: immer allgemeiner Steuersatz
     },
 
     nettoSales(sales, isRegel) {
@@ -65,7 +71,7 @@ const SteuerBerechnung = {
                 : [{ satz: s.steuersatz, brutto: b }];
             groups.forEach(g => { netto += this.nettoAusBrutto(g.brutto, g.satz).netto; });
         });
-        return { brutto, netto, ust: brutto - netto };
+        return { brutto: this._r2(brutto), netto: this._r2(netto), ust: this._r2(brutto - netto) };
     },
 
     // Retouren: Erstattungsbetrag genettet am Satz des VERKNÜPFTEN Verkaufs (allSalesRaw inkl.

@@ -132,11 +132,15 @@ const BASIS = { art: 'ordentlich', name: 'Kim Kunde', email: 'kunde@example.de',
     const hook = JSON.parse(hookCalls()[0].opts.body);
     check('Webhook: event kuendigung, E-Mail, Nummer, Mailtext', hook.event === 'kuendigung' && hook.email === 'kunde@example.de' && hook.kuendigung === 'K-1' && /§ 312k Abs. 4 BGB/.test(hook.mail_text));
     check('Webhook mit charset=utf-8', hookCalls()[0].opts.headers['Content-Type'] === 'application/json; charset=utf-8');
-    check('Bestätigungsseite: Nummer, Eingangszeit, Wirksam-Datum, Drucken-Hinweis', /K-1/.test(r.body) && /24\. Oktober 2026 um 10:30 Uhr/.test(r.body) && /Ende des laufenden Abrechnungszeitraums am/.test(r.body) && /drucke diese Seite/.test(r.body));
+    check('Bestätigungsseite: Nummer, Eingangszeit, Drucken-Hinweis', /K-1/.test(r.body) && /24\. Oktober 2026 um 10:30 Uhr/.test(r.body) && /drucke diese Seite/.test(r.body));
+
+    check('E-Mail nennt das Wirksam-Datum', /Ende des laufenden Abrechnungszeitraums am/.test(hook.mail_text));
+    const seiteKunde = r.body;
 
     // 5
     reset();
     r = await lauf(Object.assign({}, BASIS, { email: 'niemand@example.de' }));
+    check('Bestätigungsseite ist einheitlich', seiteKunde.replace(/kunde@example\.de/g, 'X') === r.body.replace(/niemand@example\.de/g, 'X'));
     check('keine Mitgliedschaft -> nicht_gefunden, trotzdem 200', r.statusCode === 200 && rows[0].p_status === 'nicht_gefunden');
 
     // 6

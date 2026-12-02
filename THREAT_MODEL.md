@@ -25,6 +25,7 @@
 | Pfad | Kontrolle | Getestet durch |
 | --- | --- | --- |
 | Nutzer A liest Daten von Nutzer B | Server-Tabellen: RLS über `company_members` und `stackr.user` (Rolle `stackr_app`, NOBYPASSRLS); Sync-Tabellen: RLS ohne Policy, nur `api/` mit Service-Key | `test-migration-rechte.js`, `test-server-store.js` |
+| Vertauschtes Sync-Chiffrat (Schreibzugriff auf Redis/Supabase) | AAD bindet an (Eigentümer, Scope). Alt-Chiffrat ohne AAD nur bis `AAD_FALLBACK_UNTIL` und nur, wenn alle Schlüssel zum Scope gehören (`scope_mismatch`). Anhänge ohne AAD: kein Ablaufdatum, die IV im Firmenstand verhindert den Tausch. Nicht abgedeckt: Zurückspielen eines alten Stands desselben Scopes; Eigentümer bei Alt-Chiffrat | `test-aad-selbstheilung.js`, `test-aad-fallback-ablauf.js` |
 | Zugriff ohne Abo / mit widerrufenem Token | Whop-Prüfung, signiertes Grace-Token | `test-whop-access.js`, `test-whop-refresh-widerruf.js` |
 | Rate-Limit-Umgehung auf `api/*` | Redis-Rate-Limit; Fehlen alarmiert | `test-rate-limit-backend.js`, `test-api-grenzen.js` |
 | XSS / Script-Injection | CSP pro Route in `vercel.json`, `script-src 'self'` | `test-csp-*.js` |

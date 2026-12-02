@@ -5,6 +5,7 @@
 //   - Alt-Chiffrat (ohne AAD) ohne lokale Änderung -> genau ein Push, und der trägt AAD
 //   - zweiter Lauf -> kein weiterer Push
 //   - Chiffrat mit AAD ohne Änderung -> nie ein Push (Gegenprobe)
+//   - Alt-Chiffrat eines anderen Scopes -> scope_mismatch, nichts verändert (Fund R7)
 //   - nach AAD_FALLBACK_UNTIL -> key_mismatch, kein Push, lokale Daten unverändert
 'use strict';
 const assert = require('assert');
@@ -173,8 +174,45 @@ function pruefeWeg(u, name) {
         assert.strictEqual(Store._cache[KEY], JSON.stringify(DATEN), weg + ': lokale Daten unberührt');
         pruefeWeg(u, weg);
         pass++; console.log('✓ ' + weg + ': nach Fristende key_mismatch ohne Push');
+
+        // 5) Vertauschtes Alt-Chiffrat (Fund R7): fremde Schlüssel im Klartext -> Abbruch,
+        //    nichts gemerged, nichts gepusht
+        Date.now = () => FRIST - TAG;
+        const A = 'co_fremd__reselling_purchases', A_LOKAL = JSON.stringify([{ id: 'a1', marke: 'lokal', updatedAt: 999 }]);
+        const altA = [{ id: 'a1', marke: 'alt', updatedAt: 5 }];
+        const faelle = [
+            ['Firma A in Slot B', CO, { [A]: altA }],
+            ['gemischt', CO, { [KEY]: DATEN, [A]: altA }],
+            ['Scope nur als Namensanfang', CO, { 'co_test12__reselling_purchases': altA }],
+            ['Registry in Firmen-Slot', CO, { oyi_companies: [] }],
+            ['Firma in Registry-Slot', '__account', { [A]: altA }]
+        ];
+        for (const [name, slot, keys] of faelle) {
+            u = await aufbau(mitWorker, false);
+            Store._cache[A] = A_LOKAL;
+            const registry = ls.get('oyi_companies');
+            u.server[slot] = await verschluessle(u.key, { v: 1, keys, meta: {} }, null);
+            const stand = JSON.stringify(u.server);
+            assert.strictEqual(await u.lauf(), 'scope_mismatch', weg + ': ' + name);
+            assert.strictEqual(u.pushes.length, 0, weg + ': ' + name + ' -> kein Push');
+            assert.strictEqual(JSON.stringify(u.server), stand, weg + ': ' + name + ' -> Cloud unberührt');
+            assert.deepStrictEqual(Store._cache, { [KEY]: JSON.stringify(DATEN), [A]: A_LOKAL }, weg + ': ' + name + ' -> lokal unberührt');
+            assert.strictEqual(ls.get('oyi_companies'), registry, weg + ': ' + name + ' -> Registry unberührt');
+            assert.ok(!ls.has('oyi_sync_key_mismatch'), weg + ': ' + name + ' -> keine Schlüssel-Sackgasse markiert');
+            pruefeWeg(u, weg);
+        }
+        pass++; console.log('✓ ' + weg + ': vertauschtes Alt-Chiffrat -> scope_mismatch, nichts verändert');
+
+        // 6) Echtes Alt-Chiffrat der Registry heilt sich weiterhin (beide Account-Schlüssel)
+        u = await aufbau(mitWorker, false);
+        u.server.__account = await verschluessle(u.key, { v: 1, keys: {
+            oyi_companies: JSON.parse(ls.get('oyi_companies')), oyi_company_tombstones: [] }, meta: {} }, null);
+        assert.strictEqual(await u.lauf(), 'ok', weg + ': Alt-Registry');
+        assert.deepStrictEqual(u.pushes.map(p => p.scope), ['__account'], weg + ': Alt-Registry genau ein Push');
+        await liesMitAad(u.key, u.server.__account, '__account');
+        pass++; console.log('✓ ' + weg + ': Alt-Chiffrat der Registry heilt sich');
     }
     Date.now = echtesNow;
-    console.log('\n' + pass + '/8 Tests bestanden ✅');
+    console.log('\n' + pass + '/12 Tests bestanden ✅');
     process.exit(0);   // Auto-Init-Timer von cloud-sync.js nicht abwarten
 })().catch(e => { console.error(e); process.exit(1); });

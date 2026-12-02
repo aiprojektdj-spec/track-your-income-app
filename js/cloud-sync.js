@@ -439,7 +439,7 @@ var CloudSync = (function () {
         } catch (e) {
             if (!_cwUnavailable(e)) throw e;
         }
-        if (json !== null) return _markiereOhneAad(JSON.parse(json), ohneAad);
+        if (json !== null) return _markiereOhneAad(JSON.parse(json), ohneAad, scope);
 
         // Fallback ohne Worker — unveraenderter Pfad von vor F6.
         var iv  = _unb64(ivB64);
@@ -461,11 +461,25 @@ var CloudSync = (function () {
             pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: iv }, key, ct);
             ohneAad = true;
         }
-        return _markiereOhneAad(JSON.parse(new TextDecoder().decode(await _gunzipIfNeeded(pt))), ohneAad);
+        return _markiereOhneAad(JSON.parse(new TextDecoder().decode(await _gunzipIfNeeded(pt))), ohneAad, scope);
     }
     // Nur ueber den Fallback lesbar → _syncScope schreibt den Scope sofort mit AAD neu.
-    function _markiereOhneAad(obj, ohneAad) {
-        if (ohneAad && obj && typeof obj === 'object') obj._ohneAad = true;
+    // Ohne AAD fehlt die Bindung an den Scope (Fund R7). Ersatz: jeder Schluessel im Klartext
+    // muss zum Scope gehoeren. Sonst schriebe der Push ein vertauschtes Chiffrat mit gueltigem
+    // AAD fest, und die fremden Schluessel wuerden bei jedem Sync lokal ueberschrieben.
+    function _markiereOhneAad(obj, ohneAad, scope) {
+        if (!ohneAad || !obj || typeof obj !== 'object') return obj;
+        var fremd = Object.keys(obj.keys || {}).some(function (k) {
+            return scope === '__account' ? ['oyi_companies', LS_CO_TOMBS].indexOf(k) === -1
+                                         : k.indexOf(scope + '__') !== 0;
+        });
+        if (fremd) {
+            var e = new Error('scope_mismatch');
+            e.userMessage = 'Cloud-Sync gestoppt: Ein gespeicherter Cloud-Stand gehört nicht zu dieser Firma und wurde nicht übernommen. ' +
+                            'Dein Schlüssel ist in Ordnung. Bitte setze die Cloud-Daten nicht zurück und melde dich beim Support.';
+            throw e;
+        }
+        obj._ohneAad = true;
         return obj;
     }
     async function _decrypt(blob, scope, ownerId, overrideBytes) {
@@ -883,6 +897,7 @@ var CloudSync = (function () {
             try {
                 remote = await _decrypt(pull.json.blob, scope);   // { keys, meta }
             } catch (de) {
+                if (de && de.message === 'scope_mismatch') throw de;   // Schluessel passt, Inhalt nicht
                 // NIE als "keine Remote-Daten" weiterlaufen: remote === null würde unten einen
                 // Push auslösen und damit fremde/ältere Cloud-Daten mit diesem Schlüssel
                 // überschreiben. Stattdessen sauber abbrechen und den Zustand benennen.
@@ -1492,7 +1507,8 @@ var CloudSync = (function () {
         catch (e) { return 'unreachable'; }
         if (!ct || !ct.length) return 'unreachable';
         try { await _decryptCt(ct, blob.iv, '__account', _userId(), bytes); return 'ok'; }
-        catch (e) { return 'mismatch'; }
+        // scope_mismatch: entschluesselt wurde, der Code stimmt also.
+        catch (e) { return (e && e.message === 'scope_mismatch') ? 'ok' : 'mismatch'; }
     }
 
     // Code passt nicht: statt eines wegfliegenden Toasts ein Dialog, der den Zustand erklärt

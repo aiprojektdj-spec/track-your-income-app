@@ -86,6 +86,35 @@ function pruefeOp(op) {
     return null;
 }
 
+async function syncPeriodenAusSetting(userId, company, key, data) {
+    if (key === 'closed_years' && Array.isArray(data)) {
+        for (var i = 0; i < data.length; i++) {
+            var y = parseInt(data[i], 10);
+            if (y >= 2000 && y <= 2100) {
+                await db.rpc('periode_eintrag_setzen', {
+                    p_user: userId, p_company: company, p_jahr: y, p_monat: null, p_quartal: null,
+                    p_abgeschlossen: true, p_eingereicht_am: null
+                });
+            }
+        }
+    } else if (key === 'ust_perioden' && Array.isArray(data)) {
+        for (var j = 0; j < data.length; j++) {
+            var p = data[j];
+            if (!p || !p.eingereichtAm) continue;
+            var jahr = parseInt(p.year, 10);
+            if (!(jahr >= 2000 && jahr <= 2100)) continue;
+            var monat = p.monat ? parseInt(p.monat, 10) : null;
+            if (monat !== null && !(monat >= 1 && monat <= 12)) continue;
+            var quartal = (!monat && p.quartal != null) ? (parseInt(p.quartal, 10) + 1) : null;
+            if (quartal !== null && !(quartal >= 1 && quartal <= 4)) continue;
+            await db.rpc('periode_eintrag_setzen', {
+                p_user: userId, p_company: company, p_jahr: jahr, p_monat: monat, p_quartal: quartal,
+                p_abgeschlossen: false, p_eingereicht_am: String(p.eingereichtAm)
+            });
+        }
+    }
+}
+
 async function schreibeOp(userId, company, op, umzug) {
     if (op.t === 's') {
         var rs = await db.rpc('einstellung_schreiben', {
@@ -94,6 +123,9 @@ async function schreibeOp(userId, company, op, umzug) {
         });
         if (umzug && rs.status === 'konflikt' && Abbild.kanonisch(rs.data) === Abbild.kanonisch(op.data))
             rs = { status: 'vorhanden', version: rs.version };
+        if (rs && (rs.status === 'ok' || rs.status === 'vorhanden')) {
+            await syncPeriodenAusSetting(userId, company, op.key, op.data);
+        }
         return Object.assign({ t: 's', key: op.key }, rs);
     }
     var data = op.data, version = umzug ? null : (op.version || null);
@@ -104,11 +136,11 @@ async function schreibeOp(userId, company, op, umzug) {
         data = alt.data;
         if (!version) version = alt.version;
     }
-    var sp = Abbild.spalten(data);
+    var sp = Abbild.spalten(data, op.art);
     var r = await db.rpc('datensatz_schreiben', {
         p_user: userId, p_company: company, p_art: op.art, p_id: op.id, p_data: data,
-        p_version: version, p_datum: sp.datum, p_nummer: null, p_quelle: sp.quelle,
-        p_gesperrt_grund: sp.gesperrt_grund, p_geloescht: !!op.geloescht, p_kreis: null
+        p_version: version, p_datum: sp.datum, p_nummer: sp.nummer, p_quelle: sp.quelle,
+        p_gesperrt_grund: sp.gesperrt_grund, p_geloescht: !!op.geloescht, p_kreis: umzug ? null : sp.kreis
     });
     if (umzug && r.status === 'konflikt' && Abbild.kanonisch(r.data) === Abbild.kanonisch(data))
         r = { status: 'vorhanden', version: r.version };
@@ -174,7 +206,6 @@ module.exports = async function handler(req, res) {
 
     var a = await auth.pruefe(req);
     if (!a.ok) return res.status(a.status).json({ error: a.error });
-    if (!a.pro) return res.status(403).json({ error: 'pro_required' });
     var userId = a.userId;
 
     if (rateOk) {
@@ -191,13 +222,36 @@ module.exports = async function handler(req, res) {
     body = body || {};
     var action = body.action;
     var company = String(body.company || '');
-    if (!(action === 'pull' && !body.company) && !COMPANY_RE.test(company))
+    var ohneCompany = (action === 'pull' && !body.company) || action === 'stb_einloesen';
+    if (!ohneCompany && !COMPANY_RE.test(company))
         return res.status(400).json({ error: 'bad_company' });
+
+    // StB-Zugang bleibt kostenlos (02-ENTSCHEIDUNGEN.md): stb_einloesen und lesendes
+    // pull/changes/status fuer Rolle stb_lesen brauchen kein Pro-Abo.
+    var stbFirmen = null;
+    if (!a.pro) {
+        var stbLesen = action === 'stb_einloesen';
+        if (!stbLesen && action === 'pull' && !body.company) {
+            try {
+                var fList = (await db.rpc('firmen_lesen', { p_user: userId })) || [];
+                if (fList.some(function (x) { return x.rolle === 'stb_lesen'; })) {
+                    stbFirmen = fList.filter(function (x) { return x.rolle === 'stb_lesen'; });
+                    stbLesen = true;
+                }
+            } catch (e) { return rpcFehler(res, e, 'FIRMEN_LESEN'); }
+        } else if (!stbLesen && (action === 'pull' || action === 'changes' || action === 'status')) {
+            try {
+                var rolle = await db.rpc('firma_rolle', { p_user: userId, p_company: company });
+                if (rolle === 'stb_lesen') stbLesen = true;
+            } catch (e) { return rpcFehler(res, e, 'FIRMA_ROLLE'); }
+        }
+        if (!stbLesen) return res.status(403).json({ error: 'pro_required' });
+    }
 
     try {
         if (action === 'pull' || action === 'changes') {
             if (action === 'pull' && !body.company) {
-                return res.status(200).json({ firmen: await db.rpc('firmen_lesen', { p_user: userId }) });
+                return res.status(200).json({ firmen: stbFirmen || await db.rpc('firmen_lesen', { p_user: userId }) });
             }
             var seq = body.seq == null ? (action === 'pull' ? 0 : NaN) : Number(body.seq);
             if (!Number.isInteger(seq) || seq < 0) return res.status(400).json({ error: 'bad_seq' });
@@ -276,6 +330,35 @@ module.exports = async function handler(req, res) {
                 Object.assign(out, { status: ab && ab.status, server: srv, kette: kette, protokoll: text });
             }
             return res.status(200).json(out);
+        }
+
+        if (action === 'stb_einladen') {
+            var code = 'STB-' + crypto.randomBytes(4).toString('hex').toUpperCase();
+            var ttl  = Math.min(Math.max(parseInt(body.ttl_stunden, 10) || 72, 1), 168);
+            var ein  = await db.rpc('stb_einladung_erstellen', {
+                p_user: userId, p_company: company, p_code_hash: sha256(code), p_ttl_stunden: ttl
+            });
+            return res.status(200).json(Object.assign({ code: code }, ein));
+        }
+
+        if (action === 'stb_einloesen') {
+            var rohCode = String(body.code || '').trim().toUpperCase();
+            if (!/^STB-[0-9A-F]{8}$/.test(rohCode)) return res.status(400).json({ error: 'bad_code' });
+            return res.status(200).json(await db.rpc('stb_einladung_einloesen', {
+                p_user: userId, p_code_hash: sha256(rohCode)
+            }));
+        }
+
+        if (action === 'stb_liste') {
+            return res.status(200).json(await db.rpc('stb_mitglieder_lesen', { p_user: userId, p_company: company }));
+        }
+
+        if (action === 'stb_widerrufen') {
+            var stbUser = String(body.stb_user || '').trim();
+            if (!stbUser || stbUser.length > 100) return res.status(400).json({ error: 'bad_stb_user' });
+            return res.status(200).json(await db.rpc('stb_zugang_widerrufen', {
+                p_user: userId, p_company: company, p_stb_user: stbUser
+            }));
         }
     } catch (e) {
         return rpcFehler(res, e, 'RPC_' + String(action || '').toUpperCase());

@@ -133,8 +133,8 @@ assert.strictEqual(JSON.stringify(Abbild.ordneWie({ c: 3, a: { y: 2, x: 1 }, b: 
 assert.strictEqual(Abbild.pruefzeilen([], [{ key: 'ord__sales', data: [] }]), '', 'leere Reihenfolge zählt nicht');
 assert.strictEqual(alle.fehler.length, 1);
 
-assert.deepStrictEqual(Abbild.spalten({ datum: '2026-02-30' }), { datum: null, gesperrt_grund: null, quelle: null });
-assert.deepStrictEqual(Abbild.spalten({ anschaffungsdatum: '2025-12-31T10:00', storniert: true }), { datum: '2025-12-31', gesperrt_grund: 'storniert', quelle: null });
+assert.deepStrictEqual(Abbild.spalten({ datum: '2026-02-30' }), { datum: null, gesperrt_grund: null, quelle: null, nummer: null, kreis: null });
+assert.deepStrictEqual(Abbild.spalten({ anschaffungsdatum: '2025-12-31T10:00', storniert: true }), { datum: '2025-12-31', gesperrt_grund: 'storniert', quelle: null, nummer: null, kreis: null });
 assert.strictEqual(Abbild.spalten({ _gegenbuchungZu: 'x' }).gesperrt_grund, 'gegengebucht');
 assert.strictEqual(Abbild.spalten({ quelle: { art: 'shopify', shop: 'm.myshopify.com', orderId: '5', teil: 2 } }).quelle, 'shopify:m.myshopify.com:5:2');
 assert.strictEqual(Abbild.spalten({ quelle: { art: 'shopify', shop: 'm.myshopify.com', orderId: '5', refundId: '9' } }).quelle, 'shopify:m.myshopify.com:refund:9');
@@ -221,7 +221,7 @@ async function call(body, token) {
     assert.strictEqual(r.code, 409);
     assert.deepStrictEqual(r.body.results.map(x => x.status), ['ok', 'konflikt', 'ok']);
     const ds = rpcs.find(x => x.name === 'datensatz_schreiben' && x.args.p_id === 'a').args;
-    assert.deepStrictEqual([ds.p_user, ds.p_version, ds.p_datum, ds.p_gesperrt_grund, ds.p_kreis, ds.p_nummer], ['user_1', 2, '2026-03-01', 'storniert', null, null]);
+    assert.deepStrictEqual([ds.p_user, ds.p_version, ds.p_datum, ds.p_gesperrt_grund, ds.p_kreis, ds.p_nummer], ['user_1', 2, '2026-03-01', 'storniert', 'sales', null]);
     antwort.datensatz_schreiben = { status: 'ok', version: 1, seq: 5 };
     assert.strictEqual((await call({ action: 'push', company: C, ops: [{ t: 'r', art: 'sales', id: 'a', data: {} }] })).code, 200);
 

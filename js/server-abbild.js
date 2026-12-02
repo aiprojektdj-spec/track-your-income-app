@@ -29,6 +29,13 @@ const ServerAbbild = {
     KEY_RE:   /^[a-z0-9_]{1,60}$/,
     AUSGENOMMEN: ['audit_log', 'reselling_tombstones'],
     ORD: 'ord__',
+    KREIS_FUER_ART: {
+        rech_invoices: 'rech_invoices',
+        eb_eigenbelege: 'eb_eigenbelege',
+        purchases: 'purchases',
+        sales: 'sales',
+        retouren: 'retouren'
+    },
 
     istOrd(key) { return String(key || '').indexOf(this.ORD) === 0; },
 
@@ -103,7 +110,7 @@ const ServerAbbild = {
     //           die Perioden-Sperre kommt mit R7 über `perioden`)
     //   quelle: nur Shopify (Doppelimport-Index, Plan 1 Punkt 5). Andere quelle-Werte wie
     //           'bestandscheck' sind nicht eindeutig und bleiben nur im JSON.
-    spalten(data) {
+    spalten(data, art) {
         const d = data || {};
         let datum = d.datum || d.anschaffungsdatum;
         datum = (typeof datum === 'string' && /^\d{4}-\d{2}-\d{2}/.test(datum)) ? datum.slice(0, 10) : null;
@@ -121,7 +128,10 @@ const ServerAbbild = {
                 ? 'shopify:' + q.shop + ':refund:' + q.refundId
                 : 'shopify:' + q.shop + ':' + q.orderId + (q.teil != null && q.teil !== '' ? ':' + q.teil : '');
         }
-        return { datum, gesperrt_grund: grund, quelle };
+        const rawNr = d.nummer || d.belegNr || d.artikelNr || null;
+        const nummer = rawNr != null && String(rawNr).trim() !== '' ? String(rawNr).trim().slice(0, 64) : null;
+        const kreis = art && this.KREIS_FUER_ART[art] ? this.KREIS_FUER_ART[art] : null;
+        return { datum, gesperrt_grund: grund, quelle, nummer, kreis };
     },
 
     // JSON mit sortierten Schlüsseln — jsonb hält die Reihenfolge nicht.

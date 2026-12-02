@@ -142,16 +142,18 @@ begin
     if coalesce(p_user, '') = '' or coalesce(p_code_hash, '') = '' then
         raise exception using errcode = '22023', message = 'Parameter fehlt';
     end if;
-    select * into v_ein from stb_einladungen where code_hash = p_code_hash for update;
+    -- Ohne "for update": das wendet die UPDATE-Policy an und blendet verbrauchte Codes aus.
+    select * into v_ein from stb_einladungen where code_hash = p_code_hash;
     if not found then
         return jsonb_build_object('status', 'ungueltig');
     end if;
-    if v_ein.widerrufen_am is not null or v_ein.eingeloest_am is not null or v_ein.gueltig_bis < now() then
+    -- Atomar: bei gleichzeitigem Einloesen trifft das update nur einmal.
+    update stb_einladungen set eingeloest_von = p_user, eingeloest_am = now()
+     where code_hash = p_code_hash
+       and widerrufen_am is null and eingeloest_am is null and gueltig_bis >= now();
+    if not found then
         return jsonb_build_object('status', 'abgelaufen');
     end if;
-
-    update stb_einladungen set eingeloest_von = p_user, eingeloest_am = now()
-     where code_hash = p_code_hash;
 
     if not ist_owner(v_ein.company_id) then
         insert into company_members (company_id, user_id, rolle, revoked_at)

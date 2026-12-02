@@ -123,5 +123,12 @@ function loadServerStore(fetchMock) {
     assert.equal(grants.length, 1);
     assert.equal(grants[0].id, 'co_stb');
 
+    // einloesen: kein "for update" auf stb_einladungen - Postgres wendet dabei die UPDATE-Policy an,
+    // eingeloeste/abgelaufene Codes waeren unsichtbar ('ungueltig' statt 'abgelaufen')
+    const sql = fs.readFileSync(path.join(root, 'supabase/migrations/20261202000001_r7_stb_rolle.sql'), 'utf8');
+    const einloesen = sql.slice(sql.indexOf('function stb_einladung_einloesen'), sql.indexOf('function stb_mitglieder_lesen'));
+    assert.ok(!/for update\s*;/i.test(einloesen), 'einloesen darf nicht mit for update lesen');
+    assert.ok(/update stb_einladungen[\s\S]*?eingeloest_am is null[\s\S]*?if not found/.test(einloesen), 'Einloesen muss atomar sein');
+
     console.log('✓ test-stb-server-ui.js: alle Pruefungen bestanden');
 })();

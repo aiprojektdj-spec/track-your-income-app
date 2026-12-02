@@ -293,6 +293,21 @@ R7  P3 Regeln je Modul (Rechnungen → Eigenbelege → Verkauf/Lager →     ←
     5 Audit-Einträge), Sperre/Perioden 14 Fälle grün (versendet/bezahlt/storniert/Jahr/
     Quartal/Monat, Wiederöffnen, sales alte Regel), Audit-Kette 0 Brüche.
     Offen für Rechnungen: Prod-Migration beim Livegang (User).
+    Eigenbelege gebaut 2026-12-01 (Branch claude/r7-eigenbelege, User: E1–E4 ja): Migration
+    20261201000002_r7_eigenbelege.sql — eb_nummern_vergeben (Server zieht <Präfix>-JJJJ-NNN,
+    Präfix/jahresReset aus eb_einstellungen, Kreis eb_<Jahr> bzw. 'eb', Start nach Umzug =
+    max(num aus eb_naechste_nummer, höchste Nummer+1), 1–500 je Aufruf für den CSV-Import,
+    Audit je Nummer). Sperre ohne neue Regel: server-abbild.js setzt datum aus belegDatum,
+    der allgemeine GoBD-Trigger sperrt storniert und festgeschriebene Perioden ganz.
+    api/data.js typ 'eigenbeleg', p_nummer = id; EB.neueIds (Formular, CSV-Import);
+    EB.saveBelege lehnt bei Nur-Lesen ab (offline, StB); eigenbelege/index.html lädt den
+    Spiegel. Test: test/test-server-r7-eigenbelege.js.
+    Preview-Branch r7-eigenbelege 2026-12-02 getestet und gelöscht (Basis: Shopify-Tabellen,
+    Datenmodell nur mit Tabellen/Regeln/Schreibfunktionen, R7-Rechnungen, R7-Eigenbelege):
+    Nummern 8 Fälle (Start höchste+1, belegte übersprungen, Präfix, ohne/mit Jahresreset,
+    500 auf einmal, Anzahl 0/501 → 22023, fremder Nutzer 42501), Sperre/Perioden 12 Fälle,
+    Audit 3 Fälle, Rechte 1 Fall grün; Audit-Kette 0 Brüche.
+    Offen für Eigenbelege: Prod-Migration beim Livegang (User).
 R8  Rechtstexte + Landing final, Anwalt-Freigabe                        ← R1, vor R9
 R9  Livegang: prod-Migration, Ankündigung, Stichtag setzen              ← R7 (mind. Verkauf/
                                                                           Lager/Retoure/Rechnung), R8

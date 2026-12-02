@@ -46,6 +46,8 @@
 //   - Store.nextRechInvoiceNumber/nextStornoNumber holen die Nummer über nummer() vom Server
 //     (action 'nummer', N1 a). Ohne Antwort (offline, Fehler) wird nicht gespeichert: Fehler
 //     mit Hinweis, keine Browser-Nummer als Ersatz.
+//   - Modul Eigenbelege: ebNummern() holt die Belegnummern (Formular 1, CSV-Import n auf einmal,
+//     E1/E2); ohne Antwort wird nicht gespeichert, wie bei Rechnungen.
 //   - Antwort 'gesperrt' (GoBD, §14-Inhaltssperre): der Server-Stand gilt, er wird lokal
 //     übernommen, mit Hinweis. Browser-Führung (P1): wie bisher nur Abweichung.
 //
@@ -386,6 +388,22 @@ const ServerStore = {
             throw fehler('Rechnungsnummer vom Server nicht erhalten (HTTP ' + r.status + '). Nichts gespeichert — bitte erneut versuchen.');
         this._zaehlerNachziehen(company, nr);
         return nr;
+    },
+
+    // R7 Eigenbelege: anzahl Belegnummern ('EB-2026-001' …) in einem Aufruf; wirft ohne Antwort
+    async ebNummern(company, anzahl) {
+        const fehler = (text) => {
+            if (typeof Utils !== 'undefined' && Utils.showToast) Utils.showToast(text, 'error', 8000);
+            return new Error(text);
+        };
+        if (typeof navigator !== 'undefined' && navigator.onLine === false)
+            throw fehler('Offline — Belegnummern vergibt der Server. Bitte speichern, sobald die Verbindung zurück ist.');
+        let r;
+        try { r = await this._api({ action: 'nummer', company, typ: 'eigenbeleg', anzahl }); } catch (e) { r = { status: 0, json: {} }; }
+        const l = r && r.json && r.json.nummern;
+        if (r.status !== 200 || !Array.isArray(l) || l.length !== anzahl || l.some((n) => typeof n !== 'string' || !n))
+            throw fehler('Belegnummer vom Server nicht erhalten (HTTP ' + r.status + '). Nichts gespeichert — bitte erneut versuchen.');
+        return l;
     },
 
     // Lokalen Zähler auf die Server-Nummer heben — nur für die Vorschau (peekRechInvoiceNumber).

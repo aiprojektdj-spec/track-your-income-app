@@ -99,14 +99,15 @@ const ServerAbbild = {
     },
 
     // Spalten für die GoBD-Regeln — setzt api/data.js, nicht der Browser.
-    //   datum:  wie Store.isLocked (datum || anschaffungsdatum), nur gültiges JJJJ-MM-TT
+    //   datum:  wie Store.isLocked (datum || anschaffungsdatum), Eigenbelege belegDatum (R7, wie
+    //           isBelegGesperrt), nur gültiges JJJJ-MM-TT
     //   gesperrt_grund: storniert | gegengebucht | gesperrt (Satz-Sperre aus Store.isLocked;
     //           die Perioden-Sperre kommt mit R7 über `perioden`)
     //   quelle: nur Shopify (Doppelimport-Index, Plan 1 Punkt 5). Andere quelle-Werte wie
     //           'bestandscheck' sind nicht eindeutig und bleiben nur im JSON.
     spalten(data) {
         const d = data || {};
-        let datum = d.datum || d.anschaffungsdatum;
+        let datum = d.datum || d.anschaffungsdatum || d.belegDatum;
         datum = (typeof datum === 'string' && /^\d{4}-\d{2}-\d{2}/.test(datum)) ? datum.slice(0, 10) : null;
         if (datum) {
             const t = new Date(datum + 'T00:00:00Z');

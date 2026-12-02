@@ -170,6 +170,33 @@ var StbShare = (function () {
         return { status: res.status, json: json };
     }
 
+    async function _dataApi(body) {
+        var auth = (typeof AuthUI !== 'undefined') ? AuthUI : null;
+        var tok  = (auth && auth.validToken && await auth.validToken()) || _token();
+        var send = function (t) {
+            return fetch('/api/data', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + t },
+                body: JSON.stringify(body)
+            });
+        };
+        var res = await send(tok);
+        if (res.status === 401 && auth && auth.refreshToken) {
+            var frisch = await auth.refreshToken();
+            if (frisch) res = await send(frisch);
+        }
+        var json = {}; try { json = await res.json(); } catch (e) {}
+        return { status: res.status, json: json };
+    }
+
+    function _activeCompanyId() {
+        return (typeof Store !== 'undefined' && Store._companyId) || localStorage.getItem('oyi_active_company') || '';
+    }
+    function _isServerCompany() {
+        var id = _activeCompanyId();
+        return !!(id && typeof ServerStore !== 'undefined' && (ServerStore.fuehrt(id) || ServerStore.aktiv(id)));
+    }
+
     // ── IndexedDB (nur für den nicht-extrahierbaren eigenen Private-Key) ──────
     var STBKEY_DB = 'oyi_stbkeys', STBKEY_STORE = 'keys';
     function _idbOpen() {
@@ -301,6 +328,16 @@ var StbShare = (function () {
     // ── UI: Steuerberater einladen (Owner) ────────────────────────────────────
     function inviteFlow() {
         if (_noApp()) return;
+        if (_isServerCompany()) {
+            var bodySrv =
+              '<div style="display:flex;flex-direction:column;gap:14px;">' +
+                '<div style="font-size:13px;color:var(--text-secondary);line-height:1.5;">Erzeuge einen einmaligen <strong>Einladungscode</strong> für deinen Steuerberater. Er löst den Code in Stackr ein und erhält damit <strong>Nur-Lese-Zugriff</strong> auf diese Firma. Du kannst den Zugriff jederzeit entziehen.</div>' +
+                '<button class="btn btn-primary" data-action="stb-create-invite" style="width:100%;">Einladungscode erzeugen (72 Std. gültig)</button>' +
+                '<div id="stbServerInviteResult"></div>' +
+              '</div>';
+            App.showModal('Steuerberater einladen', bodySrv, '');
+            return;
+        }
         // Nur die Existenz prüfen (CloudSync.hasKey ist synchron) — die Rohbytes liegen seit
         // Fund R5 in IndexedDB und wären nur asynchron zu holen. Für einen Vorab-Check ist das
         // unnötig; gebraucht werden sie erst in _confirmInvite.
@@ -317,6 +354,29 @@ var StbShare = (function () {
             '<button class="btn btn-primary" data-action="stb-do-invite" style="width:100%;">Zugriff freigeben</button>' +
           '</div>';
         App.showModal('Steuerberater einladen', body, '');
+    }
+
+    async function _createServerInvite() {
+        var cid = _activeCompanyId();
+        if (!cid) return;
+        try {
+            var r = await _dataApi({ action: 'stb_einladen', company: cid, ttl_stunden: 72 });
+            if (r.status !== 200 || !r.json.code) {
+                _toast('Einladung fehlgeschlagen (' + r.status + ').', 'error');
+                return;
+            }
+            var box = document.getElementById('stbServerInviteResult');
+            var bis = r.json.gueltig_bis ? new Date(r.json.gueltig_bis).toLocaleString('de-DE') : '';
+            if (box) {
+                box.innerHTML =
+                  '<div style="border-top:1px solid var(--border);padding-top:12px;display:flex;flex-direction:column;gap:10px;">' +
+                    '<div style="font-family:monospace;font-size:18px;letter-spacing:1.5px;text-align:center;background:var(--bg-secondary);border:1px solid var(--border);border-radius:8px;padding:12px;">' + _esc(r.json.code) + '</div>' +
+                    (bis ? '<div style="font-size:12px;color:var(--text-muted);text-align:center;">Einmalig einlösbar bis ' + _esc(bis) + '</div>' : '') +
+                    '<button class="btn btn-outline" data-action="stb-copy-code" data-args="' + _esc(JSON.stringify([r.json.code])).replace(/"/g, '&quot;') + '" style="width:100%;">Code kopieren</button>' +
+                  '</div>';
+            }
+            _toast('Einladungscode erzeugt.', 'success');
+        } catch (e) { console.error('[StbShare] createServerInvite', e); _toast('Einladung fehlgeschlagen.', 'error'); }
     }
     // Zwischenspeicher für den geprüften Schritt: der vom Server geholte Public Key wird
     // NICHT sofort benutzt, sondern erst nach dem Fingerabdruck-Abgleich (Fund 4). Absichtlich
@@ -397,28 +457,99 @@ var StbShare = (function () {
     // Reiner Grant-Abruf ohne UI (Unterschied zu clientsFlow, das direkt ein Modal öffnet) —
     // fürs Login-Gate: ein StB ohne eigenes Abo braucht nur die Info "hat er Grants ja/nein".
     async function checkGrants() {
-        try { var r = await _api({ action: 'list_grants' }); return (r.status === 200 && r.json.grants) || []; }
-        catch (e) { return []; }
+        var out = [];
+        try {
+            var r = await _api({ action: 'list_grants' });
+            if (r.status === 200 && Array.isArray(r.json.grants)) out = out.concat(r.json.grants);
+        } catch (e) {}
+        try {
+            var d = await _dataApi({ action: 'pull' });
+            if (d.status === 200 && Array.isArray(d.json.firmen)) {
+                d.json.firmen.forEach(function (f) {
+                    if (f && f.rolle === 'stb_lesen') out.push(f);
+                });
+            }
+        } catch (e) {}
+        return out;
     }
+
+    var _serverClientsCache = {};
 
     // ── UI: Mandanten (StB-Seite) ─────────────────────────────────────────────
     async function clientsFlow() {
         if (_noApp()) return;
-        var r = await _api({ action: 'list_grants' });
-        if (r.status !== 200) { _toast('Abruf fehlgeschlagen (' + r.status + ').', 'error'); return; }
-        var grants = r.json.grants || [];
+        var srvFirmen = [], grants = [];
+        try {
+            var d = await _dataApi({ action: 'pull' });
+            if (d.status === 200 && Array.isArray(d.json.firmen)) {
+                srvFirmen = d.json.firmen.filter(function (f) { return f && f.rolle === 'stb_lesen'; });
+            }
+        } catch (e) {}
+        try {
+            var r = await _api({ action: 'list_grants' });
+            if (r.status === 200 && Array.isArray(r.json.grants)) grants = r.json.grants;
+        } catch (e) {}
+        _serverClientsCache = {};
+        srvFirmen.forEach(function (f) { _serverClientsCache[f.id] = f; });
+
         var inClient = localStorage.getItem(LS_CLIENT);
-        if (!grants.length && !inClient) { _toast('Dir wurde noch kein Mandant freigegeben. Gib deinem Mandanten deinen Freigabe-Code.', 'info', 6000); return; }
-        var rows = grants.map(function (g) {
+        var srvRows = srvFirmen.map(function (f) {
+            return '<button class="btn btn-outline" data-action="stb-enter-server" data-args="' + _esc(JSON.stringify([f.id])).replace(/"/g, '&quot;') + '" style="width:100%;text-align:left;">' + _esc(f.name || f.id) + ' <span style="font-size:11px;color:var(--text-muted);">(Server)</span></button>';
+        }).join('');
+        var grantRows = grants.map(function (g) {
             return '<button class="btn btn-outline" data-action="stb-enter" data-args="' + _esc(JSON.stringify([g.ownerId])).replace(/"/g, '&quot;') + '" style="width:100%;text-align:left;">' + _esc(g.ownerName || g.ownerId) + '</button>';
         }).join('');
+        var hasAny = srvFirmen.length > 0 || grants.length > 0;
         var body =
-          '<div style="display:flex;flex-direction:column;gap:10px;">' +
-            '<div style="font-size:13px;color:var(--text-secondary);line-height:1.5;">Wähle einen Mandanten, um seine Buchhaltung <strong>read-only</strong> zu öffnen.</div>' +
-            rows +
+          '<div style="display:flex;flex-direction:column;gap:12px;">' +
+            (hasAny
+              ? '<div style="font-size:13px;color:var(--text-secondary);line-height:1.5;">Wähle einen Mandanten, um seine Buchhaltung <strong>read-only</strong> zu öffnen.</div>' + srvRows + grantRows
+              : '<div style="font-size:13px;color:var(--text-secondary);line-height:1.5;">Dir wurde noch kein Mandant freigegeben. Löse einen Einladungscode ein oder gib deinem Mandanten deinen Freigabe-Code.</div>') +
+            '<div style="border-top:1px solid var(--border);padding-top:12px;display:flex;flex-direction:column;gap:8px;">' +
+              '<div style="font-size:12px;color:var(--text-secondary);">Einladungscode vom Mandanten einlösen:</div>' +
+              '<div style="display:flex;gap:8px;">' +
+                '<input type="text" id="stbRedeemCode" class="form-input" placeholder="STB-XXXXXXXX" autocomplete="off" style="font-family:monospace;flex:1;">' +
+                '<button class="btn btn-primary" data-action="stb-redeem" style="white-space:nowrap;">Einlösen</button>' +
+              '</div>' +
+            '</div>' +
             (inClient ? '<button class="btn" data-action="stb-exit" style="width:100%;background:rgba(239,68,68,.1);color:var(--danger);border:1px solid rgba(239,68,68,.3);">Zurück zu meinen eigenen Daten</button>' : '') +
           '</div>';
         App.showModal('Mandanten (Steuerberater)', body, '');
+    }
+
+    async function _redeemCode() {
+        var el = document.getElementById('stbRedeemCode');
+        var code = (el ? el.value : '').trim().toUpperCase();
+        if (!/^STB-[0-9A-F]{8}$/.test(code)) {
+            _toast('Bitte gültigen Code im Format STB-XXXXXXXX eingeben.', 'warning');
+            return;
+        }
+        try {
+            var r = await _dataApi({ action: 'stb_einloesen', code: code });
+            if (r.status !== 200) { _toast('Einlösen fehlgeschlagen (' + r.status + ').', 'error'); return; }
+            if (r.json.status === 'ungueltig') { _toast('Einladungscode nicht gefunden.', 'error'); return; }
+            if (r.json.status === 'abgelaufen') { _toast('Einladungscode ist abgelaufen, widerrufen oder bereits eingelöst.', 'warning'); return; }
+            _toast('Zugang zu „' + (r.json.name || r.json.company_id) + '“ aktiviert.', 'success');
+            clientsFlow();
+        } catch (e) { console.error('[StbShare] redeemCode', e); _toast('Einlösen fehlgeschlagen.', 'error'); }
+    }
+
+    async function enterServerClient(companyId) {
+        try {
+            if (typeof ServerStore === 'undefined' || !ServerStore.foreignLoad) {
+                _toast('ServerStore nicht verfügbar.', 'error');
+                return;
+            }
+            var co = _serverClientsCache[companyId] || { id: companyId, name: companyId };
+            _toast('Lade Mandantendaten…', 'info');
+            var safeCo = await ServerStore.foreignLoad(co);
+            localStorage.setItem(LS_CLIENT, 'server:' + safeCo.id);
+            localStorage.setItem('oyi_active_company', safeCo.id);
+            location.reload();
+        } catch (e) {
+            console.error('[StbShare] enterServerClient', e);
+            _toast('Mandantenansicht fehlgeschlagen: ' + (typeof Utils !== 'undefined' ? Utils.errorText(e, 'Bitte erneut versuchen.') : 'Bitte erneut versuchen.'), 'error', 6000);
+        }
     }
     async function enterClient(ownerId) {
         try {
@@ -438,6 +569,7 @@ var StbShare = (function () {
     }
     function exitClient() {
         try { if (typeof CloudSync !== 'undefined' && CloudSync.foreignUnload) CloudSync.foreignUnload(); } catch (e) {}
+        try { if (typeof ServerStore !== 'undefined' && ServerStore.foreignUnload) ServerStore.foreignUnload(); } catch (e) {}
         localStorage.removeItem(LS_CLIENT);
         var own = _companies().filter(function (c) { return c && !c._readonly; })[0];
         if (own) localStorage.setItem('oyi_active_company', own.id); else localStorage.removeItem('oyi_active_company');
@@ -447,6 +579,35 @@ var StbShare = (function () {
     // ── UI: erteilte Freigaben verwalten (Owner entzieht Zugriff) ─────────────
     async function manageFlow() {
         if (_noApp()) return;
+        if (_isServerCompany()) {
+            var cid = _activeCompanyId();
+            var rs = await _dataApi({ action: 'stb_liste', company: cid });
+            if (rs.status !== 200) { _toast('Abruf fehlgeschlagen (' + rs.status + ').', 'error'); return; }
+            var mitglieder = (rs.json && rs.json.mitglieder) || [];
+            var einladungen = (rs.json && rs.json.einladungen) || [];
+            if (!mitglieder.length && !einladungen.length) { _toast('Du hast noch keinem Steuerberater Zugriff gewährt.', 'info'); return; }
+            var mRows = mitglieder.map(function (m) {
+                var date = m.created_at ? new Date(m.created_at).toLocaleDateString('de-DE') : '';
+                var rev  = m.revoked_at ? new Date(m.revoked_at).toLocaleDateString('de-DE') : '';
+                return '<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid var(--border);">' +
+                    '<div><div style="font-family:monospace;font-size:12px;word-break:break-all;">' + _esc(m.user_id) + '</div>' +
+                    '<div style="font-size:11px;color:var(--text-muted);margin-top:2px;">' + (rev ? 'widerrufen am ' + _esc(rev) : (date ? 'aktiv seit ' + _esc(date) : 'aktiv')) + '</div></div>' +
+                    (rev ? '' : '<button class="btn btn-outline" style="color:var(--danger);border-color:rgba(239,68,68,.3);white-space:nowrap;flex-shrink:0;" data-action="stb-do-revoke-server" data-args="' + _esc(JSON.stringify([m.user_id])).replace(/"/g, '&quot;') + '">Entziehen</button>') +
+                '</div>';
+            }).join('');
+            var eRows = einladungen.map(function (e) {
+                var bis = e.gueltig_bis ? new Date(e.gueltig_bis).toLocaleString('de-DE') : '';
+                return '<div style="font-size:12px;color:var(--text-secondary);padding:6px 0;border-bottom:1px solid var(--border);">Offene Einladung — gültig bis ' + _esc(bis) + '</div>';
+            }).join('');
+            var bodySrv =
+              '<div style="display:flex;flex-direction:column;gap:4px;">' +
+                '<div style="font-size:13px;color:var(--text-secondary);line-height:1.5;margin-bottom:8px;">Steuerberater mit Nur-Lese-Zugriff auf diese Firma.</div>' +
+                mRows + eRows +
+                '<div style="font-size:11px;color:var(--text-muted);margin-top:12px;line-height:1.5;">Hinweis: Ein entzogener Zugriff wirkt serverseitig sofort beim nächsten Abruf.</div>' +
+              '</div>';
+            App.showModal('Freigaben verwalten', bodySrv, '');
+            return;
+        }
         var r = await _api({ action: 'list_my_grantees' });
         if (r.status !== 200) { _toast('Abruf fehlgeschlagen (' + r.status + ').', 'error'); return; }
         var grantees = r.json.grantees || [];
@@ -474,6 +635,16 @@ var StbShare = (function () {
             _toast('Zugriff entzogen.', 'success');
             manageFlow();
         } catch (e) { console.error('[StbShare] revoke', e); _toast('Entziehen fehlgeschlagen.', 'error'); }
+    }
+    async function _doRevokeServer(stbUser) {
+        var cid = _activeCompanyId();
+        if (!cid) return;
+        try {
+            var r = await _dataApi({ action: 'stb_widerrufen', company: cid, stb_user: stbUser });
+            if (r.status !== 200) { _toast('Entziehen fehlgeschlagen (' + r.status + ').', 'error'); return; }
+            _toast('Zugriff entzogen.', 'success');
+            manageFlow();
+        } catch (e) { console.error('[StbShare] revokeServer', e); _toast('Entziehen fehlgeschlagen.', 'error'); }
     }
 
     // ── Read-Only-Banner (beim Laden, wenn Mandantenansicht aktiv) ────────────
@@ -506,13 +677,17 @@ var StbShare = (function () {
         inviteFlow: inviteFlow,
         clientsFlow: clientsFlow,
         enterClient: enterClient,
+        enterServerClient: enterServerClient,
         exitClient: exitClient,
         manageFlow: manageFlow,
         initReadonlyBanner: initReadonlyBanner,
+        _createServerInvite: _createServerInvite,
+        _redeemCode: _redeemCode,
         _doInvite: _doInvite,
         _confirmInvite: _confirmInvite,
         _cancelInvite: _cancelInvite,
         _doRevoke: _doRevoke,
+        _doRevokeServer: _doRevokeServer,
         _b64: _b64, _unb64: _unb64,
         _test: { genKeyPair: genKeyPair, wrapKey: wrapKey, unwrapKey: unwrapKey,
                  fingerprint: fingerprint, sharedKey: _sharedKey, ENV_V: ENV_V }
@@ -523,15 +698,19 @@ var StbShare = (function () {
 if (typeof window !== 'undefined' && window.Actions) Actions.register({
     'stb-my-code':   function () { StbShare.showCode(); },
     'stb-copy-code': function (code) { try { navigator.clipboard.writeText(code); if (typeof Utils !== 'undefined') Utils.showToast('Code kopiert', 'success'); } catch (e) {} },
-    'stb-invite':    function () { StbShare.inviteFlow(); },
+    'stb-invite':         function () { StbShare.inviteFlow(); },
+    'stb-create-invite':  function () { StbShare._createServerInvite ? StbShare._createServerInvite() : 0; },
     'stb-do-invite':      function () { StbShare._doInvite ? StbShare._doInvite() : 0; },
     'stb-confirm-invite': function () { StbShare._confirmInvite ? StbShare._confirmInvite() : 0; },
     'stb-cancel-invite':  function () { StbShare._cancelInvite ? StbShare._cancelInvite() : 0; },
-    'stb-clients':   function () { StbShare.clientsFlow(); },
-    'stb-enter':     function (ownerId) { StbShare.enterClient(ownerId); },
-    'stb-exit':      function () { StbShare.exitClient(); },
-    'stb-manage':    function () { StbShare.manageFlow(); },
-    'stb-do-revoke': function (granteeId) { StbShare._doRevoke ? StbShare._doRevoke(granteeId) : 0; }
+    'stb-clients':        function () { StbShare.clientsFlow(); },
+    'stb-redeem':         function () { StbShare._redeemCode ? StbShare._redeemCode() : 0; },
+    'stb-enter':          function (ownerId) { StbShare.enterClient(ownerId); },
+    'stb-enter-server':   function (companyId) { StbShare.enterServerClient(companyId); },
+    'stb-exit':           function () { StbShare.exitClient(); },
+    'stb-manage':         function () { StbShare.manageFlow(); },
+    'stb-do-revoke':      function (granteeId) { StbShare._doRevoke ? StbShare._doRevoke(granteeId) : 0; },
+    'stb-do-revoke-server': function (stbUser) { StbShare._doRevokeServer ? StbShare._doRevokeServer(stbUser) : 0; }
 });
 if (typeof window !== 'undefined') window.StbShare = StbShare;
 if (typeof module !== 'undefined' && module.exports) module.exports = StbShare;

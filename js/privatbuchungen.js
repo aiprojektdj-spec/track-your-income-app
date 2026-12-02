@@ -5,25 +5,29 @@
 const Privatbuchungen = {
     _selectedYear: new Date().getFullYear(),
 
-    render() {
-        const year = this._selectedYear;
+    _calcSummen(year) {
+        const r2 = (v) => (typeof RechnungSummen !== 'undefined' && RechnungSummen.r2)
+            ? RechnungSummen.r2(v)
+            : ((n) => (n < 0 ? -1 : 1) * Math.round(Math.abs(n) * 100 + 1e-7) / 100)(Number(v) || 0);
         const alle = Store.getPrivatbuchungen().filter(b => !b.storniert);
         const yearData = alle.filter(b => b.datum && b.datum.startsWith(String(year)));
 
-        const entnahmen = yearData.filter(b => b.typ === 'entnahme').reduce((s, b) => s + (parseFloat(b.betrag) || 0), 0);
-        const einlagen  = yearData.filter(b => b.typ === 'einlage').reduce((s, b) => s + (parseFloat(b.betrag) || 0), 0);
-        const saldo     = einlagen - entnahmen;
+        const entnahmen = r2(yearData.filter(b => b.typ === 'entnahme').reduce((s, b) => s + (parseFloat(b.betrag) || 0), 0));
+        const einlagen  = r2(yearData.filter(b => b.typ === 'einlage').reduce((s, b) => s + (parseFloat(b.betrag) || 0), 0));
+        const saldo     = r2(einlagen - entnahmen);
 
         // Betriebsgewinn für den Entnahme-Vergleich: kommt aus der EÜR, wird hier nicht
-        // zweitgerechnet. Bis zum 2026-09-09 stand hier eine eigene Formel (Brutto-Einnahmen
-        // minus Wareneinkauf, sonstige Ausgaben und Verkäufer-Versand). Sie ließ AfA,
-        // Fahrtkosten, Eigenbelege, Materialverbrauch, Retouren und Plattformgebühren aus und
-        // wies dadurch einen zu hohen Gewinn aus — ausgerechnet in der Kachel, die "Betriebs-
-        // gewinn (EÜR)" heißt und unten die Warnung "Entnahmen übersteigen den Gewinn" auslöst.
-        // Fund A1 in plan/funde-vollaudit-2026-09-09.md.
+        // zweitgerechnet (Fund A1 in plan/funde-vollaudit-2026-09-09.md).
         const gewinn = (typeof Euer !== 'undefined' && typeof Euer._berechne === 'function')
             ? Euer._berechne(year, 0, 'jahr').gewinn
             : 0;
+        const ueberentnahme = entnahmen > gewinn && gewinn > 0;
+        return { yearData, entnahmen, einlagen, saldo, gewinn, ueberentnahme };
+    },
+
+    render() {
+        const year = this._selectedYear;
+        const { yearData, entnahmen, einlagen, saldo, gewinn } = this._calcSummen(year);
 
         // Jahresauswahl
         const yearOptions = Array.from({ length: 8 }, (_, i) => 2020 + i)
@@ -179,7 +183,7 @@ const Privatbuchungen = {
     },
 
     _saveForm() {
-        const datum   = document.getElementById('priv_datum')?.value;
+        const datum   = Utils.getDateInputValue('priv_datum');
         const typ     = document.getElementById('priv_typ')?.value;
         const betrag  = parseFloat(document.getElementById('priv_betrag')?.value) || 0;
         const desc    = document.getElementById('priv_desc')?.value?.trim();

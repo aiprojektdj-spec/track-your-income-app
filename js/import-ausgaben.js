@@ -157,7 +157,7 @@ const AusgabenImport = (function () {
                 var text = String(ev.target.result);
                 var rows = Utils.parseCSV(text);
                 var nummern = [];
-                text.split(/\r?\n/).forEach(function (l, i) { if (l.trim()) nummern.push(i + 1); });   // parseCSV laesst Leerzeilen weg
+                rows.forEach(function (r) { nummern.push(r.zeile); });   // Dateizeile, auch bei mehrzeiligen Feldern
                 erg = zeilen(rows, {
                     kategorien: Ausgaben._kategorien, normUstSatz: function (v) { return Ausgaben._normUstSatz(v); },
                     bestand: Store.getAllExpensesRaw(), gesperrt: function (d) { return Store.isPeriodLocked(d); }, nummern: nummern

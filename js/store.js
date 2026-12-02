@@ -2888,7 +2888,7 @@ const Store = {
         try {
             data = JSON.parse(jsonStr);
         } catch (e) {
-            Utils.showToast('Backup-Datei ungültig — kein gültiges JSON. Datei möglicherweise beschädigt.', 'error');
+            Utils.showToast('Backup-Datei ungültig — bitte eine gültige Stackr-Backup-Datei (.json) oder ein älteres Backup wählen.', 'error');
             return false;
         }
 

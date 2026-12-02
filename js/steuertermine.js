@@ -157,11 +157,17 @@ const Steuertermine = {
         ].concat(this._ustTermine(year)).concat(this._lohnsteuerTermine(year));
     },
 
+    _parseLocal(datum) {
+        if (typeof Utils !== 'undefined' && Utils.parseLocalDate) return Utils.parseLocalDate(datum);
+        const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(datum || '').trim());
+        return m ? new Date(+m[1], +m[2] - 1, +m[3]) : new Date(datum);
+    },
+
     _ampelColor(datum) {
         const today = new Date();
         today.setHours(0, 0, 0, 0);
-        const termin = new Date(datum);
-        const diffDays = Math.ceil((termin - today) / 86400000);
+        const termin = this._parseLocal(datum);
+        const diffDays = Math.round((termin - today) / 86400000);
         if (diffDays < 0) return 'danger';
         if (diffDays <= 14) return 'warning';
         return 'success';
@@ -170,8 +176,8 @@ const Steuertermine = {
     _diffLabel(datum) {
         const today = new Date();
         today.setHours(0, 0, 0, 0);
-        const termin = new Date(datum);
-        const diffDays = Math.ceil((termin - today) / 86400000);
+        const termin = this._parseLocal(datum);
+        const diffDays = Math.round((termin - today) / 86400000);
         if (diffDays < 0) return `${Math.abs(diffDays)} Tage überfällig`;
         if (diffDays === 0) return 'Heute!';
         if (diffDays === 1) return 'Morgen!';
@@ -341,7 +347,7 @@ const Steuertermine = {
 
         document.getElementById('terminForm').addEventListener('submit', e => {
             e.preventDefault();
-            const datum = document.getElementById('st_datum').value;
+            const datum = Utils.getDateInputValue('st_datum');
             const beschreibung = document.getElementById('st_beschreibung').value.trim();
             if (!datum || !beschreibung) {
                 Utils.showToast('Datum und Beschreibung sind Pflichtfelder', 'warning');

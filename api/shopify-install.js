@@ -155,9 +155,11 @@ module.exports = async function handler(req, res) {
         }
     }
 
-    // TODO R5: Owner-Prüfung per firma_rolle(p_user, p_company) = 'owner' hier wieder einbauen
-    // (Code und Test in db7cf92). Bis R5 liegen keine Firmen auf dem Server, die Prüfung
-    // würde jede Installation abweisen und den Shopify-Livetest verhindern.
+    // TODO R9: Owner-Prüfung per firma_rolle(p_user, p_company) = 'owner' hier wieder einbauen
+    // (Code und Test in db7cf92, entfernt in cae7629). Erst wenn 20261022000002_server_datenmodell
+    // auf Prod liegt und die Firmen umgezogen sind — vorher fehlt firma_rolle (→ 502) bzw. ist
+    // niemand 'owner' (→ 403), jede Installation scheiterte. R5 im Code reicht nicht (2026-12-01
+    // geprüft). Bis dahin prüft die DB beim Speichern (sync_shopify_integration_speichern).
 
     var st = S.erzeugeState(secret, shop, Date.now(), { u: userId, c: companyId });
     var basis = S.appBasis(req.headers['host']);

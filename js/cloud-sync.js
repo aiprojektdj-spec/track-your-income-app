@@ -268,14 +268,17 @@ var CloudSync = (function () {
     // (foreignLoad) explizit der Mandanten-Owner — deshalb NIE hart _userId() annehmen.
     var AAD_VERSION = 'sync-v1';
     // Ablaufdatum des AAD-Migrations-Fallbacks (Fund R7, s. _decryptCt). AAD wurde am 2026-08-09
-    // eingeführt; jeder Push eines Scopes schreibt das Chiffrat mit AAD neu. Vier Monate sind
-    // reichlich für ein Gerät, das lange nicht synchronisiert hat — danach ist ein Blob ohne AAD
-    // kein Migrationsfall mehr, sondern ein Verdachtsfall.
+    // eingeführt; jeder Push eines Scopes schreibt das Chiffrat mit AAD neu. Danach ist ein Blob
+    // ohne AAD kein Migrationsfall mehr, sondern ein Verdachtsfall.
+    // Am 2026-12-01 von 2026-12-01 auf 2027-03-01 verschoben: Ein Scope ohne lokale Änderung
+    // wurde nie gepusht, sein Alt-Chiffrat also nie neu geschrieben — am Stichtag stand der
+    // ganze Sync mit "key_mismatch" (Firma seit Juni unverändert). Seitdem pusht _syncScope
+    // einen Scope, der nur über den Fallback lesbar war, sofort neu (remote._ohneAad).
     // NACH diesem Datum ersatzlos entfernen: diesen Block, die Variable allowNoAad in
     // _decryptCt UND den catch-Zweig darunter. allowNoAad wird an den Krypto-Worker
     // durchgereicht (js/crypto-worker.js) — faellt sie weg, entfaellt dort automatisch
     // auch der Umweg, der Worker selbst kennt kein Datum.
-    var AAD_FALLBACK_UNTIL = Date.parse('2026-12-01T00:00:00Z');
+    var AAD_FALLBACK_UNTIL = Date.parse('2027-03-01T00:00:00Z');
     // Sync-Klartext wird vor dem Verschluesseln gzip-komprimiert (~80-90 % kleiner). LESEN
     // koennen beide Formate sofort (Erkennung an den Magic-Bytes 1f 8b, s. _gunzipIfNeeded),
     // SCHREIBEN erst ab diesem Stichtag: ein Geraet mit altem Code (Tab seit Tagen offen)
@@ -426,16 +429,17 @@ var CloudSync = (function () {
         // Ob der Migrations-Fallback ueberhaupt erlaubt ist, entscheidet AUSSCHLIESSLICH
         // der Aufrufer. Der Worker kennt kein Datum und soll keines kennen (Fund R7).
         var allowNoAad = Date.now() <= AAD_FALLBACK_UNTIL;
-        var json = null;
+        var json = null, ohneAad = false;
         try {
             // Der Worker liefert den Klartext-STRING zurueck; JSON.parse bleibt hier.
             // Ein grosser Objektgraph durch den strukturierten Klon kostet ungefaehr so
             // viel wie das Parsen selbst — der Gewinn waere sonst wieder weg.
-            json = (await _cwCall({ op: 'decrypt', ct: ct, iv: ivB64, key: key, aad: aad, allowNoAad: allowNoAad })).json;
+            var cw = await _cwCall({ op: 'decrypt', ct: ct, iv: ivB64, key: key, aad: aad, allowNoAad: allowNoAad });
+            json = cw.json; ohneAad = !!cw.ohneAad;
         } catch (e) {
             if (!_cwUnavailable(e)) throw e;
         }
-        if (json !== null) return JSON.parse(json);
+        if (json !== null) return _markiereOhneAad(JSON.parse(json), ohneAad);
 
         // Fallback ohne Worker — unveraenderter Pfad von vor F6.
         var iv  = _unb64(ivB64);
@@ -455,8 +459,14 @@ var CloudSync = (function () {
             // (jeder Push erneuert es), und der Umweg fällt weg statt jahrelang offen zu stehen.
             if (!allowNoAad) throw e;
             pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: iv }, key, ct);
+            ohneAad = true;
         }
-        return JSON.parse(new TextDecoder().decode(await _gunzipIfNeeded(pt)));
+        return _markiereOhneAad(JSON.parse(new TextDecoder().decode(await _gunzipIfNeeded(pt))), ohneAad);
+    }
+    // Nur ueber den Fallback lesbar → _syncScope schreibt den Scope sofort mit AAD neu.
+    function _markiereOhneAad(obj, ohneAad) {
+        if (ohneAad && obj && typeof obj === 'object') obj._ohneAad = true;
+        return obj;
     }
     async function _decrypt(blob, scope, ownerId, overrideBytes) {
         return _decryptCt(await _fetchCipher(blob, ownerId), blob.iv, scope, ownerId, overrideBytes);
@@ -904,8 +914,10 @@ var CloudSync = (function () {
             if (scope === _activeScope()) { if (isStartup) _needReload = true; else _changedActive = true; }
         }
 
-        // fehlend: die Cloud enthaelt tote Anhang-Referenzen — pushen, auch ohne Datenaenderung
-        if (remote === null || merged.remoteDirty || fehlend.length) {
+        // fehlend: die Cloud enthaelt tote Anhang-Referenzen — pushen, auch ohne Datenaenderung.
+        // remote._ohneAad: Alt-Chiffrat ohne AAD — pushen, sonst bleibt es liegen und der Scope
+        // ist nach AAD_FALLBACK_UNTIL unlesbar (so geschehen am 2026-12-01).
+        if (remote === null || merged.remoteDirty || fehlend.length || remote._ohneAad) {
             // Große Felder vor dem Verschlüsseln auslagern — hält das Ledger-Chiffrat
             // unabhängig von Anzahl/Größe der Anhänge klein (siehe blob-attachments.js).
             // Cache verhindert Doppel-Upload unveränderter Anhänge bei jedem Scope-Sync.

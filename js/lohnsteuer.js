@@ -393,7 +393,7 @@ const Lohnsteuer = {
                 position: document.getElementById('emp_pos').value.trim(),
                 brutto,
                 steuerklasse: parseInt(document.getElementById('emp_stkl').value) || 1,
-                eintritt: document.getElementById('emp_eintritt').value || '',
+                eintritt: Utils.getDateInputValue('emp_eintritt'),
                 aktiv: true,
                 createdAt: new Date().toISOString()
             });

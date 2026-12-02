@@ -178,8 +178,9 @@ const EigenbelegImport = (function () {
             reader.onload = function (ev) {
                 var t = String(ev.target.result);
                 var nummern = [];
-                t.split(/\r?\n/).forEach(function (l, i) { if (l.trim()) nummern.push(i + 1); });   // parseCSV laesst Leerzeilen weg
-                erg = zeilen(Utils.parseCSV(t), { kategorien: d.kategorien, begruendungen: d.begruendungen, bestand: d.bestand(), gesperrt: d.gesperrt, nummern: nummern });
+                var rows = Utils.parseCSV(t);
+                rows.forEach(function (r) { nummern.push(r.zeile); });   // Dateizeile, auch bei mehrzeiligen Feldern
+                erg = zeilen(rows, { kategorien: d.kategorien, begruendungen: d.begruendungen, bestand: d.bestand(), gesperrt: d.gesperrt, nummern: nummern });
                 var vorschau = $('ebImpVorschau'), go = $('ebImpGo');
                 if (erg.kopfFehler.length) {
                     vorschau.innerHTML = '<div style="color:var(--danger);font-size:13px;">' + erg.kopfFehler.join('<br>') + '. Vorlage herunterladen und Spaltennamen angleichen.</div>';

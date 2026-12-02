@@ -11,6 +11,12 @@ const Vorsteuer = {
     _month: null,  // null = Jahresübersicht
     _tab:   'uebersicht',
 
+    _r2(v) {
+        if (typeof RechnungSummen !== 'undefined' && RechnungSummen.r2) return RechnungSummen.r2(v);
+        const n = Number(v) || 0;
+        return (n < 0 ? -1 : 1) * Math.round(Math.abs(n) * 100 + 1e-7) / 100;
+    },
+
     // ── Daten laden ──
     _getEntries() {
         return Store.get('vorsteuer_entries') || [];
@@ -21,6 +27,9 @@ const Vorsteuer = {
 
     // ── Vorsteuer aus Einkäufen berechnen (per-item, nicht flat rate) ──
     _calcFromPurchases(startDate, endDate) {
+        const r2 = (v) => (typeof RechnungSummen !== 'undefined' && RechnungSummen.r2)
+            ? RechnungSummen.r2(v)
+            : ((n) => (n < 0 ? -1 : 1) * Math.round(Math.abs(n) * 100 + 1e-7) / 100)(Number(v) || 0);
         const purchases = (Store.getPurchases ? Store.getPurchases() : Store.get('purchases') || [])
             .filter(p => Utils.isInPeriod(p.datum, startDate, endDate) && !p.storniert
                 // Vorsteuer nur für Vorgänge, die zu ihrem Datum regelbesteuert waren (Audit 2026-10-13, T06)
@@ -36,8 +45,8 @@ const Vorsteuer = {
             const brutto = (parseFloat(p.einkaufspreis) || 0) * (parseInt(p.anzahl) || 1);
             if (rate === 'unklar') { unklarCount++; unklarBetrag += brutto; return; }
             if (rate === 0) return; // steuerfrei/Privat — keine Vorsteuer
-            const netto = brutto / (1 + rate / 100);
-            const vst = brutto - netto;
+            const netto = r2(brutto / (1 + rate / 100));
+            const vst = r2(brutto - netto);
             if (rate === 7) {
                 vst7 += vst;
                 netto7 += netto;
@@ -46,7 +55,11 @@ const Vorsteuer = {
                 netto19 += netto;
             }
         });
-        return { vst19, vst7, netto19, netto7, count: purchases.length, unklarCount, unklarBetrag };
+        return {
+            vst19: r2(vst19), vst7: r2(vst7),
+            netto19: r2(netto19), netto7: r2(netto7),
+            count: purchases.length, unklarCount, unklarBetrag: r2(unklarBetrag)
+        };
     },
 
     // Roher USt-Satz-Wert einer Ausgabe: 'unklar' | 'rc' | number. Fehlt das Feld komplett
@@ -61,6 +74,9 @@ const Vorsteuer = {
 
     // ── Vorsteuer aus Betriebsausgaben ──
     _calcFromExpenses(startDate, endDate) {
+        const r2 = (v) => (typeof RechnungSummen !== 'undefined' && RechnungSummen.r2)
+            ? RechnungSummen.r2(v)
+            : ((n) => (n < 0 ? -1 : 1) * Math.round(Math.abs(n) * 100 + 1e-7) / 100)(Number(v) || 0);
         // Umsatzsteuer-Zahlungen/-Erstattungen mit dem Finanzamt tragen nie Vorsteuer (Audit 2026-10-13)
         const expenses = (Store.getExpenses ? Store.getExpenses() : Store.get('ausgaben') || [])
             .filter(e => Utils.isInPeriod(e.datum, startDate, endDate) && !/^Umsatzsteuer/.test(e.kategorie || '')
@@ -100,8 +116,8 @@ const Vorsteuer = {
                 vst0 += brutto; // kein Vorsteuerabzug
                 return;
             }
-            const netto = brutto / (1 + rateRaw / 100);
-            const vst = brutto - netto;
+            const netto = r2(brutto / (1 + rateRaw / 100));
+            const vst = r2(brutto - netto);
             if (rateRaw === 7) {
                 vst7 += vst;
                 netto7 += netto;
@@ -110,7 +126,11 @@ const Vorsteuer = {
                 netto19 += netto;
             }
         });
-        return { vst19, vst7, vst0, netto19, netto7, count: expenses.length, unklarCount, unklarBetrag };
+        return {
+            vst19: r2(vst19), vst7: r2(vst7), vst0: r2(vst0),
+            netto19: r2(netto19), netto7: r2(netto7),
+            count: expenses.length, unklarCount, unklarBetrag: r2(unklarBetrag)
+        };
     },
 
     // ── §14 UStG / §33 UStDV Beleg-Vollständigkeit ──

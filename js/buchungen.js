@@ -1836,9 +1836,8 @@ const Buchungen = {
                 const reader = new FileReader();
                 reader.onload = (ev) => {
                     parsedRows = Utils.parseCSV(ev.target.result);
-                    // parseCSV laesst Leerzeilen weg; die Nummern muessen trotzdem zur Datei passen
-                    zeilenNr = [];
-                    String(ev.target.result).split(/\r?\n/).forEach((l, i) => { if (l.trim()) zeilenNr.push(i + 1); });
+                    // parseCSV laesst Leerzeilen weg; .zeile ist die Dateizeile (auch bei mehrzeiligen Feldern)
+                    zeilenNr = parsedRows.map(r => r.zeile);
                     processCSVRows();
                 };
                 reader.readAsText(file);

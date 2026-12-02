@@ -179,7 +179,7 @@ const Privatbuchungen = {
     },
 
     _saveForm() {
-        const datum   = document.getElementById('priv_datum')?.value;
+        const datum   = Utils.getDateInputValue('priv_datum');
         const typ     = document.getElementById('priv_typ')?.value;
         const betrag  = parseFloat(document.getElementById('priv_betrag')?.value) || 0;
         const desc    = document.getElementById('priv_desc')?.value?.trim();

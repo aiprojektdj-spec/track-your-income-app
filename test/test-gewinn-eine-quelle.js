@@ -317,6 +317,8 @@ block('render()', () => {
 // an dem die Warnung "Entnahmen uebersteigen den Gewinn" haengt.
 block('Dashboard', () => {
     const privSrc = fs.readFileSync(__dirname + '/../js/privatbuchungen.js', 'utf8');
+    const calcBody = extractMethod(privSrc, '_calcSummen(year) {', /\n    \},/);
+    const _calcSummen = new Function('year', calcBody);
     const renderBody = extractMethod(privSrc, 'render() {', /\n    \},/);
     const privRender = new Function(renderBody);
 
@@ -328,7 +330,7 @@ block('Dashboard', () => {
     global.Utils.formatCurrency = (v) => { gesehen.push(Number(v)); return Number(v).toFixed(2) + ' €'; };
     global.Utils.formatDate = (x) => x;
 
-    const html = privRender.call({ _selectedYear: 2026 });
+    const html = privRender.call({ _selectedYear: 2026, _calcSummen });
     check('privatbuchungen: render() liefert HTML', typeof html === 'string' && html.length > 500);
     check('privatbuchungen: zeigt den EUER-Gewinn (-1155)',
         gesehen.some(v => Math.abs(v - d.gewinn) < 0.01));

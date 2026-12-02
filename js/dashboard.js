@@ -623,32 +623,5 @@ const Dashboard = {
             xaxis: { ...base.xaxis, labels: { ...base.xaxis.labels, formatter: value => value } }
         });
         this._chart.render();
-    },
-
-    _animateIn() {
-        if (typeof gsap === 'undefined' || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-        const cards = document.querySelectorAll('.stat-card');
-        if (!cards.length) return;
-        gsap.from(cards, { y: 20, opacity: 0, stagger: 0.07, duration: 0.5, ease: 'power2.out', clearProps: 'all' });
-        cards.forEach(card => {
-            const valEl = card.querySelector('.card-value');
-            if (!valEl) return;
-            const raw = valEl.textContent.trim();
-            // Skip ratio/mixed values like "10 / 27" or values without a single number
-            if (raw.includes('/') || raw.includes(' ')) return;
-            const num = parseFloat(raw.replace(/\./g, '').replace(',', '.').replace(/[^\d.-]/g, ''));
-            if (isNaN(num) || num === 0) return;
-            const isNeg = num < 0, hasCurrency = raw.includes('€');
-            const obj = { val: 0 };
-            gsap.to(obj, {
-                val: Math.abs(num), duration: 1.2, ease: 'power2.out',
-                onUpdate() {
-                    valEl.textContent = hasCurrency
-                        ? (isNeg ? '-' : '') + obj.val.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €'
-                        : Math.round(obj.val).toLocaleString('de-DE');
-                },
-                onComplete() { valEl.textContent = raw; }
-            });
-        });
     }
 };

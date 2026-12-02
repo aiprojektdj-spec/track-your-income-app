@@ -1,12 +1,24 @@
 # Stackr Web 1.7 — Gesamtstand
 
-**Stand: 2026-08-14**, gegen den Code verifiziert (nicht aus älteren Plandateien übernommen).
+**Stand: 2026-12-01** (Kopf, „In 60 Sekunden“ und „Was Stackr ist“ gegen Code und Git
+nachgezogen; Audit-Teil unten unverändert vom 2026-08-14).
 Diese Datei ist der **Einstiegspunkt**. Sie sagt, wo das Projekt steht und wo was liegt.
 
 ---
 
 ## In 60 Sekunden
 
+- **Richtungswechsel 2026-10-21: Local-First aufgegeben.** Stackr wird serverführend mit
+  **lesbaren** Daten in Supabase (wie sevDesk/lexoffice). Begründung in
+  [`02-ENTSCHEIDUNGEN.md`](02-ENTSCHEIDUNGEN.md), oben. Jede ältere Aussage in `plan/`, die
+  „Local-First“, „kein Supabase“ oder „Schlüssel verlässt das Gerät nie“ als Ziel nennt, ist
+  **überholt** — als Beschreibung des *heutigen Produktivstands* stimmt sie noch (siehe nächster Punkt).
+- **Umbau-Stand** ([`server-umbau-2026-10-22.md`](server-umbau-2026-10-22.md), Abschnitt 7):
+  R1–R6 gebaut (Datenmodell + RLS, `api/data.js`, Spiegel `js/server-store.js`, Umzugsdialog
+  `js/server-umzug.js`, „Server führt“ je Firma umschaltbar). **Offen: R7** (Regeln je Modul,
+  StB-Rolle), **R8** (Rechtstexte, Anwalt), **R9** (Livegang: prod-Migration, Ankündigung).
+  Bis R9 laufen Kunden weiter local-first mit Chiffrat-Sync; Landing/AGB/DSE werden **erst am
+  Tag des Livegangs** umgestellt.
 - **Nur `Web 1.7` wird gepflegt.** `Local 1.7` ist seit 2026-08-11 eingestellt (Entscheidung des
   Users). Ordner bleibt liegen, wird **nicht mehr gespiegelt**. Jede ältere Notiz, die eine
   „Local-Spiegelung" als Aufgabe führt, ist gegenstandslos.
@@ -29,20 +41,22 @@ Diese Datei ist der **Einstiegspunkt**. Sie sagt, wo das Projekt steht und wo wa
 ## Was Stackr ist
 
 Buchhaltung für Selbstständige, mit Schwerpunkt auf **Reseller mit Warenbestand** und **GbR**.
-Local-First: die Buchhaltungsdaten liegen in `localStorage`/`IndexedDB` auf dem Gerät des
-Nutzers. Cloud-Sync ist optional und speichert ausschließlich Chiffrat — der Schlüssel verlässt
-das Gerät nie.
+**Heute in Produktion** noch Local-First: die Buchhaltungsdaten liegen in
+`localStorage`/`IndexedDB` auf dem Gerät, Cloud-Sync speichert nur Chiffrat. **Ziel** (ab R9):
+Server führt, Daten lesbar in Supabase, Browser nur noch Offline-Lesekopie.
 
 | | |
 |---|---|
-| Auth + Zahlung | **Whop** (Merchant of Record, US, SCC). Kein Supabase, kein Paddle. |
+| Auth + Zahlung | **Whop** (Merchant of Record, US, SCC). Kein Paddle. |
+| Datenbank | **Supabase** (Pro) — Migrationen in `supabase/migrations/`; Prod-Migrationen führt nur der User aus |
 | Preis | 15 €/Monat · 135 €/Jahr (inkl. MwSt.), **7-Tage-Trial mit Kartenpflicht** |
 | Zugang | Hard-Gate `AuthUI.boot()`, kein Free-Tier im Web |
 | Architektur | Vanilla JS, **kein Build-Schritt**, 1 Produktiv-Abhängigkeit (`@vercel/blob`) |
 | Umfang | Einträge in `App.pages` (`js/app.js`): 28 Module + 2 eingebettete Sub-Apps (Rechnungen, Eigenbelege); dazu eigenständige Sub-Apps `rechnungen/`, `lager/`, `eigenbelege/` |
 | Serverless | Endpunkte in `api/` — Zahl über `ls api/*.js \| grep -v '/_' \| wc -l` (`_`-Dateien sind Helfer) |
 | Tests | Node-Harnesses in `test/`, cache-immun — Zahl über `ls test/*.js \| wc -l` |
-| Hosting | Vercel; Cloud-Sync über Upstash Redis (Frankfurt) + Vercel Blob |
+| Hosting | Vercel; Cloud-Sync-Speicher je nach `STORAGE_BACKEND` Upstash Redis oder Supabase (`api/_sync-store.js`), Anhänge in Vercel Blob |
+| Integrationen | Shopify als OAuth-App (Public, ungelistet), Endpunkte `api/shopify-*.js`; Install-Test im Dev-Store offen |
 
 ---
 
@@ -95,8 +109,8 @@ Diese Punkte sind am Code verifiziert und **gehören ins Marketing** — dort st
 ### Schwächen, die strukturell sind
 
 - **Automatisierung braucht einen Server mit Klartextzugriff** — OCR, PSD2-Bankanbindung,
-  ELSTER-Übermittlung, automatischer Mahnungsversand. Das ist die Kehrseite der
-  Architekturentscheidung, kein Rückstand. Siehe [`02-ENTSCHEIDUNGEN.md`](02-ENTSCHEIDUNGEN.md).
+  ELSTER-Übermittlung, automatischer Mahnungsversand. *(Nachtrag 2026-12-01: genau deshalb
+  wurde Local-First am 2026-10-21 aufgegeben — siehe oben.)*
 - **Drei beworbene Zielgruppen, zwei wirklich bediente.** Reseller und GbR haben eigene Module,
   Freelancer bekommt nur den Standard.
 - **Kein Top-of-Funnel mehr**, seit Local eingestellt ist: nur Landing → Checkout **mit
@@ -112,6 +126,7 @@ Diese Punkte sind am Code verifiziert und **gehören ins Marketing** — dort st
 | `plan/01-AUFGABEN.md` | Was noch zu tun ist, nach Zuständigkeit getrennt — **nur noch Offenes** |
 | `plan/02-ENTSCHEIDUNGEN.md` | Was bewusst **nicht** geändert wird, mit Begründung |
 | `plan/03-ARBEITSREGELN.md` | Parallele Sessions, Fallen, Verifikationswege |
+| `plan/server-umbau-2026-10-22.md` | Umbau auf serverführende Datenhaltung, Schritte R0–R11 mit Stand |
 | `plan/ERLEDIGT-2026-08.md` | Abgeschlossenes aus 08/2026 — **mit den Abweichungen zur Aufgabenbeschreibung** und den Fallen, die beim nächsten Anfassen wieder greifen (Theme-Vertrag, N3-Startzustand, SheetJS-CVE) |
 | `plan/funde-gesamt-2026-08-10.md` | Alle Audit-Funde am Stück, eine Zeile je Fund |
 | `plan/funde-audit-01…17-*.md` | Die einzelnen Audits mit Datei:Zeile je Fund |

@@ -106,16 +106,33 @@ const Utils = {
         return (parseFloat(num) || 0).toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     },
 
+    // Parst 'YYYY-MM-DD' als lokale Mitternacht (00:00:00) statt UTC — verhindert
+    // Off-by-One-Fehler bei Datumsvergleichen und in negativen UTC-Zeitzonen.
+    parseLocalDate(val) {
+        if (!val) return new Date(NaN);
+        if (val instanceof Date) return val;
+        const s = String(val).trim();
+        const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s);
+        if (m) {
+            const y = +m[1], mo = +m[2] - 1, d = +m[3];
+            const dt = new Date(2000, 0, 1);
+            dt.setFullYear(y, mo, d);
+            if (dt.getFullYear() !== y || dt.getMonth() !== mo || dt.getDate() !== d) return new Date(NaN);
+            return dt;
+        }
+        return new Date(s);
+    },
+
     formatDate(dateStr) {
         if (!dateStr) return '';
-        const d = new Date(dateStr);
+        const d = this.parseLocalDate(dateStr);
         if (isNaN(d)) return dateStr;
         return d.toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' });
     },
 
     toISODate(date) {
         if (!date) return '';
-        const d = date instanceof Date ? date : new Date(date);
+        const d = date instanceof Date ? date : this.parseLocalDate(date);
         // Lokalzeit statt UTC: toISOString() lieferte vor 1/2 Uhr nachts das Vortagsdatum
         return d.toLocaleDateString('sv-SE');
     },
@@ -297,16 +314,17 @@ const Utils = {
     },
 
     isInPeriod(dateStr, startDate, endDate) {
-        const d = new Date(dateStr);
+        const d = this.parseLocalDate(dateStr);
         // Ungültiges/leeres Datum: NaN-Vergleiche sind immer false → wäre sonst in JEDER Periode enthalten
         if (isNaN(d)) return false;
-        if (startDate && d < new Date(startDate)) return false;
-        if (endDate && d > new Date(endDate)) return false;
+        if (startDate && d < this.parseLocalDate(startDate)) return false;
+        if (endDate && d > this.parseLocalDate(endDate)) return false;
         return true;
     },
 
     isCurrentYear(dateStr) {
-        return new Date(dateStr).getFullYear() === new Date().getFullYear();
+        const d = this.parseLocalDate(dateStr);
+        return !isNaN(d) && d.getFullYear() === new Date().getFullYear();
     },
 
     escapeHtml(str) {
@@ -318,6 +336,13 @@ const Utils = {
             .replace(/>/g, '&gt;')
             .replace(/"/g, '&quot;')
             .replace(/'/g, '&#39;');
+    },
+
+    safeImageDataUrl(url) {
+        if (typeof url !== 'string') return '';
+        const s = url.trim();
+        if (!/^data:image\/[a-z0-9.+-]+;base64,[A-Za-z0-9+/=]+$/i.test(s)) return '';
+        return s;
     },
 
     // Logo-Upload-Sanitizer: prüft Magic Bytes statt dem client-seitig spoofbaren
@@ -667,22 +692,6 @@ const Utils = {
         (root || document).querySelectorAll('input[type="date"]:not([data-smart-converted])').forEach(el => {
             this._convertDateInput(el);
         });
-    },
-
-    // Startet den globalen MutationObserver (einmalig beim App-Start aufrufen)
-    startDateObserver() {
-        if (this._dateObserver) return; // bereits gestartet
-        const convert = (node) => {
-            if (node.nodeType !== 1) return;
-            if (node.tagName === 'INPUT' && node.type === 'date') this._convertDateInput(node);
-            if (node.querySelectorAll) node.querySelectorAll('input[type="date"]:not([data-smart-converted])').forEach(el => this._convertDateInput(el));
-        };
-        this._dateObserver = new MutationObserver(mutations => {
-            mutations.forEach(m => m.addedNodes.forEach(convert));
-        });
-        this._dateObserver.observe(document.body, { childList: true, subtree: true });
-        // Bestehende konvertieren
-        this.initSmartDates(document);
     },
 
     // ── Sortierbare Tabellenköpfe ─────────────────────────────────────────────

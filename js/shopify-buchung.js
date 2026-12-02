@@ -53,7 +53,11 @@ const ShopifyBuchung = {
     },
 
     _num(x) { const n = parseFloat(x); return Number.isFinite(n) ? n : 0; },
-    _r2(n) { return Math.round((n + Number.EPSILON) * 100) / 100; },
+    _r2(n) {
+        if (typeof RechnungSummen !== 'undefined' && RechnungSummen.r2) return RechnungSummen.r2(n);
+        const v = Number(n) || 0;
+        return (v < 0 ? -1 : 1) * Math.round(Math.abs(v) * 100 + 1e-7) / 100;
+    },
     _brutto(v) { return this._num(v.verkaufspreis) + this._num(v.versandkostenKaeufer); },
 
     // Datum in Shop-Zeitzone: Shopify liefert "2026-10-01T23:30:00+02:00" — die Datumsstelle IST

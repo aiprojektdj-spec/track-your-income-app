@@ -823,7 +823,11 @@ const Ausgaben = {
                 const belegFotoViewLink = document.getElementById('ee_belegFotoView');
                 if (belegFotoViewLink) belegFotoViewLink.addEventListener('click', (ev) => {
                     ev.preventDefault();
-                    App.showModal('Beleg-Foto', `<img src="${exp.belegFoto}" alt="Belegfoto" style="max-width:100%;border-radius:var(--radius-sm);">`, '<button class="btn" data-action="close-modal">Schließen</button>');
+                    const safeFoto = Utils.safeImageDataUrl(exp.belegFoto);
+                    const modalBody = safeFoto
+                        ? `<img src="${Utils.escapeHtml(safeFoto)}" alt="Belegfoto" style="max-width:100%;border-radius:var(--radius-sm);">`
+                        : '<p class="text-muted">Ungültiges Beleg-Foto.</p>';
+                    App.showModal('Beleg-Foto', modalBody, '<button class="btn" data-action="close-modal">Schließen</button>');
                 });
                 document.getElementById('saveExpenseEdit').addEventListener('click', async () => {
                     const newFotoFile = document.getElementById('ee_belegFoto')?.files?.[0];

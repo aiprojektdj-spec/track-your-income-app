@@ -274,7 +274,6 @@ var AuthUI = (function () {
 
     // ── Einstieg ──────────────────────────────────────────────
     async function boot() {
-        _injectStyles();
         _injectWidget();
         _showLoader('Verbinde mit Stackr...');
 
@@ -986,13 +985,6 @@ var AuthUI = (function () {
     function _hideLoader() {
         var el = document.getElementById('authLoadingOverlay');
         if (el) el.remove();
-    }
-
-    // ── Styles ────────────────────────────────────────────────
-    function _injectStyles() {
-        if (document.getElementById('authUiStyles')) return;
-        // Styles liegen in css/style.css (Abschnitt "Auth-Widget") — ein hier injizierter
-        // <style>-Block wuerde von der CSP blockiert (style-src-elem 'self').
     }
 
     function _esc(s) {

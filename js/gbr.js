@@ -756,7 +756,9 @@ const GbR = {
         d[monthKey][gsId].push({
             id:    Store.generateId(),
             datum: eintrag.datum,
-            betrag: Math.round((parseFloat(eintrag.betrag) || 0) * 100) / 100,
+            betrag: (typeof RechnungSummen !== 'undefined' && RechnungSummen.r2)
+                ? RechnungSummen.r2(parseFloat(eintrag.betrag) || 0)
+                : Math.round(Math.abs(parseFloat(eintrag.betrag) || 0) * 100 + 1e-7) / 100 * ((parseFloat(eintrag.betrag) || 0) < 0 ? -1 : 1),
             typ:   eintrag.typ || 'gewinnvorauszahlung',
             notiz: eintrag.notiz || ''
         });

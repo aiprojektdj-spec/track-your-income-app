@@ -42,6 +42,13 @@
 // in jsonb-Schlüsselreihenfolge; die Integritätsprüfung im Protokoll kann ihn als abweichend
 // zählen, bis der Server die Prüfung übernimmt (R7).
 //
+// P3 Regeln (R7), Modul Rechnungen, nur bei „Server führt“:
+//   - Store.nextRechInvoiceNumber/nextStornoNumber holen die Nummer über nummer() vom Server
+//     (action 'nummer', N1 a). Ohne Antwort (offline, Fehler) wird nicht gespeichert: Fehler
+//     mit Hinweis, keine Browser-Nummer als Ersatz.
+//   - Antwort 'gesperrt' (GoBD, §14-Inhaltssperre): der Server-Stand gilt, er wird lokal
+//     übernommen, mit Hinweis. Browser-Führung (P1): wie bisher nur Abweichung.
+//
 // Große Anfragen (> 64 KB) gehen gzip-komprimiert raus (verlustfrei); was auch komprimiert
 // über 4,4 MB liegt, lehnt _api selbst mit 413 ab.
 // ============================================================================
@@ -204,12 +211,20 @@ const ServerStore = {
                 }
                 const results = (r.json && r.json.results) || [];
                 const raus = [], neu = [], serverStand = [], fuehrt = this.fuehrt(company);
+                let gesperrt = false;
                 stueck.forEach((e, i) => {
                     const x = results[i] || {}, ok = this._opKey(e.op);
                     if (x.status === 'ok' || x.status === 'vorhanden') { m.versionen[ok] = x.version; raus.push(e); }
                     else if (x.status === 'konflikt' && fuehrt && x.version) {
                         // P2: der Server-Stand gilt
                         serverStand.push({ t: e.op.t, art: e.op.art, id: e.op.id, key: e.op.key, data: x.data, version: x.version, geloescht: false });
+                        raus.push(e);
+                    }
+                    else if (x.status === 'gesperrt' && fuehrt && x.version) {
+                        // R7: der Server hat die Änderung abgelehnt — sein Stand gilt
+                        this._abweichung(ok + ': gesperrt' + (x.grund ? ' (' + x.grund + ')' : ''));
+                        serverStand.push({ t: e.op.t, art: e.op.art, id: e.op.id, key: e.op.key, data: x.data, version: x.version, geloescht: !!x.geloescht });
+                        gesperrt = true;
                         raus.push(e);
                     }
                     else if (x.status === 'konflikt' && e.versuche < 3) {
@@ -228,7 +243,9 @@ const ServerStore = {
                 await this._speicher.ersetzeOps(neu);
                 if (serverStand.length) {
                     const k = await this._uebernehme(company, serverStand, m);
-                    if (k.length && company === Store._companyId) this._neuZeichnen(false, 'Ein anderes Gerät hat das zwischenzeitlich geändert — Server-Stand übernommen.');
+                    if (k.length && company === Store._companyId) this._neuZeichnen(false, gesperrt
+                        ? 'Gesperrt (GoBD): Der Server hat die Änderung abgelehnt — Server-Stand übernommen.'
+                        : 'Ein anderes Gerät hat das zwischenzeitlich geändert — Server-Stand übernommen.');
                 }
                 await this._speicher.putMeta(company, m);
                 if (neu.length) this._spaeter();
@@ -349,6 +366,37 @@ const ServerStore = {
         if (r.json.server_fuehrt) await this.hole(company, false);
         this._banner();
         return r.json;
+    },
+
+    // ── R7: Rechnungsnummer vom Server ──────────────────────────────────────
+    vergibtNummer(company) { return !!company && this.aktiv(company) && this.fuehrt(company); },
+
+    // typ: rechnung | angebot | gutschrift | stornorechnung → 'RE-2026-001' …; wirft ohne Antwort
+    async nummer(company, typ) {
+        const fehler = (text) => {
+            if (typeof Utils !== 'undefined' && Utils.showToast) Utils.showToast(text, 'error', 8000);
+            return new Error(text);
+        };
+        if (typeof navigator !== 'undefined' && navigator.onLine === false)
+            throw fehler('Offline — Rechnungsnummern vergibt der Server. Bitte speichern, sobald die Verbindung zurück ist.');
+        let r;
+        try { r = await this._api({ action: 'nummer', company, typ }); } catch (e) { r = { status: 0, json: {} }; }
+        const nr = r && r.json && r.json.nummer;
+        if (r.status !== 200 || typeof nr !== 'string' || !nr)
+            throw fehler('Rechnungsnummer vom Server nicht erhalten (HTTP ' + r.status + '). Nichts gespeichert — bitte erneut versuchen.');
+        this._zaehlerNachziehen(company, nr);
+        return nr;
+    },
+
+    // Lokalen Zähler auf die Server-Nummer heben — nur für die Vorschau (peekRechInvoiceNumber).
+    _zaehlerNachziehen(company, nr) {
+        try {
+            const m = /^(RE|AN|GU|SR)-(\d{4})-(\d+)$/.exec(nr);
+            if (!m || typeof Store === 'undefined' || Store._companyId !== company) return;
+            const c = Store.getRechInvoiceCounter(), jahr = parseInt(m[2], 10), n = parseInt(m[3], 10);
+            Store._resetCounterIfNewYear(c, jahr);
+            if ((c[m[1]] || 0) < n) { c[m[1]] = n; Store._rechSet('invoice_counter', c); }
+        } catch (e) {}
     },
 
     // Offline in einer serverführenden aktiven Firma: nur lesen (Plan F2). Für Store._isReadonlyCompany.

@@ -5,6 +5,7 @@
 // 20261028000001_server_umzug.sql (RLS-Weg E-A: jede Funktion setzt stackr.user = Whop-ID).
 // Der Browser spricht nie direkt mit Supabase.
 //
+// Ohne Pro-Abo: pull/changes bleiben lesend offen, solange der Nutzer im loeschplan steht.
 // POST mit Whop-Bearer-Token (Pro, s. api/_auth.js), Body { action, company, … }:
 //   pull           ohne company: { firmen } (firmen_lesen)
 //                  mit company:  aenderungen_seit ab seq (Default 0 = Vollabzug), blätternd
@@ -212,7 +213,13 @@ module.exports = async function handler(req, res) {
     // StB-Zugang bleibt kostenlos (02-ENTSCHEIDUNGEN.md): stb_einloesen und lesendes
     // pull/changes/status fuer Rolle stb_lesen brauchen kein Pro-Abo.
     var stbFirmen = null;
-    if (!a.pro) {
+    // Gekuendigt, aber in der Loeschfrist (loeschplan, Entscheidung 2026-12-02): nur pull/changes.
+    var inFrist = false;
+    if (!a.pro && (action === 'pull' || action === 'changes')) {
+        try { inFrist = (await db.rpc('sync_loeschplan_eintrag', { p_user: userId })) === true; }
+        catch (e) { return rpcFehler(res, e, 'LOESCHPLAN'); }
+    }
+    if (!a.pro && !inFrist) {
         var stbLesen = action === 'stb_einloesen';
         if (!stbLesen && action === 'pull' && !body.company) {
             try {

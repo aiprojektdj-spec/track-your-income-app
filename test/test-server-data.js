@@ -313,5 +313,21 @@ async function call(body, token) {
     assert.deepStrictEqual((await call({ action: 'pull' })).body.firmen, antwort.firmen_lesen);
     ok('data: push/migrate/migrate_commit/status/pruefsumme');
 
-    console.log('\n' + pass + '/6 Prüfungen bestanden ✅');
+    // Gekündigt: in der Löschfrist nur lesen
+    proFlag = false;
+    antwort.sync_auth_cache_get = null;
+    antwort.sync_loeschplan_eintrag = true;
+    antwort.firma_rolle = 'owner';
+    assert.strictEqual((await call({ action: 'pull' })).code, 200);
+    assert.strictEqual((await call({ action: 'pull', company: C })).code, 200);
+    assert.strictEqual((await call({ action: 'changes', company: C, seq: 0 })).code, 200);
+    rpcs = [];
+    for (const action of ['push', 'migrate', 'migrate_commit', 'firma_anlegen', 'modus', 'nummer', 'status', 'pruefsumme', 'stb_einladen'])
+        assert.strictEqual((await call({ action, company: C })).code, 403, action + ' in der Frist gesperrt');
+    assert.ok(!rpcs.some(x => /schreiben|anlegen|vergeben|uebernehmen|abschliessen|einladung/.test(x.name)), 'kein Schreib-RPC');
+    antwort.sync_loeschplan_eintrag = false;
+    assert.strictEqual((await call({ action: 'pull', company: C })).code, 403, 'ohne Eintrag im Löschplan kein Zugriff');
+    ok('data: gekündigt in der Frist nur pull/changes');
+
+    console.log('\n' + pass + '/7 Prüfungen bestanden ✅');
 })().catch((e) => { console.error(e); process.exit(1); });

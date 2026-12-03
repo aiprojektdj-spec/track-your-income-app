@@ -12,6 +12,9 @@
 //     stackr/tmp/<user>/), erteilte Steuerberater-Freigaben, öffentlicher Schlüssel (nur wenn
 //     der Nutzer nicht selbst Empfänger einer Freigabe ist). BLEIBT: Prüfliste sync_anchors
 //     (Art. 17 Abs. 3 lit. b DSGVO, DSE 6.1) — dieselbe Regel wie action=delete in api/sync.js.
+//   - Supabase (Entscheidung 2026-12-02): server_loeschen leert alt/neu/details im Protokoll (Kette
+//     bleibt) und löscht Datensätze, auch gesperrte (20261203000001_loeschung_server.sql).
+//     admin_members und Zahlungsdaten bleiben vorerst (offen).
 //   - Probelauf ist Standard: Ohne SYNC_LOESCHUNG=aktiv wird vorgemerkt und gemeldet, aber
 //     weder gelöscht noch eine Mail an Kunden geschickt.
 //     Annahme: Im Probelauf geht die Vorwarnung NICHT an Kunden, sondern nur als Zählung an den
@@ -78,19 +81,23 @@ function mailText(nr, loeschAb) {
         ? 'Dein Stackr-Abo ist beendet — Cloud-Daten werden ab dem ' + d + ' gelöscht'
         : 'Erinnerung: Deine Stackr-Cloud-Daten werden ab dem ' + d + ' gelöscht';
     var text = (nr === 1 ? 'Hallo,\n\ndein Stackr-Abo ist abgelaufen.' : 'Hallo,\n\nkurze Erinnerung zu deinem beendeten Stackr-Abo.') +
-        '\n\nDie bei uns gespeicherten Daten deines Cloud-Sync (verschlüsselte Sync-Stände und Belege) ' +
-        'löschen wir ab dem ' + d + '. Die Daten in deinem Browser löschen wir nicht.' +
-        '\n\nWillst du die Cloud-Daten behalten, verlängere dein Abo vor diesem Datum — dann bleibt alles erhalten.' +
+        '\n\nDie bei uns gespeicherten Daten (Buchhaltung in der Stackr-Cloud, Sync-Stände und Belege) ' +
+        'löschen wir ab dem ' + d + ' endgültig, auch festgeschriebene Buchungen. Die Daten in deinem Browser löschen wir nicht.' +
+        '\n\nBitte exportiere deine Daten vorher.' +
+        '\n\nWillst du die Daten behalten, verlängere dein Abo vor diesem Datum — dann bleibt alles erhalten.' +
         '\n\nDenk an deine Aufbewahrungspflichten (§ 147 AO, § 14b UStG): Sichere deine Buchhaltung, ' +
-        'solange du Zugriff hast, z. B. über Backup → Export.' +
-        '\n\nBestehen bleibt nur die Prüfliste zur Unveränderbarkeit deiner Buchungen (Prüfwerte ohne Inhalte), ' +
+        'exportiere sie z. B. über Backup → Export. Kommst du nicht mehr hinein, schreib uns vor dem Termin.' +
+        '\n\nBestehen bleiben nur Prüfwerte zur Unveränderbarkeit deiner Buchungen (ohne Inhalte), ' +
         'bis die gesetzliche Aufbewahrungsfrist abgelaufen ist (Datenschutzerklärung Ziffer 6.1).' +
         '\n\nFragen: https://getstackr.de/kontakt.html\n\nViele Grüße\nStackr';
     return { betreff: betreff, text: text };
 }
 
-// Löscht die Cloud-Daten eines Nutzers. Prüfliste bleibt.
+// Löscht die Cloud- und Serverdaten eines Nutzers. Prüfliste und geleertes Protokoll bleiben.
 async function loescheNutzer(u, d, now) {
+    // Supabase zuerst: scheitert das, bleibt alles stehen und der naechste Lauf versucht es erneut
+    await d.db.rpc('server_loeschen', { p_user: u });
+    await d.db.rpc('sync_server_rest_loeschen', { p_user: u });
     var scopes = await d.store.listScopesAlle(u);
     if (scopes.indexOf('__account') === -1) scopes.push('__account');
     for (var i = 0; i < scopes.length; i++) await d.store.del(u, scopes[i]);
@@ -117,7 +124,7 @@ async function tageslauf(d) {
     if (!whop.aktiv.size) { await d.melden('loeschung', 'whop-leer', whop.n + ' Mitgliedschaften, keine gueltige'); return { status: 'abbruch', grund: 'whop-leer' }; }
 
     var owner = new Set(_ids(env.SYNC_OWNER_IDS).concat(_ids(env.WHOP_OWNER_IDS)));
-    var nutzer = await d.store.listUsers();
+    var nutzer = Array.from(new Set((await d.store.listUsers()).concat((await d.db.rpc('sync_server_nutzer', {})) || [])));
     var plan = {};
     ((await d.db.rpc('sync_loeschplan_liste', {})) || []).forEach(function (r) { plan[r.user_id] = r; });
 

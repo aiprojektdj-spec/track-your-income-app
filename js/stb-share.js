@@ -520,18 +520,22 @@ var StbShare = (function () {
     async function _redeemCode() {
         var el = document.getElementById('stbRedeemCode');
         var code = (el ? el.value : '').trim().toUpperCase();
+        // Auf dem Kaufbildschirm liegen Toasts hinter dem Overlay, dort steht die Meldung im Feld
+        var gate = document.getElementById('stbRedeemStatus');
+        var melde = function (m, t) { if (gate) gate.textContent = m; else _toast(m, t); };
         if (!/^STB-[0-9A-F]{8}$/.test(code)) {
-            _toast('Bitte gültigen Code im Format STB-XXXXXXXX eingeben.', 'warning');
+            melde('Bitte gültigen Code im Format STB-XXXXXXXX eingeben.', 'warning');
             return;
         }
         try {
             var r = await _dataApi({ action: 'stb_einloesen', code: code });
-            if (r.status !== 200) { _toast('Einlösen fehlgeschlagen (' + r.status + ').', 'error'); return; }
-            if (r.json.status === 'ungueltig') { _toast('Einladungscode nicht gefunden.', 'error'); return; }
-            if (r.json.status === 'abgelaufen') { _toast('Einladungscode ist abgelaufen, widerrufen oder bereits eingelöst.', 'warning'); return; }
+            if (r.status !== 200) { melde('Einlösen fehlgeschlagen (' + r.status + ').', 'error'); return; }
+            if (r.json.status === 'ungueltig') { melde('Einladungscode nicht gefunden.', 'error'); return; }
+            if (r.json.status === 'abgelaufen') { melde('Einladungscode ist abgelaufen, widerrufen oder bereits eingelöst.', 'warning'); return; }
+            if (gate) { location.reload(); return; }   // das Gate prueft neu und laesst ihn herein
             _toast('Zugang zu „' + (r.json.name || r.json.company_id) + '“ aktiviert.', 'success');
             clientsFlow();
-        } catch (e) { console.error('[StbShare] redeemCode', e); _toast('Einlösen fehlgeschlagen.', 'error'); }
+        } catch (e) { console.error('[StbShare] redeemCode', e); melde('Einlösen fehlgeschlagen.', 'error'); }
     }
 
     async function enterServerClient(companyId) {
@@ -603,6 +607,7 @@ var StbShare = (function () {
               '<div style="display:flex;flex-direction:column;gap:4px;">' +
                 '<div style="font-size:13px;color:var(--text-secondary);line-height:1.5;margin-bottom:8px;">Steuerberater mit Nur-Lese-Zugriff auf diese Firma.</div>' +
                 mRows + eRows +
+                (einladungen.length ? '<button class="btn btn-outline" data-action="stb-revoke-invites" style="margin-top:8px;color:var(--danger);border-color:rgba(239,68,68,.3);">Offene Einladungen widerrufen</button>' : '') +
                 '<div style="font-size:11px;color:var(--text-muted);margin-top:12px;line-height:1.5;">Hinweis: Ein entzogener Zugriff wirkt serverseitig sofort beim nächsten Abruf.</div>' +
               '</div>';
             App.showModal('Freigaben verwalten', bodySrv, '');
@@ -647,6 +652,18 @@ var StbShare = (function () {
         } catch (e) { console.error('[StbShare] revokeServer', e); _toast('Entziehen fehlgeschlagen.', 'error'); }
     }
 
+    async function _revokeInvites() {
+        var cid = _activeCompanyId();
+        if (!cid) return;
+        try {
+            var r = await _dataApi({ action: 'stb_einladungen_widerrufen', company: cid });
+            if (r.status !== 200) { _toast('Widerrufen fehlgeschlagen (' + r.status + ').', 'error'); return; }
+            _toast('Offene Einladungen widerrufen.', 'success');
+            App.closeModal();
+            manageFlow();
+        } catch (e) { console.error('[StbShare] revokeInvites', e); _toast('Widerrufen fehlgeschlagen.', 'error'); }
+    }
+
     // ── Read-Only-Banner (beim Laden, wenn Mandantenansicht aktiv) ────────────
     function initReadonlyBanner() {
         if (!isReadonly() || document.getElementById('stbRoBanner')) return;
@@ -688,6 +705,7 @@ var StbShare = (function () {
         _cancelInvite: _cancelInvite,
         _doRevoke: _doRevoke,
         _doRevokeServer: _doRevokeServer,
+        _revokeInvites: _revokeInvites,
         _b64: _b64, _unb64: _unb64,
         _test: { genKeyPair: genKeyPair, wrapKey: wrapKey, unwrapKey: unwrapKey,
                  fingerprint: fingerprint, sharedKey: _sharedKey, ENV_V: ENV_V }
@@ -710,6 +728,7 @@ if (typeof window !== 'undefined' && window.Actions) Actions.register({
     'stb-exit':           function () { StbShare.exitClient(); },
     'stb-manage':         function () { StbShare.manageFlow(); },
     'stb-do-revoke':      function (granteeId) { StbShare._doRevoke ? StbShare._doRevoke(granteeId) : 0; },
+    'stb-revoke-invites': function () { StbShare._revokeInvites(); },
     'stb-do-revoke-server': function (stbUser) { StbShare._doRevokeServer ? StbShare._doRevokeServer(stbUser) : 0; }
 });
 if (typeof window !== 'undefined') window.StbShare = StbShare;

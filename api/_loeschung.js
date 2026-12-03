@@ -100,7 +100,8 @@ function mailText(nr, loeschAb) {
 // Löscht die Cloud- und Serverdaten eines Nutzers. Prüfliste und geleertes Protokoll bleiben.
 async function loescheNutzer(u, d, now) {
     // Supabase zuerst: scheitert das, bleibt alles stehen und der naechste Lauf versucht es erneut
-    await d.db.rpc('server_loeschen', { p_user: u });
+    // Viele Datensaetze brauchen laenger als das 8-s-Standardlimit aus _db.js
+    await d.db.rpc('server_loeschen', { p_user: u }, 60000);
     var scopes = await d.store.listScopesAlle(u);
     if (scopes.indexOf('__account') === -1) scopes.push('__account');
     for (var i = 0; i < scopes.length; i++) await d.store.del(u, scopes[i]);

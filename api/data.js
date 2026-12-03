@@ -72,6 +72,16 @@ function rpcFehler(res, e, wo) {
     return res.status(502).json({ error: 'db_fehler' });
 }
 
+// Vercel nimmt auch als Antwort nur 4,5 MB. Ein einzelner Datensatz mit grossem Anhang kam
+// gzip-komprimiert herein (s. Kopf) und geht deshalb auch so wieder hinaus.
+function antworte(req, res, obj) {
+    var s = JSON.stringify(obj);
+    if (s.length <= 3.5 * 1024 * 1024 || !/\bgzip\b/.test(req.headers['accept-encoding'] || '')) return res.status(200).json(obj);
+    res.setHeader('Content-Encoding', 'gzip');
+    res.setHeader('Content-Type', 'application/json; charset=utf-8');
+    return res.status(200).send(zlib.gzipSync(s));
+}
+
 // Kleine Warteschlange: höchstens n Aufrufe gleichzeitig, Ergebnisse in Eingangsreihenfolge.
 async function jeweils(liste, n, fn) {
     var out = new Array(liste.length), i = 0;
@@ -246,7 +256,7 @@ module.exports = async function handler(req, res) {
             var seq = body.seq == null ? (action === 'pull' ? 0 : NaN) : Number(body.seq);
             if (!Number.isInteger(seq) || seq < 0) return res.status(400).json({ error: 'bad_seq' });
             var lim = Math.min(Math.max(parseInt(body.limit, 10) || 500, 1), 1000);
-            return res.status(200).json(await db.rpc('aenderungen_seit', { p_user: userId, p_company: company, p_seq: seq, p_limit: lim }));
+            return antworte(req, res, await db.rpc('aenderungen_seit', { p_user: userId, p_company: company, p_seq: seq, p_limit: lim }));
         }
 
         if (action === 'push' || action === 'migrate') {
@@ -352,6 +362,10 @@ module.exports = async function handler(req, res) {
 
         if (action === 'stb_liste') {
             return res.status(200).json(await db.rpc('stb_mitglieder_lesen', { p_user: userId, p_company: company }));
+        }
+
+        if (action === 'stb_einladungen_widerrufen') {
+            return res.status(200).json(await db.rpc('stb_einladungen_widerrufen', { p_user: userId, p_company: company }));
         }
 
         if (action === 'stb_widerrufen') {

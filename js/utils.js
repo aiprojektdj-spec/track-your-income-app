@@ -473,7 +473,8 @@ const Utils = {
             // CSV-/Formel-Injection: Excel/Sheets interpretieren Zellen, die mit =, +, -
             // oder @ beginnen, als Formel (z.B. via importiertem SEPA-Verwendungszweck).
             // F\u00FChrendes Apostroph erzwingt Text-Interpretation.
-            if (/^[=+\-@]/.test(str)) str = "'" + str;
+            // Reine negative Zahlen sind keine Formel und bleiben rechenbar.
+            if (/^[=+\-@]/.test(str) && !/^-\d+([.,]\d+)?(e[+-]?\d+)?$/.test(str)) str = "'" + str;
             return str.includes(';') || str.includes(',') || str.includes('"') || str.includes('\n')
                 ? '"' + str.replace(/"/g, '""') + '"'
                 : str;

@@ -78,7 +78,8 @@ returns void language sql set search_path = public, pg_temp as $$
     -- Auch ohne vorhandene Zeile anlegen: sonst brächte der nächste Abgleich die Daten zurück
     insert into admin_members (whop_user_id, anonymisiert_am) values (p_user, now())
     on conflict (whop_user_id) do update set email = '', name = '', username = '',
-           suspended_reason = '', anonymisiert_am = now();
+           -- status leeren: meldet Whop spaeter 'active', ist das ein Wechsel (Marke faellt)
+           suspended_reason = '', status = '', anonymisiert_am = now();
     delete from admin_notes       where whop_user_id = p_user;
     delete from admin_member_tags where whop_user_id = p_user;
     update admin_payments set whop_user_id = '', membership_id = '', card_brand = '',
@@ -100,7 +101,9 @@ begin
     end if;
     if new.anonymisiert_am is null and exists (
         select 1 from admin_members m
-         where m.whop_user_id = new.whop_user_id and m.anonymisiert_am is not null) then
+         where m.whop_user_id = new.whop_user_id and m.anonymisiert_am is not null
+           -- Zahlungen nach der Loeschung gehoeren einem Rueckkehrer, auch vor dem Mitglieder-Abgleich
+           and (new.created_at is null or new.created_at <= m.anonymisiert_am)) then
         new.anonymisiert_am := now();
     end if;
     if new.anonymisiert_am is not null then

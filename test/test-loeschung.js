@@ -227,7 +227,7 @@ const geloescht = (w, u) => w.ops.some(x => x.indexOf('clearScopes ' + u) === 0)
     const zahl = srv.match(/update admin_payments set [\s\S]*?;/)[0];
     check('9f admin_payments: genau die Personenfelder geleert, Beträge/Datum/Währung bleiben, Trigger bei insert und update',
           ['whop_user_id', 'membership_id', 'card_brand', 'card_last4', 'failure_message'].every(f => zahl.indexOf(f + " = ''") !== -1) &&
-          !/amount_cents|refunded_cents|currency|created_at|paid_at|delete from admin_payments/.test(srv) &&
+          !/(amount_cents|refunded_cents|currency|created_at|paid_at)\s*:?=[^=]|delete from admin_payments/.test(srv.replace(/new\.created_at (is null|<=)/g, '')) &&
           /create trigger sync_admin_payments_anonym before insert or update on admin_payments/.test(srv));
 
     // 7 Migration und Verdrahtung

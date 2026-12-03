@@ -86,6 +86,13 @@ function loadServerStore(fetchMock) {
     assert.equal('co_mandant1__reselling_sales' in env1.storeCache, false);
     assert.ok(env1.deletedKeys.includes('co_mandant1__reselling_sales'));
 
+    // Mandantenwechsel ohne Verlassen: Daten von A verschwinden, Cloud-Mandant bleibt gelistet
+    await env1.ServerStore.foreignLoad({ id: 'co_mandant1' });
+    env1.ls.oyi_companies = JSON.stringify(JSON.parse(env1.ls.oyi_companies).concat({ id: 'co_cloud', _readonly: true }));
+    await env1.ServerStore.foreignLoad({ id: 'co_mandant2' });
+    assert.deepEqual(JSON.parse(env1.ls.oyi_companies).map((c) => c.id).sort(), ['co_cloud', 'co_eigene', 'co_mandant2']);
+    assert.equal(Object.keys(env1.storeCache).some((k) => k.startsWith('co_mandant1__')), false);
+
     // 3. StbShare.checkGrants kombiniert /api/sync und /api/data
     const stbCtx = {
         console,
@@ -129,6 +136,9 @@ function loadServerStore(fetchMock) {
     const einloesen = sql.slice(sql.indexOf('function stb_einladung_einloesen'), sql.indexOf('function stb_mitglieder_lesen'));
     assert.ok(!/for update\s*;/i.test(einloesen), 'einloesen darf nicht mit for update lesen');
     assert.ok(/update stb_einladungen[\s\S]*?eingeloest_am is null[\s\S]*?if not found/.test(einloesen), 'Einloesen muss atomar sein');
+
+    assert.ok(/set widerrufen_am = now\(\)\s+where company_id = p_company and widerrufen_am is null and eingeloest_am is null/.test(sql),
+        'offene Einladungen muessen widerrufbar sein');
 
     console.log('✓ test-stb-server-ui.js: alle Pruefungen bestanden');
 })();

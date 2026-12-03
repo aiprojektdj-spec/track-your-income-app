@@ -550,6 +550,10 @@ const ServerStore = {
         rows.forEach((z) => {
             if (z.t === 's') sets[z.key] = z; else (jeArt[z.art] = jeArt[z.art] || []).push(z);
         });
+        // Vorherigen Server-Mandanten erst jetzt (Abruf ist gelungen) samt Daten entfernen,
+        // sonst bleiben sie ohne Listeneintrag im Browser liegen.
+        this.foreignUnload();
+        try { mine = JSON.parse(localStorage.getItem('oyi_companies') || '[]'); } catch (e) { mine = []; }
         const neu = {};
         Object.keys(jeArt).forEach((art) => {
             const voll = ServerAbbild.vollerSchluessel(id, art);
@@ -575,7 +579,7 @@ const ServerStore = {
         const safeCo = Object.assign({}, companyObj, { _readonly: true, _source: 'server' });
         if (!/^#[0-9a-fA-F]{6}$/.test(safeCo.farbe || '')) safeCo.farbe = '#10b981';
         const byId = Object.create(null);
-        mine.forEach((c) => { if (c && c.id && !c._readonly) byId[c.id] = c; });
+        mine.forEach((c) => { if (c && c.id) byId[c.id] = c; });
         byId[id] = safeCo;
         localStorage.setItem('oyi_companies', JSON.stringify(Object.keys(byId).map((k) => byId[k])));
         return safeCo;

@@ -216,6 +216,29 @@ begin
     return jsonb_build_object('status', case when v_n > 0 then 'widerrufen' else 'nicht_gefunden' end);
 end $$;
 
+-- Alle offenen, noch nicht eingeloesten Einladungen einer Firma widerrufen (nur Owner).
+create or replace function stb_einladungen_widerrufen(p_user text, p_company text)
+returns jsonb language plpgsql security definer set search_path = public, pg_temp as $$
+declare v_n integer;
+begin
+    perform set_config('stackr.user', p_user, true);
+    if coalesce(p_user, '') = '' or not ist_owner(p_company) then
+        raise exception using errcode = '42501', message = 'kein Schreibrecht';
+    end if;
+    update stb_einladungen set widerrufen_am = now()
+     where company_id = p_company and widerrufen_am is null and eingeloest_am is null;
+    get diagnostics v_n = row_count;
+    if v_n > 0 then
+        insert into audit_log (company_id, aktion, art, entity_id, details)
+        values (p_company, 'stb_einladung_widerrufen', 'company_members', p_company, v_n || ' offene Einladungen');
+    end if;
+    return jsonb_build_object('widerrufen', v_n);
+end $$;
+
+alter function stb_einladungen_widerrufen(text, text)            owner to stackr_app;
+revoke all on function stb_einladungen_widerrufen(text, text)    from public, anon, authenticated;
+grant execute on function stb_einladungen_widerrufen(text, text) to service_role;
+
 alter function stb_einladung_erstellen(text, text, text, integer) owner to stackr_app;
 alter function stb_einladung_einloesen(text, text)               owner to stackr_app;
 alter function stb_mitglieder_lesen(text, text)                  owner to stackr_app;

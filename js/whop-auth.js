@@ -799,6 +799,8 @@ var AuthUI = (function () {
         ].join('');
         document.body.appendChild(overlay);
         _trapFocus(overlay, { closable: false, labelledBy: 'waNoMemberTitle' });
+        // Gekündigt, aber noch in der Löschfrist: Export anbieten, wenn der Server ihn erlaubt
+        if (typeof ExportNachlauf !== 'undefined') ExportNachlauf.anbieten(overlay.firstElementChild);
 
         if (!_focusRecheckBound) {
             _focusRecheckBound = true;

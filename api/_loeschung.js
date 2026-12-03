@@ -17,7 +17,7 @@
 //     Admin-Spiegel: Personendaten, Notizen, Tags weg; Zahlungen behalten nur ID, Betraege, Datum,
 //     Waehrung und Status.
 //   - Mitglieder ohne Cloud- und Serverdaten (nur admin_members/admin_payments) kommen auch in den
-//     Plan, ohne Warnmail; sie haben eine eigene Massen-Schwelle.
+//     Plan, ohne Warnmail; für sie gilt keine Massen-Schwelle (Entscheidung 2026-12-03).
 //   - Probelauf ist Standard: Ohne SYNC_LOESCHUNG=aktiv wird vorgemerkt und gemeldet, aber
 //     weder gelöscht noch eine Mail an Kunden geschickt.
 //     Annahme: Im Probelauf geht die Vorwarnung NICHT an Kunden, sondern nur als Zählung an den
@@ -89,7 +89,8 @@ function mailText(nr, loeschAb) {
         '\n\nBitte exportiere deine Daten vorher.' +
         '\n\nWillst du die Daten behalten, verlängere dein Abo vor diesem Datum — dann bleibt alles erhalten.' +
         '\n\nDenk an deine Aufbewahrungspflichten (§ 147 AO, § 14b UStG): Sichere deine Buchhaltung, ' +
-        'exportiere sie z. B. über Backup → Export. Kommst du nicht mehr hinein, schreib uns vor dem Termin.' +
+        'solange es sie noch gibt. Liegt sie in der Stackr-Cloud, melde dich bei Stackr an: Auf dem ' +
+        'Abo-Bildschirm findest du „Daten exportieren“. Siehst du den Knopf nicht, schreib uns vor dem Termin.' +
         '\n\nBestehen bleiben nur Prüfwerte zur Unveränderbarkeit deiner Buchungen (ohne Inhalte), ' +
         'bis die gesetzliche Aufbewahrungsfrist abgelaufen ist (Datenschutzerklärung Ziffer 6.1).' +
         '\n\nFragen: https://getstackr.de/kontakt.html\n\nViele Grüße\nStackr';
@@ -146,15 +147,9 @@ async function tageslauf(d) {
 
     var istAdmin = new Set(nurAdmin);
     var neuDaten = neu.filter(function (u) { return !istAdmin.has(u); });
-    var neuAdmin = neu.filter(function (u) { return istAdmin.has(u); });
     if (neuDaten.length > 3 && neuDaten.length * 2 > daten.length) {
         await d.melden('loeschung', 'massen-vormerkung', neuDaten.length + ' von ' + daten.length + ' Nutzern auf einmal inaktiv — Lauf abgebrochen, nichts geaendert');
         return { status: 'abbruch', grund: 'massen' };
-    }
-    // Eigene Schwelle, damit die zweite Gruppe weder den Schutz oben verwaessert noch den Lauf blockiert
-    if (neuAdmin.length > 3 && neuAdmin.length * 2 > nurAdmin.length) {
-        await d.melden('loeschung', 'massen-vormerkung-admin', neuAdmin.length + ' von ' + nurAdmin.length + ' Mitgliedern ohne Daten auf einmal inaktiv — nicht vorgemerkt');
-        neu = neuDaten;
     }
 
     for (var w = 0; w < wieder.length; w++) { await d.db.rpc('sync_loeschplan_entfernen', { p_user: wieder[w] }); delete plan[wieder[w]]; }

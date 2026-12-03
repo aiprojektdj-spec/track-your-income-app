@@ -148,8 +148,8 @@ const geloescht = (w, u) => w.ops.some(x => x.indexOf('clearScopes ' + u) === 0)
     let w6 = welt({ env: { SYNC_LOESCHUNG: 'aktiv' }, nutzer: ['user_A', 'user_E', 'user_B'] });
     w6.adminNutzer = ['user_F', 'user_G', 'user_H', 'user_I'];
     let r6 = await L.tageslauf(w6.d);
-    check('3m Massen-Schutz Admin: nicht vorgemerkt, Datennutzer laufen weiter',
-          r6.status === 'aktiv' && Object.keys(w6.plan).join() === 'user_B' && w6.alarme.some(a => /massen-vormerkung-admin/.test(a)));
+    check('3m Mitglieder ohne Daten: keine Massen-Schwelle, alle vorgemerkt',
+          r6.status === 'aktiv' && Object.keys(w6.plan).sort().join() === 'user_B,user_F,user_G,user_H,user_I');
     let w7 = welt({ env: { SYNC_LOESCHUNG: 'aktiv' }, nutzer: ['user_A', 'user_B', 'user_D', 'user_F', 'user_G', 'user_H'] });
     w7.adminNutzer = Array.from({ length: 50 }, (_, i) => 'user_Z' + i);
     check('3n viele Admin-Eintraege verwaessern den Daten-Schutz nicht', (await L.tageslauf(w7.d)).grund === 'massen');

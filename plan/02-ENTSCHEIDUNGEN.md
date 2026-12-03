@@ -34,6 +34,9 @@ werden. Alles hier ist **geprüft und bewusst so entschieden**. Wer einen dieser
 >   Die Vorwarnmail fordert zum Export auf.
 > - **c)** `admin_members`: Personendaten mit der 30-Tage-Löschung entfernen. Zahlungsdaten nur
 >   behalten, soweit der Betreiber sie selbst steuerlich aufbewahren muss — **rechtlich prüfen**.
+>   Nachtrag 2026-12-03: Für Mitglieder ohne Cloud- und Serverdaten (nur Admin-Spiegel) gilt keine
+>   Massen-Schwelle, sie hätte die Vormerkung dauerhaft blockiert. Es bleiben die 30 Tage Frist,
+>   der Abbruch bei Whop-Fehlern und die Schwelle für Nutzer mit Daten.
 > - **d)** Gekündigte Nutzer dürfen in der 30-Tage-Frist `pull`/`changes` **nur lesend** nutzen.
 
 ---

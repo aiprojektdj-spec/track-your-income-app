@@ -9,8 +9,10 @@
 -- Dazu: settings, nummernkreise, perioden, anhaenge, user_prefs, StB-Zugänge und -Einladungen,
 -- Shopify-Integrationen. Die Firmenzeile bleibt ohne Namen (audit_log verweist darauf), ebenso
 -- die Mitgliedschaft des Owners.
---   c) admin_members: E-Mail, Name, Benutzername und Sperrgrund leeren; die Zeile bleibt (Sperre).
--- NICHT hier: admin_payments, admin_notes, admin_member_tags (noch offen).
+--   c) (Variante A) admin_members: E-Mail, Name, Benutzername, Sperrgrund leeren, die Zeile
+--      bleibt (Sperre); Notizen und Tags löschen. admin_payments: Zahlungs-ID, Beträge (auch
+--      Erstattungen), Datum, Währung, Status bleiben; Nutzer, Mitgliedschaft, Karte und
+--      Fehlertext leeren. Keine Aufbewahrungsfrist eingebaut (rechtlich ungeprüft).
 --
 -- Trigger-Ausnahme, alle Bedingungen zugleich (loeschung_erlaubt):
 --   server_loeschen hat stackr.loeschung auf genau diese Firma gesetzt, stackr.user ist ihr
@@ -59,10 +61,43 @@ create or replace function sync_server_rest_loeschen(p_user text)
 returns void language sql set search_path = public, pg_temp as $$
     delete from integrations where user_id = p_user;
     delete from server_nutzer where user_id = p_user;
-    update admin_members set email = '', name = '', username = '', suspended_reason = '',
-           anonymisiert_am = now()
+    -- Auch ohne vorhandene Zeile anlegen: sonst brächte der nächste Abgleich die Daten zurück
+    insert into admin_members (whop_user_id, anonymisiert_am) values (p_user, now())
+    on conflict (whop_user_id) do update set email = '', name = '', username = '',
+           suspended_reason = '', anonymisiert_am = now();
+    delete from admin_notes       where whop_user_id = p_user;
+    delete from admin_member_tags where whop_user_id = p_user;
+    update admin_payments set whop_user_id = '', membership_id = '', card_brand = '',
+           card_last4 = '', failure_message = '', anonymisiert_am = now()
      where whop_user_id = p_user;
 $$;
+
+-- Der Zahlungs-Abgleich (admin/api/payments-sync.js) darf geleerte Felder nicht zurückschreiben,
+-- auch nicht über Zahlungen, die erst nach der Löschung zum ersten Mal ankommen.
+alter table admin_payments add column if not exists anonymisiert_am timestamptz;
+
+create or replace function sync_admin_payments_anonym()
+returns trigger language plpgsql set search_path = public, pg_temp as $$
+begin
+    if tg_op = 'UPDATE' then
+        if old.anonymisiert_am is not null then
+            new.anonymisiert_am := old.anonymisiert_am;
+        end if;
+    end if;
+    if new.anonymisiert_am is null and exists (
+        select 1 from admin_members m
+         where m.whop_user_id = new.whop_user_id and m.anonymisiert_am is not null) then
+        new.anonymisiert_am := now();
+    end if;
+    if new.anonymisiert_am is not null then
+        new.whop_user_id := ''; new.membership_id := ''; new.card_brand := '';
+        new.card_last4 := ''; new.failure_message := '';
+    end if;
+    return new;
+end $$;
+drop trigger if exists sync_admin_payments_anonym on admin_payments;
+create trigger sync_admin_payments_anonym before insert or update on admin_payments
+    for each row execute function sync_admin_payments_anonym();
 
 -- Der Whop-Abgleich im Admin-Panel darf geleerte Personendaten nicht zurückschreiben, solange
 -- das Mitglied nicht wieder gültig ist.
@@ -239,6 +274,8 @@ revoke all on function server_loeschen(text)           from public, anon, authen
 revoke all on function sync_server_nutzer()            from public, anon, authenticated;
 revoke all on function sync_admin_members_anonym()     from public, anon, authenticated;
 grant execute on function sync_admin_members_anonym()     to service_role;
+revoke all on function sync_admin_payments_anonym()    from public, anon, authenticated;
+grant execute on function sync_admin_payments_anonym()    to service_role;
 revoke all on function sync_server_rest_loeschen(text) from public, anon, authenticated;
 revoke all on function sync_loeschplan_eintrag(text)   from public, anon, authenticated;
 grant execute on function server_nutzer_merken()          to stackr_app;

@@ -195,10 +195,16 @@ const geloescht = (w, u) => w.ops.some(x => x.indexOf('clearScopes ' + u) === 0)
     check('9d Sperr-Trigger = R7-Fassung plus genau der Lösch-Zweig',
           koerper(srv).replace("if tg_op = 'DELETE' then if loeschung_erlaubt(old.company_id) then return old; end if; end if; ", '') === koerper(r7));
 
-    check('9e admin_members: Personendaten geleert, Abgleich schreibt sie nicht zurück, Zahlungen unberührt',
-          /update admin_members set email = '', name = '', username = ''/.test(srv) &&
-          /create trigger sync_admin_members_anonym before update on admin_members/.test(srv) &&
-          !/admin_payments/.test(srv));
+    check('9e admin_members: Personendaten, Notizen, Tags weg; Abgleich schreibt sie nicht zurück',
+          /on conflict \(whop_user_id\) do update set email = '', name = '', username = ''/.test(srv) &&
+          /delete from admin_notes\s+where whop_user_id = p_user/.test(srv) &&
+          /delete from admin_member_tags\s+where whop_user_id = p_user/.test(srv) &&
+          /create trigger sync_admin_members_anonym before update on admin_members/.test(srv));
+    const zahl = srv.match(/update admin_payments set [\s\S]*?;/)[0];
+    check('9f admin_payments: genau die Personenfelder geleert, Beträge/Datum/Währung bleiben, Trigger bei insert und update',
+          ['whop_user_id', 'membership_id', 'card_brand', 'card_last4', 'failure_message'].every(f => zahl.indexOf(f + " = ''") !== -1) &&
+          !/amount_cents|refunded_cents|currency|created_at|paid_at|delete from admin_payments/.test(srv) &&
+          /create trigger sync_admin_payments_anonym before insert or update on admin_payments/.test(srv));
 
     // 7 Migration und Verdrahtung
     const sql = fs.readFileSync(path.join(ROOT, 'supabase/migrations/20261026000002_loeschplan.sql'), 'utf8');

@@ -21,8 +21,8 @@ werden. Alles hier ist **geprüft und bewusst so entschieden**. Wer einen dieser
 
 > **BACKUP-MERKER UND LÖSCHUNG IN SUPABASE — entschieden vom User am 2026-12-02.**
 > Stand 2026-12-03: a), b), d) gebaut auf `claude/loeschung-supabase` (nur Node-Tests, nicht gegen
-> echte DB); von c) nur die Personendaten in `admin_members`, `admin_payments` offen;
-> C4/C6 **nicht gebaut**.
+> echte DB). c) entschieden als Variante A und gebaut: Personendaten, Notizen, Tags weg; Zahlungen
+> behalten ID, Betraege, Datum, Waehrung (Frist rechtlich ungeprueft). C4/C6 **nicht gebaut**.
 >
 > - **C4/C6:** `Store.exportAll()` bleibt bei der aktiven Firma und wird so beschriftet.
 >   `last_backup_date`, `_fs_backup_last`, `_fs_backup_last_file` werden **pro Firma** geführt,

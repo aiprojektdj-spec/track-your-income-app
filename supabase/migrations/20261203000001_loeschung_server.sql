@@ -59,6 +59,17 @@ returns jsonb language sql stable set search_path = public, pg_temp as $$
     select coalesce(jsonb_agg(user_id order by user_id), '[]'::jsonb) from server_nutzer
 $$;
 
+alter table admin_members add column if not exists anonymisiert_am timestamptz;
+
+-- Nutzer mit Personendaten im Admin-Spiegel, auch ohne Cloud- oder Serverdaten.
+create or replace function sync_admin_nutzer()
+returns jsonb language sql stable set search_path = public, pg_temp as $$
+    select coalesce(jsonb_agg(u order by u), '[]'::jsonb)
+      from (select whop_user_id as u from admin_members where anonymisiert_am is null
+            union
+            select whop_user_id from admin_payments where whop_user_id <> '') x
+$$;
+
 -- Shopify-Integrationen, Verzeichniseintrag und Personendaten im Admin-Spiegel, nach server_loeschen.
 create or replace function sync_server_rest_loeschen(p_user text)
 returns void language sql set search_path = public, pg_temp as $$
@@ -274,6 +285,8 @@ revoke all on function server_nutzer_merken()          from public, anon, authen
 revoke all on function loeschung_erlaubt(text)         from public, anon, authenticated, service_role;
 revoke all on function server_loeschen(text)           from public, anon, authenticated;
 revoke all on function sync_server_nutzer()            from public, anon, authenticated;
+revoke all on function sync_admin_nutzer()             from public, anon, authenticated;
+grant execute on function sync_admin_nutzer()             to service_role;
 revoke all on function sync_admin_members_anonym()     from public, anon, authenticated;
 grant execute on function sync_admin_members_anonym()     to service_role;
 revoke all on function sync_admin_payments_anonym()    from public, anon, authenticated;

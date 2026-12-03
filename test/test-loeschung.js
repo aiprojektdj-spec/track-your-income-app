@@ -54,6 +54,7 @@ function welt(o) {
             isConfigured: () => true,
             rpc: async function (name, a) {
                 w.ops.push(name);
+                if (name === 'sync_admin_nutzer') return w.adminNutzer || [];
                 if (name === 'sync_server_nutzer') return w.serverNutzer || [];
                 if (name === 'server_loeschen') { if (w.serverFail) throw new Error('db'); w.ops.push('server ' + a.p_user); return {}; }
                 if (name === 'sync_server_rest_loeschen') { w.ops.push('rest ' + a.p_user); return null; }
@@ -137,6 +138,21 @@ const geloescht = (w, u) => w.ops.some(x => x.indexOf('clearScopes ' + u) === 0)
     w3.serverFail = true;
     await L.tageslauf(w3.d);
     check('3i DB-Fehler: Sync-Daten bleiben, Plan bleibt', !geloescht(w3, 'user_B') && !!w3.plan.user_B);
+
+    let w5 = welt({ env: { SYNC_LOESCHUNG: 'aktiv' }, nutzer: ['user_A', 'user_E'] });
+    w5.adminNutzer = ['user_A', 'user_B'];
+    await L.tageslauf(w5.d);
+    check('3k Mitglied ohne Daten wird vorgemerkt, ohne Mail', Object.keys(w5.plan).join() === 'user_B' && !w5.mails.length);
+    w5.d.now = T0 + 30 * TAG; await L.tageslauf(w5.d);
+    check('3l ... und an Tag 30 geloescht', hat(w5, 'rest user_B') && !w5.plan.user_B && !w5.mails.length);
+    let w6 = welt({ env: { SYNC_LOESCHUNG: 'aktiv' }, nutzer: ['user_A', 'user_E', 'user_B'] });
+    w6.adminNutzer = ['user_F', 'user_G', 'user_H', 'user_I'];
+    let r6 = await L.tageslauf(w6.d);
+    check('3m Massen-Schutz Admin: nicht vorgemerkt, Datennutzer laufen weiter',
+          r6.status === 'aktiv' && Object.keys(w6.plan).join() === 'user_B' && w6.alarme.some(a => /massen-vormerkung-admin/.test(a)));
+    let w7 = welt({ env: { SYNC_LOESCHUNG: 'aktiv' }, nutzer: ['user_A', 'user_B', 'user_D', 'user_F', 'user_G', 'user_H'] });
+    w7.adminNutzer = Array.from({ length: 50 }, (_, i) => 'user_Z' + i);
+    check('3n viele Admin-Eintraege verwaessern den Daten-Schutz nicht', (await L.tageslauf(w7.d)).grund === 'massen');
 
     // 4 wieder aktiv
     w = welt({ env: { SYNC_LOESCHUNG: 'aktiv' } });

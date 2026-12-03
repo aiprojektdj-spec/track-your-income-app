@@ -6,6 +6,12 @@ const App = {
     _modalTrigger: null,
 
     navigate(page) {
+        // 'lager' = an Ort und Stelle neu zeichnen (ServerStore nach Änderungen eines anderen Geräts)
+        if (page === 'lager') {
+            renderPage();
+            if (LagerPage._currentTab === 'buchungen') LagerPage.renderBuchungen();
+            return;
+        }
         window.location.href = '../app.html?page=' + encodeURIComponent(page);
     },
 

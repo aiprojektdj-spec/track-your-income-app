@@ -98,7 +98,6 @@ function mailText(nr, loeschAb) {
 async function loescheNutzer(u, d, now) {
     // Supabase zuerst: scheitert das, bleibt alles stehen und der naechste Lauf versucht es erneut
     await d.db.rpc('server_loeschen', { p_user: u });
-    await d.db.rpc('sync_server_rest_loeschen', { p_user: u });
     var scopes = await d.store.listScopesAlle(u);
     if (scopes.indexOf('__account') === -1) scopes.push('__account');
     for (var i = 0; i < scopes.length; i++) await d.store.del(u, scopes[i]);
@@ -111,6 +110,8 @@ async function loescheNutzer(u, d, now) {
     }
     var selbstEmpfaenger = ((await d.store.listGrantsFor(u)) || []).length > 0;
     if (!selbstEmpfaenger) await d.store.delPubkey(u);
+    // Zuletzt: nimmt den Nutzer aus server_nutzer. Frueher, und ein Abbruch oben wuerde nie wiederholt.
+    await d.db.rpc('sync_server_rest_loeschen', { p_user: u });
 }
 
 // d = { store, storage, db, fetch, melden(source, event, detail), mail(email, nr, {betreff, text}), env, now }

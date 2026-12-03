@@ -121,7 +121,14 @@ const geloescht = (w, u) => w.ops.some(x => x.indexOf('clearScopes ' + u) === 0)
     check('3f selbst Freigabe-Empfänger: Daten weg, Pubkey bleibt', geloescht(w2, 'user_B') && !hat(w2, 'delPubkey user_B'));
 
     check('3g Supabase-Daten vor den Sync-Daten gelöscht',
-          w.ops.indexOf('server user_B') !== -1 && hat(w, 'rest user_B') && w.ops.indexOf('server user_B') < w.ops.indexOf('del user_B co_1'));
+          w.ops.indexOf('server user_B') !== -1 && hat(w, 'rest user_B') && w.ops.indexOf('server user_B') < w.ops.indexOf('del user_B co_1') &&
+          w.ops.indexOf('rest user_B') > w.ops.indexOf('delPubkey user_B'));
+    let w4 = welt({ env: { SYNC_LOESCHUNG: 'aktiv' }, nutzer: ['user_A', 'user_E'] });
+    w4.serverNutzer = ['user_B'];
+    w4.plan.user_B = { user_id: 'user_B', inaktiv_seit: new Date(T0 - 40 * TAG).toISOString(), mail1_am: null, mail2_am: new Date(T0 - 8 * TAG).toISOString() };
+    w4.d.storage.sweep = async () => { throw new Error('storage'); };
+    await L.tageslauf(w4.d);
+    check('3j Abbruch beim Anhang-Loeschen: bleibt im Verzeichnis und im Plan', !hat(w4, 'rest user_B') && !!w4.plan.user_B);
     let w3 = welt({ env: { SYNC_LOESCHUNG: 'aktiv' }, nutzer: ['user_A', 'user_E'] });
     w3.serverNutzer = ['user_B', 'user_A'];
     await L.tageslauf(w3.d);
@@ -199,7 +206,8 @@ const geloescht = (w, u) => w.ops.some(x => x.indexOf('clearScopes ' + u) === 0)
           /on conflict \(whop_user_id\) do update set email = '', name = '', username = ''/.test(srv) &&
           /delete from admin_notes\s+where whop_user_id = p_user/.test(srv) &&
           /delete from admin_member_tags\s+where whop_user_id = p_user/.test(srv) &&
-          /create trigger sync_admin_members_anonym before update on admin_members/.test(srv));
+          /create trigger sync_admin_members_anonym before update on admin_members/.test(srv) &&
+          /new\.status is distinct from old\.status/.test(srv));
     const zahl = srv.match(/update admin_payments set [\s\S]*?;/)[0];
     check('9f admin_payments: genau die Personenfelder geleert, Beträge/Datum/Währung bleiben, Trigger bei insert und update',
           ['whop_user_id', 'membership_id', 'card_brand', 'card_last4', 'failure_message'].every(f => zahl.indexOf(f + " = ''") !== -1) &&

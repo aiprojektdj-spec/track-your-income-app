@@ -18,6 +18,9 @@
 --   server_loeschen hat stackr.loeschung auf genau diese Firma gesetzt, stackr.user ist ihr
 --   Owner und steht seit mindestens 30 Tagen im loeschplan.
 --
+-- WICHTIG: Diese Datei VOR dem Deploy von api/ ausführen. Ohne sie bricht der ganze tägliche
+-- Löschlauf ab (auch für Cloud-Sync-Daten), mit Alarm, ohne etwas zu löschen.
+--
 -- WICHTIG: Werden 20261022000002_server_datenmodell.sql oder 20261201000001_r7_rechnungen.sql
 -- erneut ausgeführt, ersetzen sie die Trigger-Funktionen durch die Fassung OHNE Ausnahme.
 -- Danach diese Datei erneut ausführen.
@@ -107,7 +110,8 @@ create or replace function sync_admin_members_anonym()
 returns trigger language plpgsql set search_path = public, pg_temp as $$
 begin
     if old.anonymisiert_am is not null then
-        if new.status in ('active', 'trialing', 'past_due') then
+        -- Nur beim Wechsel: der Spiegel kann bei der Löschung noch veraltet 'active' zeigen
+        if new.status in ('active', 'trialing', 'past_due') and new.status is distinct from old.status then
             new.anonymisiert_am := null;
         else
             new.email := ''; new.name := ''; new.username := '';
@@ -124,8 +128,6 @@ create or replace function sync_loeschplan_eintrag(p_user text)
 returns boolean language sql stable set search_path = public, pg_temp as $$
     select exists (select 1 from loeschplan where user_id = p_user)
 $$;
-
-grant delete on table integrations to service_role;
 
 -- ── Trigger-Ausnahme ─────────────────────────────────────────────────────────────
 grant select on table loeschplan to stackr_app;

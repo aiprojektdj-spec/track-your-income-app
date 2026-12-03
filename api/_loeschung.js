@@ -14,7 +14,7 @@
 //     (Art. 17 Abs. 3 lit. b DSGVO, DSE 6.1) — dieselbe Regel wie action=delete in api/sync.js.
 //   - Supabase (Entscheidung 2026-12-02): server_loeschen leert alt/neu/details im Protokoll (Kette
 //     bleibt) und löscht Datensätze, auch gesperrte (20261203000001_loeschung_server.sql).
-//     admin_members und Zahlungsdaten bleiben vorerst (offen).
+//     Personendaten in admin_members werden geleert; admin_payments bleibt vorerst (offen).
 //   - Probelauf ist Standard: Ohne SYNC_LOESCHUNG=aktiv wird vorgemerkt und gemeldet, aber
 //     weder gelöscht noch eine Mail an Kunden geschickt.
 //     Annahme: Im Probelauf geht die Vorwarnung NICHT an Kunden, sondern nur als Zählung an den

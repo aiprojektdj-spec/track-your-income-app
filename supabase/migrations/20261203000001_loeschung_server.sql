@@ -9,7 +9,8 @@
 -- Dazu: settings, nummernkreise, perioden, anhaenge, user_prefs, StB-Zugänge und -Einladungen,
 -- Shopify-Integrationen. Die Firmenzeile bleibt ohne Namen (audit_log verweist darauf), ebenso
 -- die Mitgliedschaft des Owners.
--- NICHT hier: admin_members und Zahlungsdaten (Entscheidung c, noch offen).
+--   c) admin_members: E-Mail, Name, Benutzername und Sperrgrund leeren; die Zeile bleibt (Sperre).
+-- NICHT hier: admin_payments, admin_notes, admin_member_tags (noch offen).
 --
 -- Trigger-Ausnahme, alle Bedingungen zugleich (loeschung_erlaubt):
 --   server_loeschen hat stackr.loeschung auf genau diese Firma gesetzt, stackr.user ist ihr
@@ -53,12 +54,35 @@ returns jsonb language sql stable set search_path = public, pg_temp as $$
     select coalesce(jsonb_agg(user_id order by user_id), '[]'::jsonb) from server_nutzer
 $$;
 
--- Shopify-Integrationen und Verzeichniseintrag, nach server_loeschen.
+-- Shopify-Integrationen, Verzeichniseintrag und Personendaten im Admin-Spiegel, nach server_loeschen.
 create or replace function sync_server_rest_loeschen(p_user text)
 returns void language sql set search_path = public, pg_temp as $$
     delete from integrations where user_id = p_user;
     delete from server_nutzer where user_id = p_user;
+    update admin_members set email = '', name = '', username = '', suspended_reason = '',
+           anonymisiert_am = now()
+     where whop_user_id = p_user;
 $$;
+
+-- Der Whop-Abgleich im Admin-Panel darf geleerte Personendaten nicht zurückschreiben, solange
+-- das Mitglied nicht wieder gültig ist.
+alter table admin_members add column if not exists anonymisiert_am timestamptz;
+
+create or replace function sync_admin_members_anonym()
+returns trigger language plpgsql set search_path = public, pg_temp as $$
+begin
+    if old.anonymisiert_am is not null then
+        if new.status in ('active', 'trialing', 'past_due') then
+            new.anonymisiert_am := null;
+        else
+            new.email := ''; new.name := ''; new.username := '';
+        end if;
+    end if;
+    return new;
+end $$;
+drop trigger if exists sync_admin_members_anonym on admin_members;
+create trigger sync_admin_members_anonym before update on admin_members
+    for each row execute function sync_admin_members_anonym();
 
 -- Für api/data.js: Nutzer in der Löschfrist darf noch lesen.
 create or replace function sync_loeschplan_eintrag(p_user text)
@@ -213,6 +237,8 @@ revoke all on function server_nutzer_merken()          from public, anon, authen
 revoke all on function loeschung_erlaubt(text)         from public, anon, authenticated, service_role;
 revoke all on function server_loeschen(text)           from public, anon, authenticated;
 revoke all on function sync_server_nutzer()            from public, anon, authenticated;
+revoke all on function sync_admin_members_anonym()     from public, anon, authenticated;
+grant execute on function sync_admin_members_anonym()     to service_role;
 revoke all on function sync_server_rest_loeschen(text) from public, anon, authenticated;
 revoke all on function sync_loeschplan_eintrag(text)   from public, anon, authenticated;
 grant execute on function server_nutzer_merken()          to stackr_app;

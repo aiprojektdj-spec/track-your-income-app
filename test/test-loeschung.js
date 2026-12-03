@@ -195,6 +195,11 @@ const geloescht = (w, u) => w.ops.some(x => x.indexOf('clearScopes ' + u) === 0)
     check('9d Sperr-Trigger = R7-Fassung plus genau der Lösch-Zweig',
           koerper(srv).replace("if tg_op = 'DELETE' then if loeschung_erlaubt(old.company_id) then return old; end if; end if; ", '') === koerper(r7));
 
+    check('9e admin_members: Personendaten geleert, Abgleich schreibt sie nicht zurück, Zahlungen unberührt',
+          /update admin_members set email = '', name = '', username = ''/.test(srv) &&
+          /create trigger sync_admin_members_anonym before update on admin_members/.test(srv) &&
+          !/admin_payments/.test(srv));
+
     // 7 Migration und Verdrahtung
     const sql = fs.readFileSync(path.join(ROOT, 'supabase/migrations/20261026000002_loeschplan.sql'), 'utf8');
     const fns = ['sync_loeschplan_liste()', 'sync_loeschplan_vormerken(text[])', 'sync_loeschplan_mail(text, integer)',

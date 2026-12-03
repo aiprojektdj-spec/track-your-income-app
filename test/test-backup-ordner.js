@@ -12,7 +12,7 @@ function makeLS(init) {
 }
 function welt(id, name) {
     const ls = makeLS({ oyi_companies: JSON.stringify([{ id, name, land: 'DE' }]), oyi_active_company: id, oyi_device_id: 'dev_' + id });
-    const c = ladeModule(['js/utils.js', 'js/steuerstatus.js', 'js/rechnung-summen.js', 'js/store.js', 'js/backup-crypto.js', 'js/backup-ordner.js'], {
+    const c = ladeModule(['js/utils.js', 'js/steuerstatus.js', 'js/rechnung-summen.js', 'js/store.js', 'js/backup-crypto.js', 'js/backup-ordner.js', 'js/backup-merker.js'], {
         localStorage: ls, sessionStorage: makeLS(), setTimeout: () => 0, clearTimeout: () => {},
         confirm: () => true, prompt: () => null, navigator: {}, TextEncoder, crypto: require('crypto').webcrypto
     });

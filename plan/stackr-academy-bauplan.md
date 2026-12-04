@@ -32,6 +32,10 @@ Seite verlinkt, keine Checkout-Links; CSP je Route in `vercel.json` (plus Meta),
 noindex; Vorlage byte-gleich zum Code (`test-vorlage-statisch`); Tests 187/187 grün (Export von origin/master);
 Desktop und 375 px (iframe) ohne Überlauf und ohne tote Anker.
 
+Laut paralleler WP7-Prüfung (andere Session, hier nicht nachgeprüft): die drei Seiten auf getstackr.de sind
+inhaltlich identisch mit origin/master 1b97f4e; `docs/IMPORT-FORMATE.md`, dieser Bauplan und
+`docs/decisions/0003-*.md` liefern live 404.
+
 **Befunde (offen, nichts geändert):**
 1. `import-formate.html:63` Spaltenliste ohne `USt-Satz`, obwohl Vorlage, `js/import-lager.js:335-339` und
    `docs/IMPORT-FORMATE.md` sie haben. Die Regel dazu (leer = unklar, keine Vorsteuer) fehlt auf der Seite.
@@ -47,8 +51,12 @@ Desktop und 375 px (iframe) ohne Überlauf und ohne tote Anker.
    Footer „Widerruf“ (`:169`) zeigt auf die Stackr-Seite. `:147` nennt den Kursanbieter nicht.
 8. Für den Livegang: `reseller-academy.html:81` „deine Daten liegen in deinem Browser“ wird mit R9 falsch.
 
+9. Kosmetisch, offen (parallele Prüfung, chrome-devtools-Emulation vom Live-Stand, hier nicht nachgeprüft):
+   `reseller-academy.html`, Kopfnavigation bei 390 px: „Fragen“ rutscht allein in eine zweite Zeile
+   (`css/reseller-academy.css:19`).
+
 **Nachtrag 2026-12-03 (User-Freigabe):** Befunde 1, 2, 5, 6 behoben (`import-formate.html`, `stackr-bonus.html`,
-`reseller-academy.html`, `css/reseller-academy.css`), nicht committet. Offen: 3, 4, 7, 8. Von den Platzhaltern unten
+`reseller-academy.html`, `css/reseller-academy.css`), committet in eab8c8e (Branch `fix/academy-wp7`). Offen: 3, 4, 7, 8, 9. Von den Platzhaltern unten
 sind die fünf Bonus-Bedingungen ersetzt (Verweis AGB §12); es bleiben 3: Upgrade, Widerruf, Checkout-Link. Die
 Zeilennummern unten gelten für den Stand vor dem Fix.
 

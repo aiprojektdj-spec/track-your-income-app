@@ -19,10 +19,62 @@ Stand: 2026-11-27, gegen Code geprüft (master 030ad3c; drei Branches je 172–1
 | WP4 | Einkaufs-CSV, Ausgaben-CSV, Lager-Export Rundlauf, Eigenbeleg-CSV | **erledigt** (Pakete 5–9) | – | – | bc67ab2, 54fae25, 9a26369, c411497, 39eca76 |
 | WP5 | Spike Bonus Variante B → ADR-0003 (proposed) | **Entwurf fertig** (Branch `claude/objective-euler-d79816`), 18 Aussagen unbelegt | bonus-spike | `docs/decisions/0003-bonus-codes-variante-b.md`, `docs/decisions/README.md` | cb71bc5 |
 | WP6 | Bonus-Seite `stackr-bonus.html` (noindex, ohne Code, Bedingungen als Platzhalter) | **fertig, geprüft**, Bedingungen als Platzhalter | academy-seiten | `stackr-bonus.html`, `vercel.json` | fefbffa |
-| WP7 | Verifikation, Gesamtbericht | offen | Koordination | dieser Bauplan | – |
+| WP7 | Verifikation, Gesamtbericht | **geprüft 2026-12-03, Befunde offen** (s. „WP7 Ergebnis“) | Koordination | dieser Bauplan | – |
 | ADR KI | Schnittstelle für KI-Automatisierung | **erledigt** als ADR-0002 (proposed) | – | `docs/decisions/0002-*.md` | e8d15c9 |
 
 Dateibesitz: `vercel.json` nur academy-seiten. Importcode (`js/import-*.js`, `js/app.js`-Importblock) nur import-rest.
+
+## WP7 Ergebnis (2026-12-03, gegen origin/master 1b97f4e)
+
+**In Ordnung:** Preise 49/149/299 € und „36 Monate ab Kauf, Einmalkauf ohne Abo“ (einzige Fundstelle
+`reseller-academy.html:113/123/133/146`); alle drei Seiten `noindex`, nicht in `sitemap.xml`, von keiner anderen
+Seite verlinkt, keine Checkout-Links; CSP je Route in `vercel.json` (plus Meta), `/vorlagen/*.csv` als Download mit
+noindex; Vorlage byte-gleich zum Code (`test-vorlage-statisch`); Tests 187/187 grün (Export von origin/master);
+Desktop und 375 px (iframe) ohne Überlauf und ohne tote Anker.
+
+Laut paralleler WP7-Prüfung (andere Session, hier nicht nachgeprüft): die drei Seiten auf getstackr.de sind
+inhaltlich identisch mit origin/master 1b97f4e; `docs/IMPORT-FORMATE.md`, dieser Bauplan und
+`docs/decisions/0003-*.md` liefern live 404.
+
+**Befunde (offen, nichts geändert):**
+1. `import-formate.html:63` Spaltenliste ohne `USt-Satz`, obwohl Vorlage, `js/import-lager.js:335-339` und
+   `docs/IMPORT-FORMATE.md` sie haben. Die Regel dazu (leer = unklar, keine Vorsteuer) fehlt auf der Seite.
+2. `import-formate.html:94` Einkaufs-CSV ebenfalls ohne `USt-Satz` (`js/buchungen.js:1747`).
+3. `reseller-academy.html:136` bewirbt Einzelmodule: kein Produkt, kein Preis; „Mehr in den Fragen“ führt zu
+   keiner Antwort.
+4. `reseller-academy.html:103` „Du kannst später upgraden“: Upgrade-Weg ungetestet (Kursprojekt, `kurs/recht/`).
+5. `stackr-bonus.html:42-72` fehlt der Weg für bestehende Pro-Abonnenten (AGB §12: kein Code, Meldung per E-Mail,
+   Gutschrift, danach kostenpflichtig). Ebenso die Einlösefrist 31.12.2027.
+6. `stackr-bonus.html:69,82-84`, `reseller-academy.html:143`: Platzhalter „Bonus-Bedingungen“ überholt, AGB §12
+   (`agb.html#academy-bonus`, 01edba0) steht. Anwaltliche Prüfung von §12 nicht belegt.
+7. `reseller-academy.html:149` „Es gelten die AGB“: `agb.html` sind die Stackr-AGB, Kursbedingungen gibt es nicht;
+   Footer „Widerruf“ (`:169`) zeigt auf die Stackr-Seite. `:147` nennt den Kursanbieter nicht.
+8. Für den Livegang: `reseller-academy.html:81` „deine Daten liegen in deinem Browser“ wird mit R9 falsch.
+
+9. Kosmetisch, offen (parallele Prüfung, chrome-devtools-Emulation vom Live-Stand, hier nicht nachgeprüft):
+   `reseller-academy.html`, Kopfnavigation bei 390 px: „Fragen“ rutscht allein in eine zweite Zeile
+   (`css/reseller-academy.css:19`).
+
+**Nachtrag 2026-12-03 (User-Freigabe):** Befunde 1, 2, 5, 6 behoben (`import-formate.html`, `stackr-bonus.html`,
+`reseller-academy.html`, `css/reseller-academy.css`), committet in eab8c8e (Branch `fix/academy-wp7`). Offen: 3, 4, 7, 8, 9. Von den Platzhaltern unten
+sind die fünf Bonus-Bedingungen ersetzt (Verweis AGB §12); es bleiben 3: Upgrade, Widerruf, Checkout-Link. Die
+Zeilennummern unten gelten für den Stand vor dem Fix.
+
+**Platzhalter `class="todo"` (8):**
+
+| Stelle | Inhalt | Liefert |
+|---|---|---|
+| `reseller-academy.html:103` | Upgrade-Anrechnung | User (Entscheidung, Whop), Rechtsberatung |
+| `reseller-academy.html:143` | Bonus-Bedingungen | Text liegt in AGB §12; User gibt Verweis frei |
+| `reseller-academy.html:148` | Widerruf/Rückgabe | Rechtsberatung, dann User |
+| `stackr-bonus.html:65` | Checkout-Link Bonus | User (Whop-Bonus-Plan) |
+| `stackr-bonus.html:69` | Bonus-Bedingungen | wie `:143` |
+| `stackr-bonus.html:82` | Dauer und Ablauf | wie `:143` |
+| `stackr-bonus.html:83` | Danach, Kündigung, Abbuchung | wie `:143` |
+| `stackr-bonus.html:84` | Weitere Bedingungen | wie `:143` |
+
+Nicht geprüft: Whop (Produkte, Zugangsdauer, Bonus-Plan), Live-Header auf getstackr.de, Excel-Import in der App
+hinter dem Gate, Aussagen zu den Kurs-Prompts.
 
 ## Entscheidungen (2026-11-26, Plan-Freigabe mit Voreinstellungen)
 

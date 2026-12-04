@@ -186,15 +186,16 @@ function _berlinTag(t) { return t.toLocaleDateString('de-DE', { timeZone: 'Europ
 
 var VERTRAG = { monatlich: 'Stackr Pro monatlich', jaehrlich: 'Stackr Pro jährlich', unbekannt: 'Stackr Pro' };
 
-function _wirksamText(d, w) {
+// Das genaue Enddatum steht nur in der E-Mail, die Seite ist für alle gleich.
+function _wirksamText(d, w, fuerMail) {
     if (d.zeitpunkt === 'datum') return 'zum gewünschten Datum ' + _berlinTag(new Date(d.datum + 'T12:00:00Z')) + ', frühestens zum Ende des laufenden Abrechnungszeitraums';
     if (d.art === 'ausserordentlich') return 'nach Prüfung des Grundes; wir melden uns per E-Mail';
-    if (w.wirksam) return 'zum Ende des laufenden Abrechnungszeitraums am ' + _berlinTag(w.wirksam);
+    if (fuerMail && w.wirksam) return 'zum Ende des laufenden Abrechnungszeitraums am ' + _berlinTag(w.wirksam);
     return 'zum nächstmöglichen Zeitpunkt (Ende des laufenden Abrechnungszeitraums)';
 }
 
-// Inhalt der Bestätigung — dieselbe Liste für Seite und E-Mail.
-function bestaetigung(d, nr, eingang, w) {
+// Inhalt der Bestätigung für Seite und E-Mail; das Whop-Datum nur mit fuerMail.
+function bestaetigung(d, nr, eingang, w, fuerMail) {
     return {
         nr: nr ? 'K-' + nr : '',
         zeilen: [
@@ -205,7 +206,7 @@ function bestaetigung(d, nr, eingang, w) {
             ['Name',                d.name],
             ['E-Mail',              d.email],
             d.kennung ? ['Whop-Benutzername / Bestellnummer', d.kennung] : null,
-            ['Wirksam',             _wirksamText(d, w)]
+            ['Wirksam',             _wirksamText(d, w, fuerMail)]
         ].filter(Boolean)
     };
 }
@@ -326,8 +327,8 @@ async function handler(req, res) {
     var eingang = row && row.eingang ? new Date(row.eingang) : new Date();
     var w       = await kuendigeBeiWhop(d);
     await _status(row && row.id, w);
-    var b       = bestaetigung(d, row && row.id, eingang, w);
-    var gemeldet = await _melden(d, b, w);
+    var b       = bestaetigung(d, row && row.id, eingang, w, false);
+    var gemeldet = await _melden(d, bestaetigung(d, row && row.id, eingang, w, true), w);
 
     if (!row && !gemeldet) {
         _log.logError('kuendigung', 'NOT_RECORDED', 'weder Supabase noch Webhook');

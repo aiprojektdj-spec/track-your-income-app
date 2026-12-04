@@ -130,6 +130,26 @@ async function schreibeOp(userId, company, op, umzug) {
     return Object.assign({ t: 'r', art: op.art, id: op.id }, r);
 }
 
+// R7: Reihenfolge, in der die Verkaufs-Trigger richtig prüfen: erst alles Übrige und was Verkäufe
+// freigibt (Löschen, Storno), dann Retouren zu vorhandenen Verkäufen, dann Verkäufe, dann Retouren
+// zu Verkäufen aus demselben Paket. Ergebnisse in Eingangsreihenfolge.
+async function schreibeGeordnet(userId, company, ops, umzug) {
+    var verkaeufe = {};
+    function aktiv(op) { return !op.geloescht && !!op.data && !op.data.storniert && !op.data.gegengebucht; }
+    ops.forEach(function (op) { if (op.t === 'r' && op.art === 'sales' && aktiv(op)) verkaeufe[op.id] = true; });
+    var stufen = [[], [], [], []], out = new Array(ops.length);
+    ops.forEach(function (op, i) {
+        var s = 0;
+        if (op.t === 'r' && op.art === 'sales' && aktiv(op)) s = 2;
+        else if (op.t === 'r' && op.art === 'retouren') s = (op.data && verkaeufe[op.data.saleId]) ? 3 : 1;
+        stufen[s].push(i);
+    });
+    for (var n = 0; n < stufen.length; n++) {
+        await jeweils(stufen[n], PARALLEL, async function (i) { out[i] = await schreibeOp(userId, company, ops[i], umzug); });
+    }
+    return out;
+}
+
 // Alle Zeilen der Firma vom Server (blätternd) → Prüfsumme wie im Browser.
 async function serverPruefsumme(userId, company) {
     var records = [], settings = [], seq = 0, runde = 0;
@@ -229,7 +249,7 @@ module.exports = async function handler(req, res) {
                 if (f) return res.status(400).json({ error: 'bad_op', index: i, feld: f });
             }
             var umzug = action === 'migrate';
-            var results = await jeweils(ops, PARALLEL, function (op) { return schreibeOp(userId, company, op, umzug); });
+            var results = await schreibeGeordnet(userId, company, ops, umzug);
             var konflikt = results.some(function (r) { return r.status === 'konflikt'; });
             return res.status(konflikt ? 409 : 200).json({ results: results });
         }
@@ -262,6 +282,9 @@ module.exports = async function handler(req, res) {
             var anzahl = body.anzahl === undefined ? 1 : body.anzahl;
             if (!Number.isInteger(anzahl) || anzahl < 1 || anzahl > 500) return res.status(400).json({ error: 'bad_anzahl' });
             return res.status(200).json(await db.rpc('eb_nummern_vergeben', { p_user: userId, p_company: company, p_anzahl: anzahl }));
+        }
+        if (action === 'nummer' && body.typ === 'retoure') {
+            return res.status(200).json(await db.rpc('retoure_nummer_vergeben', { p_user: userId, p_company: company }));
         }
         if (action === 'nummer') {
             var praefix = PRAEFIX[body.typ];

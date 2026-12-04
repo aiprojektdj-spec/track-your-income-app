@@ -147,6 +147,10 @@ begin
     if not found then
         return jsonb_build_object('status', 'ungueltig');
     end if;
+    -- Eigene Firma: Code nicht verbrauchen, er ist fuer den Steuerberater.
+    if ist_owner(v_ein.company_id) then
+        return jsonb_build_object('status', 'eigene_firma');
+    end if;
     -- Atomar: bei gleichzeitigem Einloesen trifft das update nur einmal.
     update stb_einladungen set eingeloest_von = p_user, eingeloest_am = now()
      where code_hash = p_code_hash
@@ -155,16 +159,14 @@ begin
         return jsonb_build_object('status', 'abgelaufen');
     end if;
 
-    if not ist_owner(v_ein.company_id) then
-        insert into company_members (company_id, user_id, rolle, revoked_at)
-        values (v_ein.company_id, p_user, 'stb_lesen', null)
-        on conflict (company_id, user_id) do update
-           set revoked_at = null
-         where company_members.rolle = 'stb_lesen';
+    insert into company_members (company_id, user_id, rolle, revoked_at)
+    values (v_ein.company_id, p_user, 'stb_lesen', null)
+    on conflict (company_id, user_id) do update
+       set revoked_at = null
+     where company_members.rolle = 'stb_lesen';
 
-        insert into audit_log (company_id, aktion, art, entity_id, details)
-        values (v_ein.company_id, 'stb_zugang_aktiviert', 'company_members', p_user, 'rolle=stb_lesen');
-    end if;
+    insert into audit_log (company_id, aktion, art, entity_id, details)
+    values (v_ein.company_id, 'stb_zugang_aktiviert', 'company_members', p_user, 'rolle=stb_lesen');
 
     select name into v_name from companies where id = v_ein.company_id;
 
@@ -209,6 +211,9 @@ begin
     update company_members set revoked_at = now()
      where company_id = p_company and user_id = p_stb_user and rolle = 'stb_lesen' and revoked_at is null;
     get diagnostics v_n = row_count;
+    -- Auch die eingeloeste Einladung entwerten, sonst bliebe hat_stb_einladung_intern wahr.
+    update stb_einladungen set widerrufen_am = now()
+     where company_id = p_company and eingeloest_von = p_stb_user and widerrufen_am is null;
     if v_n > 0 then
         insert into audit_log (company_id, aktion, art, entity_id, details)
         values (p_company, 'stb_zugang_widerrufen', 'company_members', p_stb_user, 'revoked_at gesetzt');

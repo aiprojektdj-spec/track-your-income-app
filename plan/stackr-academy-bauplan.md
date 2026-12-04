@@ -106,6 +106,13 @@ hinter dem Gate, Aussagen zu den Kurs-Prompts.
 
 Alle: versteckt (nicht im Store), Affiliate-Provision aus (Whop-Standard 30 % abgeschaltet), durchgestrichener „Spare 20 %“-Preis (Whop-Standard) abgeschaltet, noch **keine Kurs-Apps/Inhalte**, keine Beschreibung. Über den Link aber kaufbar. Checkout-Links waren am 2026-11-28 kurz auf der Kursseite und sind wieder entfernt (User, nach Hinweis der Rechts-Session: vor Bereitstellung der Inhalte erlischt das Widerrufsrecht nicht). Produkte sind über die Direkt-URL weiter kaufbar.
 
+**Befund 9 behoben 2026-12-04** (`css/reseller-academy.css`, per iframe bei 375/390/405 px eine Zeile; kein echtes
+Handy). Offen: 3, 4, 7, 8.
+
+**Verkauf pausiert 2026-12-04 (User-Freigabe):** Bestand aller drei Preisoptionen in Whop auf 0 gesetzt, nach
+Neuladen „0 auf Lager“. Damit überholt: „über die Direkt-URL weiter kaufbar“. Nicht geprüft: Ansicht eines
+fremden Käufers (privates Fenster). Zurück: Bestand auf ∞, erst wenn Inhalte und Widerruf geklärt sind.
+
 ## Für den Live-Gang vormerken (nicht jetzt)
 
 - `noindex` entfernen, Eintrag in `sitemap.xml`, Link in Navigation/Footer, ggf. `Allow` in `robots.txt`.

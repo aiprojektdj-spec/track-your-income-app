@@ -109,6 +109,8 @@ kostenlos, 3 Monate. `TEST_BONUS_PRUEFUNG` im Kurs-Business ist **aktiv** (0/1 g
 nicht zu sehen. Affiliate bei Beginner aus (Professional, Scaling nicht neu gelesen). Kursdoku zu den Importfunktionen
 ist nachgezogen (Stichwortabgleich).
 
+`TEST_BONUS_PRUEFUNG` am 2026-12-05 nach Ja des Users beendet; nach Neuladen kein aktiver Code im Kurs-Business.
+
 ## Entscheidungen (2026-11-26, Plan-Freigabe mit Voreinstellungen)
 
 - WP3-Rest (Zustand, Nebenkosten) zurückgestellt.

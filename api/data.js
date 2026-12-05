@@ -189,7 +189,6 @@ module.exports = async function handler(req, res) {
 
     var a = await auth.pruefe(req);
     if (!a.ok) return res.status(a.status).json({ error: a.error });
-    if (!a.pro) return res.status(403).json({ error: 'pro_required' });
     var userId = a.userId;
 
     if (rateOk) {
@@ -206,13 +205,36 @@ module.exports = async function handler(req, res) {
     body = body || {};
     var action = body.action;
     var company = String(body.company || '');
-    if (!(action === 'pull' && !body.company) && !COMPANY_RE.test(company))
+    var ohneCompany = (action === 'pull' && !body.company) || action === 'stb_einloesen';
+    if (!ohneCompany && !COMPANY_RE.test(company))
         return res.status(400).json({ error: 'bad_company' });
+
+    // StB-Zugang bleibt kostenlos (02-ENTSCHEIDUNGEN.md): stb_einloesen und lesendes
+    // pull/changes/status fuer Rolle stb_lesen brauchen kein Pro-Abo.
+    var stbFirmen = null;
+    if (!a.pro) {
+        var stbLesen = action === 'stb_einloesen';
+        if (!stbLesen && action === 'pull' && !body.company) {
+            try {
+                var fList = (await db.rpc('firmen_lesen', { p_user: userId })) || [];
+                if (fList.some(function (x) { return x.rolle === 'stb_lesen'; })) {
+                    stbFirmen = fList.filter(function (x) { return x.rolle === 'stb_lesen'; });
+                    stbLesen = true;
+                }
+            } catch (e) { return rpcFehler(res, e, 'FIRMEN_LESEN'); }
+        } else if (!stbLesen && (action === 'pull' || action === 'changes' || action === 'status')) {
+            try {
+                var rolle = await db.rpc('firma_rolle', { p_user: userId, p_company: company });
+                if (rolle === 'stb_lesen') stbLesen = true;
+            } catch (e) { return rpcFehler(res, e, 'FIRMA_ROLLE'); }
+        }
+        if (!stbLesen) return res.status(403).json({ error: 'pro_required' });
+    }
 
     try {
         if (action === 'pull' || action === 'changes') {
             if (action === 'pull' && !body.company) {
-                return res.status(200).json({ firmen: await db.rpc('firmen_lesen', { p_user: userId }) });
+                return res.status(200).json({ firmen: stbFirmen || await db.rpc('firmen_lesen', { p_user: userId }) });
             }
             var seq = body.seq == null ? (action === 'pull' ? 0 : NaN) : Number(body.seq);
             if (!Number.isInteger(seq) || seq < 0) return res.status(400).json({ error: 'bad_seq' });
@@ -302,6 +324,39 @@ module.exports = async function handler(req, res) {
                 Object.assign(out, { status: ab && ab.status, server: srv, kette: kette, protokoll: text });
             }
             return res.status(200).json(out);
+        }
+
+        if (action === 'stb_einladen') {
+            var code = 'STB-' + crypto.randomBytes(8).toString('hex').toUpperCase();
+            var ttl  = Math.min(Math.max(parseInt(body.ttl_stunden, 10) || 72, 1), 168);
+            var ein  = await db.rpc('stb_einladung_erstellen', {
+                p_user: userId, p_company: company, p_code_hash: sha256(code), p_ttl_stunden: ttl
+            });
+            return res.status(200).json(Object.assign({ code: code }, ein));
+        }
+
+        if (action === 'stb_einloesen') {
+            var rohCode = String(body.code || '').trim().toUpperCase();
+            if (!/^STB-[0-9A-F]{16}$/.test(rohCode)) return res.status(400).json({ error: 'bad_code' });
+            return res.status(200).json(await db.rpc('stb_einladung_einloesen', {
+                p_user: userId, p_code_hash: sha256(rohCode)
+            }));
+        }
+
+        if (action === 'stb_liste') {
+            return res.status(200).json(await db.rpc('stb_mitglieder_lesen', { p_user: userId, p_company: company }));
+        }
+
+        if (action === 'stb_widerrufen') {
+            var stbUser = String(body.stb_user || '').trim();
+            if (!stbUser || stbUser.length > 100) return res.status(400).json({ error: 'bad_stb_user' });
+            var weg = await db.rpc('stb_zugang_widerrufen', {
+                p_user: userId, p_company: company, p_stb_user: stbUser
+            });
+            // Auch eine alte E2E-Freigabe (api/sync.js grant) beenden, sonst signiert
+            // api/blob-upload.js diesem StB weiter Anhaenge. Gilt je Konto, nicht je Firma.
+            await store.revokeGrant(userId, stbUser);
+            return res.status(200).json(weg);
         }
     } catch (e) {
         return rpcFehler(res, e, 'RPC_' + String(action || '').toUpperCase());

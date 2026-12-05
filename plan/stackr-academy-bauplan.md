@@ -76,6 +76,41 @@ Zeilennummern unten gelten für den Stand vor dem Fix.
 Nicht geprüft: Whop (Produkte, Zugangsdauer, Bonus-Plan), Live-Header auf getstackr.de, Excel-Import in der App
 hinter dem Gate, Aussagen zu den Kurs-Prompts.
 
+**Stand 2026-12-05 (gegen origin/master 9c032f4):** Nichts an Seiten oder Whop geändert. Tests 188/188 grün
+(Worktree, `NODE_PATH` auf `node_modules` des Hauptordners). Desktop (live) und 390er-iframe (lokale Kopie, 375 px
+nutzbar) ohne Überlauf und ohne tote Anker; angesehen nur der Seitenanfang. Platzhalter: `upgrade`, `widerruf`,
+`bonus-checkout`.
+
+Offene Entscheidungen (User): Einzelmodule anbieten oder Satz streichen (3); Anrechnungsregel oder Zusage
+streichen (4); Bonus-Checkout-Link; Verkaufspause im privaten Fenster testen.
+
+**Befund 4, Entscheidung 2026-12-05 (User):** Upgrade per Rabattcode, gezahlt wird nur die Differenz. Satz in
+`reseller-academy.html` eingetragen (nicht live, Platzhalter `upgrade` ersetzt); Code in Whop weder angelegt noch
+getestet. Satz ergänzt: Code auf Anfrage per E-Mail, neue 36 Monate ab Upgrade. Neues Anwaltsbriefing mit Audit: lokal `output/academy/anwalt-briefing-2026-12-05.md`.
+
+**Befund 3, Entscheidung 2026-12-05 (User):** keine Einzelmodule. Absatz unter den Preisen und FAQ-Satz in
+`reseller-academy.html` gestrichen (nicht live).
+
+**Befund 7, von der Rechtsberatung zu liefern** (Entwürfe in `kurs/recht/`, nicht rechtsgeprüft):
+1. Kursbedingungen (Basis `nutzungsbedingungen-2026-11-29.md`, offene `[ZU PRÜFEN]`), inkl. Upgrade-Vertrag.
+2. Widerrufsbelehrung, Muster-Widerrufsformular, Einordnung § 356 Abs. 5 oder 6 BGB.
+3. Wortlaut und Weg für Zustimmung zum sofortigen Beginn im Whop-Checkout, Bestätigung nach § 312f, Bestellbutton.
+4. Ob und wie die Widerrufsfunktion nach § 356a BGB bereitzustellen ist (Footer-Link „Widerruf“).
+5. Anbieterangabe und Impressum für Verkaufsseite, Checkout, Quittung.
+6. Kurs-Datenschutzerklärung und Lizenz (EULA).
+7. Prüfung AGB §12 (Bonus).
+
+Vor dem Versand (User): `anwalt-briefing.md` ist überholt (12 Monate, Video, alter AGB-Entwurf), siehe
+`abgleich-2026-11-28.md`.
+
+**Whop, Stand 2026-12-05 abends (ersetzt die aelteren Angaben zu Bestand und Test-Code):** Die drei Stufen standen
+auf Bestand "Unbegrenzt" und wurden nach Ja des Users auf 0 gesetzt (nach Neuladen "0 auf Lager"). Pilot: Bestand 10,
+kostenlos, 3 Monate. `TEST_BONUS_PRUEFUNG` im Kurs-Business ist **aktiv** (0/1 genutzt). Bonus-Plan auf Stackr Pro:
+nicht zu sehen. Affiliate bei Beginner aus (Professional, Scaling nicht neu gelesen). Kursdoku zu den Importfunktionen
+ist nachgezogen (Stichwortabgleich).
+
+`TEST_BONUS_PRUEFUNG` am 2026-12-05 nach Ja des Users beendet; nach Neuladen kein aktiver Code im Kurs-Business.
+
 ## Entscheidungen (2026-11-26, Plan-Freigabe mit Voreinstellungen)
 
 - WP3-Rest (Zustand, Nebenkosten) zurückgestellt.

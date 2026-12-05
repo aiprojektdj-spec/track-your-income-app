@@ -213,6 +213,7 @@ const ServerStore = {
                 }
                 const results = (r.json && r.json.results) || [];
                 const raus = [], neu = [], serverStand = [], fuehrt = this.fuehrt(company);
+                const abgelehnt = [];
                 let gesperrt = false;
                 stueck.forEach((e, i) => {
                     const x = results[i] || {}, ok = this._opKey(e.op);
@@ -227,6 +228,13 @@ const ServerStore = {
                         this._abweichung(ok + ': gesperrt' + (x.grund ? ' (' + x.grund + ')' : ''));
                         serverStand.push({ t: e.op.t, art: e.op.art, id: e.op.id, key: e.op.key, data: x.data, version: x.version, geloescht: !!x.geloescht });
                         gesperrt = true;
+                        raus.push(e);
+                    }
+                    else if (x.status === 'gesperrt' && fuehrt && e.op.t === 'r' && (e.op.art === 'sales' || e.op.art === 'retouren')) {
+                        // R7: Neuanlage abgelehnt (kein Server-Stand) — lokal entfernen
+                        this._abweichung(ok + ': abgelehnt' + (x.grund ? ' (' + x.grund + ')' : ''));
+                        serverStand.push({ t: 'r', art: e.op.art, id: e.op.id, geloescht: true });
+                        abgelehnt.push({ art: e.op.art, grund: x.grund || '' });
                         raus.push(e);
                     }
                     else if (x.status === 'konflikt' && e.versuche < 3) {
@@ -245,7 +253,15 @@ const ServerStore = {
                 await this._speicher.ersetzeOps(neu);
                 if (serverStand.length) {
                     const k = await this._uebernehme(company, serverStand, m);
-                    if (k.length && company === Store._companyId) this._neuZeichnen(false, gesperrt
+                    // Die Reihenfolge auf dem Server nennt die entfernte id noch: neu senden
+                    abgelehnt.forEach((a) => {
+                        this._vergiss(m, { t: 's', key: ServerAbbild.ORD + a.art });
+                        this._dirty.add(ServerAbbild.vollerSchluessel(company, a.art));
+                    });
+                    if (abgelehnt.length) this._spaeter();
+                    if (k.length && company === Store._companyId) this._neuZeichnen(false, abgelehnt.length
+                        ? 'Vom Server abgelehnt (' + abgelehnt.map((a) => a.grund).join(', ') + '). Eintrag entfernt, bitte Lagerstatus prüfen.'
+                        : gesperrt
                         ? 'Gesperrt (GoBD): Der Server hat die Änderung abgelehnt — Server-Stand übernommen.'
                         : 'Ein anderes Gerät hat das zwischenzeitlich geändert — Server-Stand übernommen.');
                 }
@@ -373,19 +389,19 @@ const ServerStore = {
     // ── R7: Rechnungsnummer vom Server ──────────────────────────────────────
     vergibtNummer(company) { return !!company && this.aktiv(company) && this.fuehrt(company); },
 
-    // typ: rechnung | angebot | gutschrift | stornorechnung → 'RE-2026-001' …; wirft ohne Antwort
+    // typ: rechnung | angebot | gutschrift | stornorechnung | retoure → 'RE-2026-001' …; wirft ohne Antwort
     async nummer(company, typ) {
         const fehler = (text) => {
             if (typeof Utils !== 'undefined' && Utils.showToast) Utils.showToast(text, 'error', 8000);
             return new Error(text);
         };
         if (typeof navigator !== 'undefined' && navigator.onLine === false)
-            throw fehler('Offline — Rechnungsnummern vergibt der Server. Bitte speichern, sobald die Verbindung zurück ist.');
+            throw fehler('Offline — ' + (typ === 'retoure' ? 'Retourennummern' : 'Rechnungsnummern') + ' vergibt der Server. Bitte speichern, sobald die Verbindung zurück ist.');
         let r;
         try { r = await this._api({ action: 'nummer', company, typ }); } catch (e) { r = { status: 0, json: {} }; }
         const nr = r && r.json && r.json.nummer;
         if (r.status !== 200 || typeof nr !== 'string' || !nr)
-            throw fehler('Rechnungsnummer vom Server nicht erhalten (HTTP ' + r.status + '). Nichts gespeichert — bitte erneut versuchen.');
+            throw fehler((typ === 'retoure' ? 'Retourennummer' : 'Rechnungsnummer') + ' vom Server nicht erhalten (HTTP ' + r.status + '). Nichts gespeichert — bitte erneut versuchen.');
         this._zaehlerNachziehen(company, nr);
         return nr;
     },

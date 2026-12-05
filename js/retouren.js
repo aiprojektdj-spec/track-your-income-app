@@ -74,6 +74,7 @@ const Retouren = {
         };
         // Herkunft eines Imports (z. B. Shopify-Erstattungs-ID) — Doppelimport-Schutz in js/shopify-import.js
         if (e.quelle) r.quelle = e.quelle;
+        if (e.nummer) r.nummer = e.nummer;   // vom Server (R7)
         const gespeichert = Store.saveRetoure(r);
         if (!gespeichert) return { ok: false, fehler: 'Retoure nicht gespeichert' };
         try {
@@ -335,7 +336,7 @@ const Retouren = {
         const wareSel = document.getElementById('rt_ware');
         if (wareSel) wareSel.addEventListener('change', zeigeArtikel);
 
-        document.getElementById('retourenForm').addEventListener('submit', e => {
+        document.getElementById('retourenForm').addEventListener('submit', async e => {
             e.preventDefault();
             if (this._busy) return; // Doppelklick: kein zweiter Vorgang
             const saleId = (document.getElementById('rt_saleId') || {}).value || '';
@@ -346,7 +347,7 @@ const Retouren = {
             this._busy = true;
             let res;
             try {
-                res = this.buche({
+                const eingabe = {
                     datum: Utils.getDateInputValue('rt_datum'),
                     saleId,
                     erstattungBetrag: parseFloat(document.getElementById('rt_erstattung').value) || 0,
@@ -356,7 +357,12 @@ const Retouren = {
                     marke: document.getElementById('rt_marke').value.trim(),
                     artikeltyp: document.getElementById('rt_artikeltyp').value.trim(),
                     notizen: document.getElementById('rt_notizen').value.trim()
-                });
+                };
+                // R7: „Server führt“ → Nummer vorab; ohne Antwort meldet ServerStore und nichts wird gespeichert
+                if (typeof ServerStore !== 'undefined' && ServerStore.vergibtNummer(Store._companyId)) {
+                    try { eingabe.nummer = await ServerStore.nummer(Store._companyId, 'retoure'); } catch (err) { return; }
+                }
+                res = this.buche(eingabe);
             } finally { this._busy = false; }
             if (!res.ok) { Utils.showToast(res.fehler, 'error'); return; }
             Utils.showToast('Retoure gespeichert' + (saleId ? ' · Erstattung gebucht' + (res.retoure.artikelIds.length ? ', Lager aktualisiert' : '') : ''), 'success');

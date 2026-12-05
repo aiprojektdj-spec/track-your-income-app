@@ -70,6 +70,9 @@ returns jsonb language sql stable set search_path = public, pg_temp as $$
             select whop_user_id from admin_payments where whop_user_id <> '') x
 $$;
 
+-- Vor der SQL-Funktion: deren Rumpf wird schon beim Anlegen gegen die Spalten geprüft.
+alter table admin_payments add column if not exists anonymisiert_am timestamptz;
+
 -- Shopify-Integrationen, Verzeichniseintrag und Personendaten im Admin-Spiegel, nach server_loeschen.
 create or replace function sync_server_rest_loeschen(p_user text)
 returns void language sql set search_path = public, pg_temp as $$
@@ -89,7 +92,6 @@ $$;
 
 -- Der Zahlungs-Abgleich (admin/api/payments-sync.js) darf geleerte Felder nicht zurückschreiben,
 -- auch nicht über Zahlungen, die erst nach der Löschung zum ersten Mal ankommen.
-alter table admin_payments add column if not exists anonymisiert_am timestamptz;
 
 create or replace function sync_admin_payments_anonym()
 returns trigger language plpgsql set search_path = public, pg_temp as $$

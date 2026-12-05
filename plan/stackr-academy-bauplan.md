@@ -85,11 +85,11 @@ Offene Entscheidungen (User): Einzelmodule anbieten oder Satz streichen (3); Anr
 streichen (4); Bonus-Checkout-Link; Verkaufspause im privaten Fenster testen.
 
 **Befund 4, Entscheidung 2026-12-05 (User):** Upgrade per Rabattcode, gezahlt wird nur die Differenz. Satz in
-`reseller-academy.html` eingetragen (nicht live, Platzhalter `upgrade` ersetzt); Code in Whop weder angelegt noch
+`reseller-academy.html` eingetragen (live seit PR 96, geprüft 2026-12-05; Platzhalter `upgrade` ersetzt); Code in Whop weder angelegt noch
 getestet. Satz ergänzt: Code auf Anfrage per E-Mail, neue 36 Monate ab Upgrade. Neues Anwaltsbriefing mit Audit: lokal `output/academy/anwalt-briefing-2026-12-05.md`.
 
 **Befund 3, Entscheidung 2026-12-05 (User):** keine Einzelmodule. Absatz unter den Preisen und FAQ-Satz in
-`reseller-academy.html` gestrichen (nicht live).
+`reseller-academy.html` gestrichen (live seit PR 96).
 
 **Befund 7, von der Rechtsberatung zu liefern** (Entwürfe in `kurs/recht/`, nicht rechtsgeprüft):
 1. Kursbedingungen (Basis `nutzungsbedingungen-2026-11-29.md`, offene `[ZU PRÜFEN]`), inkl. Upgrade-Vertrag.

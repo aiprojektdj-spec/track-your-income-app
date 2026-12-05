@@ -172,3 +172,6 @@ fremden Käufers (privates Fenster). Zurück: Bestand auf ∞, erst wenn Inhalte
 - Nicht vorhanden: Zustand, Einkaufsnebenkosten (Kurs darf sie nicht versprechen)
 
 - Excel-Vorlage-Import (Backup & Daten): jetzt mit Vorschau, Dubletten, Periodensperre, Bericht und Fehlerdatei; leeres Datum = heute, ungültiges Datum = Fehler; Dublettenschalter „Alle an/aus“.
+
+**Nachtrag 2026-12-05:** AGB-Satz in `reseller-academy.html` durch „Die Kursbedingungen folgen vor Verkaufsstart.“ ersetzt
+(noch nicht live). Upgrade-Code: Plan angenommen, in Whop noch nicht angelegt (Seite liess sich nicht bedienen).

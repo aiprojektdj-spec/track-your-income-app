@@ -344,5 +344,29 @@ check('Seite rendert alle Befunde mit Übernehmen-Knopf nur bei Vorschlag', () =
     assert.strictEqual((html.match(/data-bestandscheck-korrektur=/g) || []).length, 1);
 });
 
+check('Abgelehnte Entwürfe: Anzeige, neu buchen (Verkauf), verwerfen, Retoure nur verwerfen', () => {
+    const ctx = welt();
+    const B = ctx.Bestandscheck;
+    assert.ok(!/data-entwurf-/.test(B.render()), 'ohne Entwürfe keine Karte');
+    ctx.Store.set('abgelehnte_entwuerfe', [
+        { id: 's9', art: 'sales', grund: 'Artikel bereits verkauft', am: 'x', data: { id: 's9', datum: '2026-03-01', marke: 'A', artikeltyp: 'Jacke', verkaufspreis: 50, steuersatz: 19, createdAt: 'x' } },
+        { id: 'rt9', art: 'retouren', grund: 'Erstattung zu hoch', am: 'x', data: { id: 'rt9', datum: '2026-03-02', nummer: 'RT-2026-001', erstattungBetrag: 10 } }]);
+    const html = B.render();
+    assert.strictEqual((html.match(/data-entwurf-buchen=/g) || []).length, 1, 'Buchen nur beim Verkauf');
+    assert.strictEqual((html.match(/data-entwurf-verwerfen=/g) || []).length, 2);
+    assert.ok(/Artikel bereits verkauft/.test(html));
+    assert.ok(!B.entwurfBuchen('rt9').ok && B.entwuerfe().length === 2, 'Retoure nicht buchbar');
+    const r = B.entwurfBuchen('s9');
+    assert.ok(r.ok, r.fehler);
+    const sales = ctx.Store.getAllSalesRaw();
+    assert.strictEqual(sales.length, 1);
+    assert.notStrictEqual(sales[0].id, 's9', 'neue id');
+    assert.strictEqual(sales[0].verkaufspreis, 50);
+    assert.deepStrictEqual(B.entwuerfe().map(x => x.id), ['rt9']);
+    assert.ok(B.entwurfVerwerfen('rt9').ok);
+    assert.strictEqual(B.entwuerfe().length, 0);
+    assert.ok(!B.entwurfVerwerfen('rt9').ok);
+});
+
 console.log(`\n${pass} bestanden, ${fail} fehlgeschlagen`);
 if (fail) process.exit(1);

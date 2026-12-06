@@ -192,7 +192,10 @@ const App = {
                 setTimeout(() => this.showBackupModal && this.showBackupModal(), 300);
             }
             // Backup-Hinweis-Banner (verzögert damit Seite erst gerendert ist)
-            setTimeout(() => this._showBackupBanner(), 2000);
+            setTimeout(() => {
+                this._showBackupBanner();
+                if (typeof Bestandscheck !== 'undefined') Bestandscheck.hinweisZeigen(); // R7: abgelehnte Entwürfe
+            }, 2000);
         }
     },
 

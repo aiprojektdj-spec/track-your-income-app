@@ -143,6 +143,40 @@ async function schreibeOp(userId, company, op, umzug) {
     return Object.assign({ t: 'r', art: op.art, id: op.id }, r);
 }
 
+// R7: Reihenfolge, in der die Verkaufs-Trigger richtig prüfen: erst alles Übrige und was Verkäufe
+// freigibt (Löschen, Storno), dann Retouren zu vorhandenen Verkäufen, dann Verkäufe, dann Retouren
+// zu Verkäufen aus demselben Paket. Ergebnisse in Eingangsreihenfolge.
+// Kette im selben Paket (Verkauf → Retoure → Wiederverkauf desselben Artikels): diese Retouren und
+// alle Verkäufe ihrer Artikel laufen zuletzt einzeln, nach Anlagezeit — sonst prüft der Trigger den
+// Wiederverkauf vor der Retoure, die den Artikel freigibt.
+async function schreibeGeordnet(userId, company, ops, umzug) {
+    var verkaeufe = {}, kettenArtikel = {};
+    function aktiv(op) { return !op.geloescht && !!op.data && !op.data.storniert && !op.data.gegengebucht && !op.data._gegenbuchungZu; }
+    function artikel(d) { return (d.purchaseIds || []).concat(d.purchaseId ? [d.purchaseId] : []); }
+    function istVerkauf(op) { return op.t === 'r' && op.art === 'sales' && aktiv(op); }
+    function istKettenRetoure(op) { return op.t === 'r' && op.art === 'retouren' && op.data && verkaeufe[op.data.saleId]; }
+    ops.forEach(function (op) { if (istVerkauf(op)) verkaeufe[op.id] = op; });
+    ops.forEach(function (op) { if (istKettenRetoure(op)) artikel(verkaeufe[op.data.saleId].data).forEach(function (p) { kettenArtikel[p] = true; }); });
+    var stufen = [[], [], [], []], out = new Array(ops.length);
+    ops.forEach(function (op, i) {
+        var s = 0;
+        if (istVerkauf(op)) s = artikel(op.data).some(function (p) { return kettenArtikel[p]; }) ? 3 : 2;
+        else if (op.t === 'r' && op.art === 'retouren') s = istKettenRetoure(op) ? 3 : 1;
+        stufen[s].push(i);
+    });
+    // Kette: nach createdAt (bei Gleichstand Verkauf vor Retoure), wenn alle eins haben (Store setzt
+    // es immer); sonst wie bisher erst Verkäufe, dann Retouren.
+    var mitZeit = stufen[3].every(function (i) { return ops[i].data.createdAt; });
+    stufen[3].sort(function (a, b) {
+        var z = mitZeit ? String(ops[a].data.createdAt).localeCompare(String(ops[b].data.createdAt)) : 0;
+        return z || ((ops[a].art === 'retouren') - (ops[b].art === 'retouren')) || a - b;
+    });
+    for (var n = 0; n < stufen.length; n++) {
+        await jeweils(stufen[n], n === 3 ? 1 : PARALLEL, async function (i) { out[i] = await schreibeOp(userId, company, ops[i], umzug); });
+    }
+    return out;
+}
+
 // Alle Zeilen der Firma vom Server (blätternd) → Prüfsumme wie im Browser.
 async function serverPruefsumme(userId, company) {
     var records = [], settings = [], seq = 0, runde = 0;
@@ -270,7 +304,7 @@ module.exports = async function handler(req, res) {
                 if (f) return res.status(400).json({ error: 'bad_op', index: i, feld: f });
             }
             var umzug = action === 'migrate';
-            var results = await jeweils(ops, PARALLEL, function (op) { return schreibeOp(userId, company, op, umzug); });
+            var results = await schreibeGeordnet(userId, company, ops, umzug);
             var konflikt = results.some(function (r) { return r.status === 'konflikt'; });
             return res.status(konflikt ? 409 : 200).json({ results: results });
         }
@@ -303,6 +337,9 @@ module.exports = async function handler(req, res) {
             var anzahl = body.anzahl === undefined ? 1 : body.anzahl;
             if (!Number.isInteger(anzahl) || anzahl < 1 || anzahl > 500) return res.status(400).json({ error: 'bad_anzahl' });
             return res.status(200).json(await db.rpc('eb_nummern_vergeben', { p_user: userId, p_company: company, p_anzahl: anzahl }));
+        }
+        if (action === 'nummer' && body.typ === 'retoure') {
+            return res.status(200).json(await db.rpc('retoure_nummer_vergeben', { p_user: userId, p_company: company }));
         }
         if (action === 'nummer') {
             var praefix = PRAEFIX[body.typ];

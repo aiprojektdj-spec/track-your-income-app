@@ -28,7 +28,7 @@ const ServerAbbild = {
     FIRMA_RE: /^(co_[a-z0-9]{1,40})__(.+)$/,
     ART_RE:   /^[a-z0-9_]{1,40}$/,
     KEY_RE:   /^[a-z0-9_]{1,60}$/,
-    AUSGENOMMEN: ['audit_log', 'reselling_tombstones'],
+    AUSGENOMMEN: ['audit_log', 'reselling_tombstones', 'reselling_abgelehnte_entwuerfe'],
     ORD: 'ord__',
 
     istOrd(key) { return String(key || '').indexOf(this.ORD) === 0; },

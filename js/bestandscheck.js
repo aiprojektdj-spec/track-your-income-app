@@ -483,6 +483,57 @@ const Bestandscheck = {
         return { ok: true, text: 'Materialverbrauch verknüpft' };
     },
 
+    // ── Abgelehnte Entwürfe (R7) ────────────────────────────────────────────────────────
+    // Vom Server abgelehnte Neuanlagen (Verkauf/Retoure) bleiben lokal als Entwurf erhalten
+    // (js/server-store.js, _entwurfSichern). Verkäufe lassen sich neu buchen; Retouren
+    // brauchen eine Server-Nummer und werden von Hand unter Lager → Retouren neu erfasst.
+    entwuerfe() { return Store.get('abgelehnte_entwuerfe') || []; },
+
+    entwurfVerwerfen(id) {
+        const liste = this.entwuerfe();
+        const neu = liste.filter(x => x.id !== id);
+        if (neu.length === liste.length) return { ok: false, fehler: 'Entwurf nicht gefunden' };
+        Store.set('abgelehnte_entwuerfe', neu);
+        this.hinweisZeigen();
+        return { ok: true, text: 'Entwurf verworfen' };
+    },
+
+    // Dauerhafter Hinweis unter der Navigation, solange Entwürfe offen sind — ohne Schließen-Knopf,
+    // verschwindet mit dem letzten erledigten Entwurf. Aufbau wie App._showBackupBanner.
+    hinweisZeigen() {
+        if (typeof document === 'undefined' || !document.getElementById) return;
+        const n = this.entwuerfe().length;
+        let band = document.getElementById('_entwurfBanner');
+        if (!n) { if (band) band.remove(); return; }
+        if (!band) {
+            band = document.createElement('div');
+            band.id = '_entwurfBanner';
+            band.className = '_backup-banner';
+            band.setAttribute('role', 'status');
+            const topnav = document.querySelector('.topnav');
+            if (topnav) topnav.insertAdjacentElement('afterend', band);
+            else document.body.prepend(band);
+        }
+        band.innerHTML = `
+            <i class="ti ti-alert-triangle" style="font-size:16px;"></i>
+            <span><strong>${n === 1 ? '1 Eintrag' : n + ' Einträge'} vom Server abgelehnt.</strong>
+            Nicht gebucht — liegt als Entwurf unter Einstellungen → Bestandscheck.</span>
+            <button class="btn btn-sm btn-primary" style="white-space:nowrap;" data-entwurf-oeffnen>Ansehen</button>`;
+        band.querySelector('[data-entwurf-oeffnen]').addEventListener('click', () => App.navigate('bestandscheck'));
+    },
+
+    entwurfBuchen(id) {
+        const e = this.entwuerfe().find(x => x.id === id);
+        if (!e) return { ok: false, fehler: 'Entwurf nicht gefunden' };
+        if (e.art !== 'sales') return { ok: false, fehler: 'Retouren bitte unter Lager → Retouren neu erfassen' };
+        const neu = Object.assign({}, e.data);
+        ['id', 'createdAt', 'updatedAt', '_dev', '_checksum', 'gesperrt'].forEach(f => delete neu[f]);
+        const gespeichert = neu.purchaseIds ? Store.saveSaleMulti(neu) : Store.saveSale(neu);
+        if (!gespeichert || !gespeichert.id) return { ok: false, fehler: 'Nicht gebucht (Sperre oder Limit) — Entwurf bleibt erhalten.' };
+        this.entwurfVerwerfen(id);
+        return { ok: true, text: 'Verkauf neu gebucht — der Server prüft ihn beim nächsten Abgleich erneut' };
+    },
+
     // ── Seite ───────────────────────────────────────────────────────────────────────────
     _befund: null,
 
@@ -514,6 +565,25 @@ const Bestandscheck = {
                 </table></div>${mehr}
             </div>`;
         }).join('');
+        const entwuerfe = this.entwuerfe();
+        const entwurfKarte = !entwuerfe.length ? '' : `
+            <div class="card" style="margin-bottom:16px;">
+                <div class="card-header"><div class="card-title">Vom Server abgelehnt <span class="badge badge-warning">${entwuerfe.length}</span></div></div>
+                <p style="font-size:13px;color:var(--text-secondary);margin:0 0 10px;">Diese Einträge hat der Server abgelehnt (z. B. Artikel schon verkauft oder Zeitraum festgeschrieben). Sie stehen nicht mehr in den Listen und zählen nicht in Auswertungen. Der Lagerstatus der Artikel wurde zurückgesetzt.</p>
+                <div class="table-container"><table>
+                    <thead><tr><th>Datum</th><th>Eintrag</th><th>Grund</th><th>Aktion</th></tr></thead>
+                    <tbody>${entwuerfe.map(x => `
+                        <tr>
+                            <td>${esc(x.data && x.data.datum ? (Utils.formatDate ? Utils.formatDate(x.data.datum) : x.data.datum) : '')}</td>
+                            <td>${x.art === 'sales' ? esc(this._saleText(x.data || {})) + ' · ' + fmt(this._saleBrutto(x.data || {})) : 'Retoure ' + esc((x.data && x.data.nummer) || '') + ' · ' + fmt(x.data && x.data.erstattungBetrag)}</td>
+                            <td>${esc(x.grund || '')}</td>
+                            <td style="white-space:nowrap;">
+                                ${x.art === 'sales' ? `<button class="btn btn-small" data-entwurf-buchen="${esc(x.id)}">Neu buchen</button> ` : ''}
+                                <button class="btn btn-small" data-entwurf-verwerfen="${esc(x.id)}">Verwerfen</button>
+                            </td>
+                        </tr>`).join('')}</tbody>
+                </table></div>
+            </div>`;
         return `
             <div class="page-header"><div><h2>Bestandscheck</h2>
                 <p>Sucht in der aktiven Firma nach Buchungen aus der Zeit vor den Korrekturen vom 14./15.10.2026. Es wird nichts geändert, bevor du einen Vorschlag einzeln übernimmst; jede Übernahme steht im Änderungsprotokoll, festgeschriebene Zeiträume werden nur per Storno korrigiert.</p>
@@ -522,6 +592,7 @@ const Bestandscheck = {
                 <button class="btn btn-small" id="bestandscheckNeu"><i class="ti ti-refresh"></i> Neu prüfen</button>
                 <span role="status" id="bestandscheckStatus" style="font-size:13px;color:var(--text-secondary);">${anzahl ? anzahl + ' Befunde in ' + b.funde.length + ' Bereichen' : 'Keine Altlasten gefunden.'}</span>
             </div>
+            ${entwurfKarte}
             ${abschnitte}`;
     },
 
@@ -531,6 +602,15 @@ const Bestandscheck = {
         const neu = () => { content.innerHTML = this.render(); this.init(); };
         const btn = document.getElementById('bestandscheckNeu');
         if (btn) btn.addEventListener('click', neu);
+        const entwurfAktion = (attr, fn, frage) => content.querySelectorAll('[' + attr + ']').forEach(el => el.addEventListener('click', () => {
+            if (!confirm(frage)) return;
+            el.disabled = true;
+            const r = fn.call(this, el.getAttribute(attr));
+            Utils.showToast(r.ok ? r.text : r.fehler, r.ok ? 'success' : 'error');
+            neu();
+        }));
+        entwurfAktion('data-entwurf-buchen', this.entwurfBuchen, 'Verkauf neu buchen? Er bekommt eine neue Nummer und wird vom Server erneut geprüft.');
+        entwurfAktion('data-entwurf-verwerfen', this.entwurfVerwerfen, 'Entwurf endgültig verwerfen?');
         content.querySelectorAll('[data-bestandscheck-korrektur]').forEach(el => el.addEventListener('click', () => {
             const id = el.dataset.bestandscheckKorrektur;
             let eintrag = null;

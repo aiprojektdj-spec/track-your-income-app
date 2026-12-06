@@ -74,6 +74,12 @@ const StornoVorgang = {
         this._busy[inv.id] = true;
         const hinweise = [];
         try {
+            // R7: Retourennummer vor dem Storno holen — ohne Antwort passiert gar nichts
+            let rtNummer;
+            if (erstattung && typeof ServerStore !== 'undefined' && ServerStore.vergibtNummer(Store._companyId)) {
+                try { rtNummer = await ServerStore.nummer(Store._companyId, 'retoure'); }
+                catch (err) { return { ok: false, fehler: err.message }; }
+            }
             const stornoDoc = await Store.createStornoRechnung(inv.id, e.grund, e.grundText || '', { stornoModell: 2 });
             if (!stornoDoc) return { ok: false, fehler: 'Stornorechnung konnte nicht erstellt werden' };
 
@@ -81,6 +87,7 @@ const StornoVorgang = {
                 // Auf den größten Zahlungsverkauf buchen — sein Satz bestimmt die USt-Berichtigung.
                 const ziel = zahl.sales.slice().sort((a, b) => (parseFloat(b.verkaufspreis) || 0) - (parseFloat(a.verkaufspreis) || 0))[0];
                 const r = Store.saveRetoure({
+                    nummer: rtNummer,
                     datum: erstattung.datum, saleId: ziel.id, rechnungId: inv.id, modell: 2,
                     erstattungBetrag: erstattung.betrag, ware: 'keine', zustand: 'Keine Ware zurück', artikelIds: [],
                     marke: 'Rechnung', artikeltyp: inv.nummer || '', vkPreis: zahl.summe,

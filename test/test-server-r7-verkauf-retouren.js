@@ -36,6 +36,8 @@ assert.ok(/'nummer_vergeben', 'retouren'/.test(MIG));
 assert.ok(/after insert or update on records/.test(MIG), 'after: Doppelimport-Index greift zuerst');
 assert.ok(/server_fuehrt/.test(MIG), 'nur bei „Server führt“');
 assert.ok(/\+ 0\.005/.test(MIG), 'Toleranz wie js/retouren.js');
+assert.ok(/v_rech <> '' and s\.data->>'_invoiceId' = v_rech\s+and r7_verkauf_aktiv\(s\.data\)/.test(MIG),
+    'Erstattungsgrenze: Zahlungen der Rechnung nur, wenn aktiv (auch nicht gegengebucht)');
 assert.ok(/grant execute on function retoure_nummer_vergeben\(text, text\) to service_role;/.test(MIG));
 for (const m of MIG.matchAll(/create or replace function (\w+)/g)) {
     assert.ok(new RegExp('alter function ' + m[1] + '\\(').test(MIG), 'Eigentümer: ' + m[1]);
@@ -123,6 +125,21 @@ function geraet(serverAntwort) {
     vor('s_weg', 'rt_alt'); vor('rt_alt', 's_neu'); vor('s_neu', 'rt_neu'); vor('p1', 's_neu');
     assert.deepStrictEqual(res.body.results.map(x => x.id), ['rt_neu', 's_neu', 'rt_alt', 's_weg', 'p1']);
     ok('Endpunkt: Freigaben vor neuen Verkäufen, Verkauf vor seiner Retoure, Ergebnisse in Eingangsreihenfolge');
+
+    // Kette im selben Paket: Verkauf → Retoure → Wiederverkauf desselben Artikels, einzeln nach Anlagezeit
+    rpcs = [];
+    res = await call({ action: 'push', company: 'co_f', ops: [
+        r('sales', 's2', { id: 's2', purchaseId: 'p1', createdAt: '2026-12-06T10:03:00Z' }),
+        r('retouren', 'rt1', { id: 'rt1', saleId: 's1', ware: 'zurueck', createdAt: '2026-12-06T10:02:00Z' }),
+        r('sales', 'gb', { id: 'gb', purchaseId: 'p1', _gegenbuchungZu: 's0', createdAt: '2026-12-06T09:00:00Z' }),
+        r('sales', 's3', { id: 's3', purchaseIds: ['p9'], createdAt: '2026-12-06T10:04:00Z' }),
+        r('sales', 's1', { id: 's1', purchaseIds: ['p1'], createdAt: '2026-12-06T10:01:00Z' })] });
+    const folge2 = rpcs.filter(x => x.name === 'datensatz_schreiben').map(x => x.args.p_id);
+    assert.deepStrictEqual(folge2.filter(id => ['s1', 'rt1', 's2'].includes(id)), ['s1', 'rt1', 's2'], 'Kette nach Anlagezeit: ' + folge2);
+    assert.ok(folge2.indexOf('gb') < folge2.indexOf('s1'), 'Gegenbuchung zählt nicht als Verkauf (Stufe 0): ' + folge2);
+    assert.ok(folge2.indexOf('s3') < folge2.indexOf('s1'), 'Verkauf ohne Kettenbezug bleibt in Stufe 2: ' + folge2);
+    assert.deepStrictEqual(res.body.results.map(x => x.id), ['s2', 'rt1', 'gb', 's3', 's1']);
+    ok('Endpunkt: Kette Verkauf → Retoure → Wiederverkauf im selben Paket in Anlagereihenfolge');
 
     // Nummer
     let G = geraet((b) => b.action === 'nummer' ? { json: { nummer: 'RT-2026-012' } } : { json: {} });

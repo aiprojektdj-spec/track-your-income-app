@@ -166,7 +166,7 @@ begin
      where s.company_id = new.company_id and s.art = 'sales' and not s.geloescht
        and (s.id = v_sale_id
             or (v_rech <> '' and s.data->>'_invoiceId' = v_rech
-                and coalesce(s.data->>'storniert', '') in ('', 'false')));
+                and r7_verkauf_aktiv(s.data)));
 
     select coalesce(sum(r7_betrag(r.data->>'erstattungBetrag')), 0) into v_bisher
       from records r

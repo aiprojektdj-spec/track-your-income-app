@@ -344,7 +344,7 @@ module.exports = async function handler(req, res) {
         }
 
         if (action === 'stb_einladen') {
-            var code = 'STB-' + crypto.randomBytes(4).toString('hex').toUpperCase();
+            var code = 'STB-' + crypto.randomBytes(8).toString('hex').toUpperCase();
             var ttl  = Math.min(Math.max(parseInt(body.ttl_stunden, 10) || 72, 1), 168);
             var ein  = await db.rpc('stb_einladung_erstellen', {
                 p_user: userId, p_company: company, p_code_hash: sha256(code), p_ttl_stunden: ttl
@@ -354,7 +354,7 @@ module.exports = async function handler(req, res) {
 
         if (action === 'stb_einloesen') {
             var rohCode = String(body.code || '').trim().toUpperCase();
-            if (!/^STB-[0-9A-F]{8}$/.test(rohCode)) return res.status(400).json({ error: 'bad_code' });
+            if (!/^STB-[0-9A-F]{16}$/.test(rohCode)) return res.status(400).json({ error: 'bad_code' });
             return res.status(200).json(await db.rpc('stb_einladung_einloesen', {
                 p_user: userId, p_code_hash: sha256(rohCode)
             }));
@@ -371,9 +371,13 @@ module.exports = async function handler(req, res) {
         if (action === 'stb_widerrufen') {
             var stbUser = String(body.stb_user || '').trim();
             if (!stbUser || stbUser.length > 100) return res.status(400).json({ error: 'bad_stb_user' });
-            return res.status(200).json(await db.rpc('stb_zugang_widerrufen', {
+            var weg = await db.rpc('stb_zugang_widerrufen', {
                 p_user: userId, p_company: company, p_stb_user: stbUser
-            }));
+            });
+            // Auch eine alte E2E-Freigabe (api/sync.js grant) beenden, sonst signiert
+            // api/blob-upload.js diesem StB weiter Anhaenge. Gilt je Konto, nicht je Firma.
+            await store.revokeGrant(userId, stbUser);
+            return res.status(200).json(weg);
         }
     } catch (e) {
         return rpcFehler(res, e, 'RPC_' + String(action || '').toUpperCase());

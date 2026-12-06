@@ -799,7 +799,7 @@ var AuthUI = (function () {
             // Ob der Code gilt, entscheidet allein der Server.
             '<p style="color:var(--text-muted,#666);font-size:11.5px;margin:10px 0 8px;line-height:1.6;text-align:left;">Oder löse den Einladungscode deines Mandanten ein:</p>',
             '<div style="display:flex;gap:8px;">',
-            '<input type="text" id="stbRedeemCode" aria-label="Einladungscode" placeholder="STB-XXXXXXXX" autocomplete="off" style="flex:1;min-width:0;font-family:monospace;font-size:12px;background:var(--surface-2,rgba(255,255,255,.04));border:1px solid var(--border,#2e2e42);border-radius:8px;padding:8px 10px;color:var(--text-primary,#fff);">',
+            '<input type="text" id="stbRedeemCode" aria-label="Einladungscode" placeholder="STB-XXXXXXXXXXXXXXXX" autocomplete="off" style="flex:1;min-width:0;font-family:monospace;font-size:12px;background:var(--surface-2,rgba(255,255,255,.04));border:1px solid var(--border,#2e2e42);border-radius:8px;padding:8px 10px;color:var(--text-primary,#fff);">',
             '<button data-action="stb-redeem" style="background:var(--surface-2,rgba(255,255,255,.04));border:1px solid var(--border,#2e2e42);color:var(--text-primary,#fff);font-size:12px;padding:0 12px;border-radius:8px;cursor:pointer;white-space:nowrap;">Einlösen</button>',
             '</div>',
             '<div id="stbRedeemStatus" role="status" style="color:var(--text-secondary,#ccc);font-size:12px;margin-top:6px;text-align:left;"></div>',

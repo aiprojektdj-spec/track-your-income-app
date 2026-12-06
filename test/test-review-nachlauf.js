@@ -13,7 +13,7 @@ const ok = (m) => console.log('✓ ' + m);
     // 1: Einladungscode auf dem Kaufbildschirm einloesbar
     const gate = read('js/whop-auth.js').split('function _showNoMembershipScreen')[1].split('function _injectWidget')[0];
     assert.ok(/id="stbRedeemCode"/.test(gate) && /data-action="stb-redeem"/.test(gate) && /id="stbRedeemStatus"/.test(gate), '1 Eingabe fehlt');
-    const felder = { stbRedeemCode: { value: 'stb-0123abcd' }, stbRedeemStatus: { textContent: '' } };
+    const felder = { stbRedeemCode: { value: 'stb-0123abcd4567ef89' }, stbRedeemStatus: { textContent: '' } };
     let reload = 0, antwort = { status: 'ungueltig' };
     const ctx = {
         console, TextEncoder, TextDecoder, module: { exports: {} }, localStorage: { getItem: () => 'tok', setItem() {}, removeItem() {} },

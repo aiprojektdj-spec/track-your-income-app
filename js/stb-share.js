@@ -508,7 +508,7 @@ var StbShare = (function () {
             '<div style="border-top:1px solid var(--border);padding-top:12px;display:flex;flex-direction:column;gap:8px;">' +
               '<div style="font-size:12px;color:var(--text-secondary);">Einladungscode vom Mandanten einlösen:</div>' +
               '<div style="display:flex;gap:8px;">' +
-                '<input type="text" id="stbRedeemCode" class="form-input" placeholder="STB-XXXXXXXX" autocomplete="off" style="font-family:monospace;flex:1;">' +
+                '<input type="text" id="stbRedeemCode" class="form-input" placeholder="STB-XXXXXXXXXXXXXXXX" autocomplete="off" style="font-family:monospace;flex:1;">' +
                 '<button class="btn btn-primary" data-action="stb-redeem" style="white-space:nowrap;">Einlösen</button>' +
               '</div>' +
             '</div>' +
@@ -523,8 +523,8 @@ var StbShare = (function () {
         // Auf dem Kaufbildschirm liegen Toasts hinter dem Overlay, dort steht die Meldung im Feld
         var gate = document.getElementById('stbRedeemStatus');
         var melde = function (m, t) { if (gate) gate.textContent = m; else _toast(m, t); };
-        if (!/^STB-[0-9A-F]{8}$/.test(code)) {
-            melde('Bitte gültigen Code im Format STB-XXXXXXXX eingeben.', 'warning');
+        if (!/^STB-[0-9A-F]{16}$/.test(code)) {
+            melde('Bitte gültigen Code im Format STB- plus 16 Zeichen eingeben.', 'warning');
             return;
         }
         try {
@@ -532,6 +532,7 @@ var StbShare = (function () {
             if (r.status !== 200) { melde('Einlösen fehlgeschlagen (' + r.status + ').', 'error'); return; }
             if (r.json.status === 'ungueltig') { melde('Einladungscode nicht gefunden.', 'error'); return; }
             if (r.json.status === 'abgelaufen') { melde('Einladungscode ist abgelaufen, widerrufen oder bereits eingelöst.', 'warning'); return; }
+            if (r.json.status === 'eigene_firma') { melde('Das ist der Code für deine eigene Firma. Gib ihn deinem Steuerberater.', 'warning'); return; }
             if (gate) { location.reload(); return; }   // das Gate prueft neu und laesst ihn herein
             _toast('Zugang zu „' + (r.json.name || r.json.company_id) + '“ aktiviert.', 'success');
             clientsFlow();
@@ -665,7 +666,18 @@ var StbShare = (function () {
     }
 
     // ── Read-Only-Banner (beim Laden, wenn Mandantenansicht aktiv) ────────────
+    // Nach einem Widerruf den geladenen Mandanten-Spiegel entfernen. Nur ein 403 zählt:
+    // offline oder bei Serverfehlern bleibt alles, wie es ist.
+    async function pruefeServerZugang() {
+        var fremd = _companies().filter(function (c) { return c && c._readonly && c._source === 'server'; });
+        for (var i = 0; i < fremd.length; i++) {
+            var r = await _dataApi({ action: 'pull', company: fremd[i].id, seq: 0, limit: 1 });
+            if (r.status === 403) { exitClient(); return; }
+        }
+    }
+
     function initReadonlyBanner() {
+        pruefeServerZugang().catch(function (e) { console.warn('[StbShare] Zugangsprüfung', e); });
         if (!isReadonly() || document.getElementById('stbRoBanner')) return;
         document.body.classList.add('stb-readonly');
         var active = localStorage.getItem('oyi_active_company');
@@ -698,6 +710,7 @@ var StbShare = (function () {
         exitClient: exitClient,
         manageFlow: manageFlow,
         initReadonlyBanner: initReadonlyBanner,
+        pruefeServerZugang: pruefeServerZugang,
         _createServerInvite: _createServerInvite,
         _redeemCode: _redeemCode,
         _doInvite: _doInvite,

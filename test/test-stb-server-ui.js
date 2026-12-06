@@ -140,5 +140,32 @@ function loadServerStore(fetchMock) {
     assert.ok(/set widerrufen_am = now\(\)\s+where company_id = p_company and widerrufen_am is null and eingeloest_am is null/.test(sql),
         'offene Einladungen muessen widerrufbar sein');
 
+    // Eigene Firma: Pruefung vor dem Verbrauchen des Codes
+    assert.ok(einloesen.indexOf("'eigene_firma'") > 0 && einloesen.indexOf("'eigene_firma'") < einloesen.indexOf('update stb_einladungen'), 'Owner darf eigenen Code nicht verbrauchen');
+    const widerruf = sql.slice(sql.indexOf('function stb_zugang_widerrufen'));
+    assert.ok(/update stb_einladungen set widerrufen_am = now\(\)/.test(widerruf), 'Widerruf entwertet die Einladung');
+
+    const dataJs = fs.readFileSync(path.join(root, 'api/data.js'), 'utf8');
+    assert.ok(/randomBytes\(8\)/.test(dataJs) && /STB-\[0-9A-F\]\{16\}/.test(dataJs), 'Code hat 64 Bit');
+    assert.ok(/stb_zugang_widerrufen[\s\S]{0,500}store\.revokeGrant\(userId, stbUser\)/.test(dataJs), 'Widerruf beendet auch den E2E-Grant');
+
+    // 4. Nach 403 wird der Mandanten-Spiegel entfernt, bei Serverfehler nicht
+    for (const [status, erwartet] of [[403, 1], [500, 0], [200, 0]]) {
+        let entladen = 0;
+        const ls = { oyi_companies: JSON.stringify([{ id: 'co_m', _readonly: true, _source: 'server' }]) };
+        const ctx = {
+            console,
+            localStorage: { getItem: (k) => (k in ls ? ls[k] : null), setItem: (k, v) => { ls[k] = String(v); }, removeItem: (k) => { delete ls[k]; } },
+            fetch: async () => ({ status, json: async () => ({}) }),
+            ServerStore: { foreignUnload: () => { entladen++; } },
+            location: { reload: () => {} },
+            TextEncoder,
+            module: { exports: {} }, exports: {}
+        };
+        vm.runInNewContext(fs.readFileSync(path.join(root, 'js/stb-share.js'), 'utf8'), ctx);
+        await ctx.module.exports.pruefeServerZugang();
+        assert.equal(entladen, erwartet, 'Status ' + status);
+    }
+
     console.log('✓ test-stb-server-ui.js: alle Pruefungen bestanden');
 })();

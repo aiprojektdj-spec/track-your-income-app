@@ -58,6 +58,8 @@ var MAX_AUDIT   = 2000;                    // Einträge je migrate_commit
 var PARALLEL    = 4;                       // gleichzeitige RPCs je Request (DB serialisiert je Firma)
 var RATE_MAX    = 120;                     // je Nutzer und Minute — der Umzug schickt viele Stücke
 var IP_RATE_MAX = 120;                     // je IP und Minute, vor Whop
+var STB_EINLOESEN_MAX     = 10;            // Einlöse-Versuche je Nutzer bzw. IP …
+var STB_EINLOESEN_FENSTER = 600;           // … in 10 Minuten
 var MAX_ENTPACKT = 64 * 1024 * 1024;       // gzip-Body entpackt (Schutz gegen gzip-Bomben)
 var PRAEFIX     = { rechnung: 'RE', angebot: 'AN', gutschrift: 'GU', stornorechnung: 'SR' };   // wie Store
 
@@ -338,6 +340,14 @@ module.exports = async function handler(req, res) {
         if (action === 'stb_einloesen') {
             var rohCode = String(body.code || '').trim().toUpperCase();
             if (!/^STB-[0-9A-F]{16}$/.test(rohCode)) return res.status(400).json({ error: 'bad_code' });
+            // Eigener enger Deckel gegen Code-Raten, je Nutzer und je IP (best-effort wie oben).
+            if (rateOk) {
+                try {
+                    if (await store.rateHit('data:stb_einloesen:' + userId, STB_EINLOESEN_FENSTER) > STB_EINLOESEN_MAX
+                        || await store.rateHit('data:stb_einloesen_ip:' + ip, STB_EINLOESEN_FENSTER) > STB_EINLOESEN_MAX)
+                        return res.status(429).json({ error: 'rate_limited' });
+                } catch (e) { await alertOps('data', 'stb-einloesen-rate-limit-open', e && e.message); }
+            }
             return res.status(200).json(await db.rpc('stb_einladung_einloesen', {
                 p_user: userId, p_code_hash: sha256(rohCode)
             }));

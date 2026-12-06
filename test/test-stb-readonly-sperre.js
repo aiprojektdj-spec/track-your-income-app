@@ -90,6 +90,20 @@ check('D4 auch die Einstiege "Neue Rechnung"/"Neues Angebot"',
         .every(id => cssSrc.includes('body.stb-readonly ' + id)));
 check('D5 Vorschau und Abbrechen bleiben sichtbar (lesend bzw. Ausweg)',
       !/body\.stb-readonly #invPreview/.test(cssSrc) && !/body\.stb-readonly #invCancel/.test(cssSrc));
+// Lager, Eigenbelege, Rechnungspositionen (PR #89, Fund 5 aus H1-stb-rolle.md)
+check('D6 Schreib-Knoepfe in Lager/Eigenbelege/Positionen werden ausgeblendet',
+      ['#neuArtikelBtn','#bulkEinkaufBtn','#lagerKategorienBtn','#lagerStatusBtn','#sidebarNeuArtikel',
+       '#sidebarBulkEinkauf','#sidebarExcelImport','#salesImportBtn','#lagerBulkStatus','#lagerBulkVerkauf',
+       '#layoutAddZone','#layoutEditToggle','#layoutEditStart','[data-sell]','[data-edit-sale]',
+       '[data-storno-lager]','[data-status-modal]','[data-edit-lager]','[data-delete-lager]',
+       '[data-upload-photo]','[data-action="eb-import-csv"]','[data-action="eb-confirm-beleg"]',
+       '[data-action="eb-produkt-form"]','[data-action="eb-edit-produkt"]','[data-action="eb-delete-produkt"]',
+       '#addPosition','#addFromLager','#npSave','.pos-new-prod','.pos-lager-btn','.pos-remove']
+        .every(s => cssSrc.includes('body.stb-readonly ' + s)));
+check('D7 Zonen-Knopf mit Namen bleibt sichtbar, nur unklickbar; Layout-Ansicht bleibt',
+      /body\.stb-readonly \[data-zone-pick\] \{ pointer-events: none; \}/.test(cssSrc)
+      && !/body\.stb-readonly \[data-zone-pick\],/.test(cssSrc)
+      && !/body\.stb-readonly #layoutConfigGrid/.test(cssSrc));
 
 // E) Die Attribut-Luecke. Der Chokepoint prueft blocks() NUR fuer data-action und
 // data-action-submit; an -input/-change/-blur haengen weitere Namen, die ein Namensfilter

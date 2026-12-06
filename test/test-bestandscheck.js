@@ -368,5 +368,29 @@ check('Abgelehnte Entwürfe: Anzeige, neu buchen (Verkauf), verwerfen, Retoure n
     assert.ok(!B.entwurfVerwerfen('rt9').ok);
 });
 
+check('Abgelehnte Entwürfe: dauerhaftes Hinweisband bis zum letzten Entwurf, ohne Schließen-Knopf', () => {
+    const ctx = welt();
+    const B = ctx.Bestandscheck;
+    const els = {};
+    let nav = null;
+    const el = () => ({ attrs: {}, innerHTML: '', remove() { delete els[this.id]; }, setAttribute(k, v) { this.attrs[k] = v; },
+        insertAdjacentElement(_, e) { els[e.id] = e; }, querySelector: () => ({ addEventListener: (_, fn) => { el.klick = fn; } }) });
+    ctx.document = { getElementById: id => els[id] || null, createElement: el, querySelector: () => el(), body: { prepend: e => { els[e.id] = e; } } };
+    ctx.App = { navigate: p => { nav = p; } };
+    B.hinweisZeigen();
+    assert.ok(!els._entwurfBanner, 'ohne Entwürfe kein Band');
+    ctx.Store.set('abgelehnte_entwuerfe', [{ id: 'a', art: 'retouren', data: {} }, { id: 'b', art: 'retouren', data: {} }]);
+    B.hinweisZeigen();
+    const band = els._entwurfBanner;
+    assert.ok(band && /2 Einträge vom Server abgelehnt/.test(band.innerHTML), 'Band mit Anzahl');
+    assert.ok(!/Hinweis schließen|&times;/.test(band.innerHTML), 'kein Schließen-Knopf');
+    assert.strictEqual(band.attrs.role, 'status');
+    el.klick(); assert.strictEqual(nav, 'bestandscheck');
+    B.entwurfVerwerfen('a');
+    assert.ok(/1 Eintrag vom Server/.test(els._entwurfBanner.innerHTML), 'Anzahl nachgezogen');
+    B.entwurfVerwerfen('b');
+    assert.ok(!els._entwurfBanner, 'mit dem letzten Entwurf weg');
+});
+
 console.log(`\n${pass} bestanden, ${fail} fehlgeschlagen`);
 if (fail) process.exit(1);

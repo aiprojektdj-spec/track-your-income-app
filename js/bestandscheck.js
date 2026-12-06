@@ -494,7 +494,32 @@ const Bestandscheck = {
         const neu = liste.filter(x => x.id !== id);
         if (neu.length === liste.length) return { ok: false, fehler: 'Entwurf nicht gefunden' };
         Store.set('abgelehnte_entwuerfe', neu);
+        this.hinweisZeigen();
         return { ok: true, text: 'Entwurf verworfen' };
+    },
+
+    // Dauerhafter Hinweis unter der Navigation, solange Entwürfe offen sind — ohne Schließen-Knopf,
+    // verschwindet mit dem letzten erledigten Entwurf. Aufbau wie App._showBackupBanner.
+    hinweisZeigen() {
+        if (typeof document === 'undefined' || !document.getElementById) return;
+        const n = this.entwuerfe().length;
+        let band = document.getElementById('_entwurfBanner');
+        if (!n) { if (band) band.remove(); return; }
+        if (!band) {
+            band = document.createElement('div');
+            band.id = '_entwurfBanner';
+            band.className = '_backup-banner';
+            band.setAttribute('role', 'status');
+            const topnav = document.querySelector('.topnav');
+            if (topnav) topnav.insertAdjacentElement('afterend', band);
+            else document.body.prepend(band);
+        }
+        band.innerHTML = `
+            <i class="ti ti-alert-triangle" style="font-size:16px;"></i>
+            <span><strong>${n === 1 ? '1 Eintrag' : n + ' Einträge'} vom Server abgelehnt.</strong>
+            Nicht gebucht — liegt als Entwurf unter Einstellungen → Bestandscheck.</span>
+            <button class="btn btn-sm btn-primary" style="white-space:nowrap;" data-entwurf-oeffnen>Ansehen</button>`;
+        band.querySelector('[data-entwurf-oeffnen]').addEventListener('click', () => App.navigate('bestandscheck'));
     },
 
     entwurfBuchen(id) {

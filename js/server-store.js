@@ -259,9 +259,10 @@ const ServerStore = {
                         this._dirty.add(ServerAbbild.vollerSchluessel(company, a.art));
                     });
                     if (company === Store._companyId) abgelehnt.forEach((a) => { this._entwurfSichern(a); this._artikelZuruecksetzen(a); });
+                    if (abgelehnt.length && company === Store._companyId && typeof Bestandscheck !== 'undefined') Bestandscheck.hinweisZeigen();
                     if (abgelehnt.length) this._spaeter();
                     if (k.length && company === Store._companyId) this._neuZeichnen(false, abgelehnt.length
-                        ? 'Vom Server abgelehnt (' + abgelehnt.map((a) => a.grund).join(', ') + '). Der Eintrag liegt als Entwurf in „abgelehnte_entwuerfe“, bitte Lagerstatus prüfen.'
+                        ? 'Vom Server abgelehnt (' + abgelehnt.map((a) => a.grund).join(', ') + '). Der Eintrag liegt als Entwurf unter Einstellungen → Bestandscheck, bitte Lagerstatus prüfen.'
                         : gesperrt
                         ? 'Gesperrt (GoBD): Der Server hat die Änderung abgelehnt — Server-Stand übernommen.'
                         : 'Ein anderes Gerät hat das zwischenzeitlich geändert — Server-Stand übernommen.');

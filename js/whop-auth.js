@@ -747,7 +747,7 @@ var AuthUI = (function () {
 
         var overlay = document.createElement('div');
         overlay.id = 'whopNoMemberOverlay';
-        overlay.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.92);display:flex;align-items:center;justify-content:center;z-index:99999;padding:20px;';
+        overlay.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.92);display:flex;z-index:99999;padding:20px;overflow-y:auto;overscroll-behavior:contain;';
         overlay.innerHTML = [
             '<div style="background:var(--surface,#1e1e2e);border:1px solid var(--border,#2e2e42);border-radius:16px;padding:32px 28px;max-width:440px;width:100%;text-align:center;box-shadow:0 32px 80px rgba(0,0,0,.8);">',
             '<div style="font-size:40px;color:var(--accent,#10b981);margin-bottom:12px;line-height:1;">◆</div>',
@@ -806,9 +806,10 @@ var AuthUI = (function () {
             '</div>'
         ].join('');
         document.body.appendChild(overlay);
-        // Der Kaufbildschirm scrollt sonst nicht (kleine Geraete)
-        overlay.firstElementChild.style.maxHeight = '92vh';
-        overlay.firstElementChild.style.overflowY = 'auto';
+        // Die ganze Flaeche scrollt, nicht nur die Karte: sonst reagiert das Mausrad neben der
+        // Karte nicht (2026-12-06). margin:auto zentriert, solange alles passt, und laesst den
+        // Kopf sonst oben stehen statt ihn wie align-items:center abzuschneiden.
+        overlay.firstElementChild.style.margin = 'auto';
         _trapFocus(overlay, { closable: false, labelledBy: 'waNoMemberTitle' });
         // Gekündigt, aber noch in der Löschfrist: Export anbieten, wenn der Server ihn erlaubt
         if (typeof ExportNachlauf !== 'undefined') ExportNachlauf.anbieten(overlay.firstElementChild);

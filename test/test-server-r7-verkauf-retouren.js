@@ -154,5 +154,20 @@ function geraet(serverAntwort) {
     assert.deepStrictEqual(ops.find(o => o.key === 'ord__sales').data, ['s1'], 'Reihenfolge nachgezogen');
     ok('Browser: abgelehnte Neuanlage wird lokal entfernt und gemeldet');
 
+    // Artikelstatus der abgelehnten Neuanlage zurücksetzen
+    G = geraet((b) => b.action === 'push' ? { json: { results: b.ops.map((o) =>
+        o.id === 's2' ? { status: 'gesperrt', grund: 'Periode festgeschrieben' } : { status: 'ok', version: 1 }) } } : { json: {} });
+    G.ls.set('stackr_server_fuehrt', JSON.stringify(['co_f']));
+    G.Store._cache['co_f__reselling_purchases'] = JSON.stringify([{ id: 'p1', status: 'verkauft' }, { id: 'p2', status: 'verkauft' }]);
+    G.Store._cache['co_f__reselling_sales'] = JSON.stringify([{ id: 's1', purchaseId: 'p2' }, { id: 's2', purchaseId: 'p1' }]);
+    G.SS.notiere('co_f__reselling_sales');
+    await G.SS.verarbeite();
+    const st = Object.fromEntries(JSON.parse(G.Store._cache['co_f__reselling_purchases']).map(p => [p.id, p.status]));
+    assert.deepStrictEqual(st, { p1: 'verfuegbar', p2: 'verkauft' }, 'nur der Artikel des abgelehnten Verkaufs');
+    ok('Browser: abgelehnter Verkauf gibt seinen Artikel wieder frei');
+
+    assert.ok(/ServerStore\.vergibtNummer/.test(fs.readFileSync(path.join(ROOT, 'js/shopify-import.js'), 'utf8')), 'Shopify-Import prüft Server führt');
+    ok('Shopify-Import: bei Server führt vorab abgelehnt');
+
     console.log('\n' + pass + ' Prüfungen ok');
 })().catch((e) => { console.error(e); process.exit(1); });

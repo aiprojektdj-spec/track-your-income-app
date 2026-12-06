@@ -234,7 +234,7 @@ const ServerStore = {
                         // R7: Neuanlage abgelehnt (kein Server-Stand) — lokal entfernen
                         this._abweichung(ok + ': abgelehnt' + (x.grund ? ' (' + x.grund + ')' : ''));
                         serverStand.push({ t: 'r', art: e.op.art, id: e.op.id, geloescht: true });
-                        abgelehnt.push({ art: e.op.art, grund: x.grund || '' });
+                        abgelehnt.push({ art: e.op.art, grund: x.grund || '', data: e.op.data });
                         raus.push(e);
                     }
                     else if (x.status === 'konflikt' && e.versuche < 3) {
@@ -258,6 +258,7 @@ const ServerStore = {
                         this._vergiss(m, { t: 's', key: ServerAbbild.ORD + a.art });
                         this._dirty.add(ServerAbbild.vollerSchluessel(company, a.art));
                     });
+                    if (company === Store._companyId) abgelehnt.forEach((a) => this._artikelZuruecksetzen(a));
                     if (abgelehnt.length) this._spaeter();
                     if (k.length && company === Store._companyId) this._neuZeichnen(false, abgelehnt.length
                         ? 'Vom Server abgelehnt (' + abgelehnt.map((a) => a.grund).join(', ') + '). Eintrag entfernt, bitte Lagerstatus prüfen.'
@@ -269,6 +270,36 @@ const ServerStore = {
                 if (neu.length) this._spaeter();
             }
         }
+    },
+
+    // Abgelehnte Neuanlage: der Artikelstatus wurde im selben Zug lokal (und per Push auch auf dem
+    // Server) geändert — ohne Rückbuchung bliebe der Artikel „verkauft“ ohne Verkauf bzw. „verfügbar“
+    // trotz Verkauf. Verkauf → verfügbar (wenn kein anderer aktiver Verkauf ihn hält);
+    // Retoure mit Rücknahme → wieder verkauft (wenn ihr Verkauf noch aktiv ist).
+    _artikelZuruecksetzen(a) {
+        const d = a.data || {};
+        const aktiv = (s) => s && !s.storniert && !s.gegengebucht && !s._gegenbuchungZu;
+        const verkaeufe = Store.getAllSalesRaw();
+        const purchases = Store.getAllPurchasesRaw();
+        let ziel, ids;
+        if (a.art === 'sales') {
+            ids = d.purchaseIds || (d.purchaseId ? [d.purchaseId] : []);
+            ziel = 'verfuegbar';
+        } else {
+            const v = verkaeufe.find((s) => s.id === d.saleId);
+            if (!aktiv(v) || d.ware === 'keine') return;
+            ids = d.artikelIds || [];
+            ziel = 'verkauft';
+        }
+        let geaendert = false;
+        ids.forEach((pid) => {
+            const p = purchases.find((x) => x.id === pid);
+            if (!p || p.storniert) return;
+            const gehalten = verkaeufe.some((s) => aktiv(s) && s.id !== d.id && (s.purchaseId === pid || (s.purchaseIds || []).indexOf(pid) >= 0));
+            if (ziel === 'verfuegbar' ? (p.status !== 'verkauft' || gehalten) : p.status === 'verkauft') return;
+            p.status = ziel; Store._stampRecord(p); geaendert = true;
+        });
+        if (geaendert) Store.set('purchases', purchases);
     },
 
     _vergiss(m, op) {

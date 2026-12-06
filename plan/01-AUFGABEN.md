@@ -66,6 +66,24 @@ Die drei Funde aus Live-Test 5 sind weiterhin gefixt und stehen unten als ✅ �
 was sich beim Bauen gegenüber der ursprünglichen Fundbeschreibung als falsch herausgestellt hat.
 Das ist bei zweien von dreien passiert, also beim Lesen der Fundtexte einkalkulieren.
 
+### 1.12 Nacharbeiten R7 Verkauf/Retouren (PR #94, `9fa6aed`) · offen, eingetragen 2026-12-06
+
+Gegen den Code geprüft am 2026-12-06 (Stand `origin/master`).
+
+- **a) Retoure löschen/ändern nach Wiederverkauf (niedrig).** `p1` verkauft (`s1`), per Retoure
+  `rt1` (`ware` `zurueck`/`defekt`) zurück, erneut verkauft (`s2`). Wird `rt1` danach gelöscht oder
+  auf `ware = 'keine'` geändert, prüft der Trigger `r7_verkauf_pruefen`
+  (`supabase/migrations/20261204000001_r7_verkauf_retouren.sql`) das nicht nach: Er bricht bei
+  `new.geloescht` sofort ab und prüft bei Retouren nur die Erstattungsgrenze. Danach stehen `s1`
+  und `s2` aktiv auf `p1`. In der App abgefangen, nur über die API erreichbar. Herkunft: Fund 5
+  in `plan/archiv/I1-gegenpruefung-pr94.md`.
+- **b) Browser-Test, mit R9:** Hinweisband `#_entwurfBanner` und Bestandscheck-Karte „Vom Server
+  abgelehnt“ (`js/bestandscheck.js`). Braucht „Server führt“ und eine vom Server abgelehnte
+  Neuanlage — vorher nicht sinnvoll testbar.
+- **c) Shopify-Import, mit R10:** Retourennummer vom Server (`ServerStore.nummer`) vor
+  `Retouren.buche` holen. Bis dahin lehnt `ShopifyImport.importiere` bei „Server führt“ mit
+  `status: 'pruefen'` ab (`js/shopify-import.js`, Kommentar `R7`).
+
 ### 1.11 Bestandscheck für Altdaten vor den Audit-Fixes · ✅ erledigt 2026-10-19 (PR #61, #63)
 
 Die Audit-Fixes vom 14./15.10.2026 (EÜR als Zahlungsrechnung, Steuerstatus je Vorgang,

@@ -584,6 +584,87 @@ const ServerStore = {
         return keys;
     },
 
+    // ── StB-Read-Only: fremde serverführende Firma lesend laden (kein Spiegel/Outbox) ──
+    async foreignLoad(companyObj) {
+        const id = companyObj && companyObj.id;
+        if (!/^co_[a-z0-9]{1,40}$/.test(String(id || ''))) throw new Error('Firmen-ID ungültig');
+        // Kollisionsschutz: eigene Nicht-Readonly-Firma nie überschreiben
+        let mine = [];
+        try { mine = JSON.parse(localStorage.getItem('oyi_companies') || '[]'); } catch (e) {}
+        if (mine.some((c) => c && c.id === id && !c._readonly)) {
+            throw new Error('ID-Kollision mit eigener Firma');
+        }
+        const rows = [];
+        let seq = 0;
+        for (let runde = 0; runde < 10000; runde++) {
+            const r = await this._api({ action: 'pull', company: id, seq, limit: 1000 });
+            if (r.status === 403) throw new Error('Kein Zugriff auf diese Firma');
+            if (r.status !== 200) throw new Error('Abruf fehlgeschlagen (' + r.status + ')');
+            (r.json.rows || []).forEach((z) => rows.push(z));
+            seq = r.json.bis || seq;
+            if (!r.json.mehr) break;
+        }
+        const jeArt = Object.create(null), sets = Object.create(null);
+        rows.forEach((z) => {
+            if (z.t === 's') sets[z.key] = z; else (jeArt[z.art] = jeArt[z.art] || []).push(z);
+        });
+        // Vorherigen Server-Mandanten erst jetzt (Abruf ist gelungen) samt Daten entfernen,
+        // sonst bleiben sie ohne Listeneintrag im Browser liegen.
+        this.foreignUnload();
+        try { mine = JSON.parse(localStorage.getItem('oyi_companies') || '[]'); } catch (e) { mine = []; }
+        const neu = {};
+        Object.keys(jeArt).forEach((art) => {
+            const voll = ServerAbbild.vollerSchluessel(id, art);
+            const daten = new Map(), reihe = [];
+            (jeArt[art] || []).forEach((row) => {
+                if (row.geloescht) return;
+                if (!daten.has(row.id)) reihe.push(row.id);
+                daten.set(row.id, row.data);
+            });
+            const ord = sets[ServerAbbild.ORD + art];
+            const ids = (ord && Array.isArray(ord.data)) ? ord.data.concat(reihe) : reihe;
+            const gesehen = new Set(), liste = [];
+            ids.forEach((rid) => { if (daten.has(rid) && !gesehen.has(rid)) { gesehen.add(rid); liste.push(daten.get(rid)); } });
+            neu[voll] = JSON.stringify(liste);
+        });
+        Object.keys(sets).forEach((k) => {
+            if (ServerAbbild.istOrd(k)) return;
+            neu[ServerAbbild.vollerSchluessel(id, k)] = JSON.stringify(sets[k].data);
+        });
+        if (Object.keys(neu).length && typeof Store !== 'undefined' && Store.syncApplyKeys) {
+            Store.syncApplyKeys(neu);
+        }
+        const safeCo = Object.assign({}, companyObj, { _readonly: true, _source: 'server' });
+        if (!/^#[0-9a-fA-F]{6}$/.test(safeCo.farbe || '')) safeCo.farbe = '#10b981';
+        const byId = Object.create(null);
+        mine.forEach((c) => { if (c && c.id) byId[c.id] = c; });
+        byId[id] = safeCo;
+        localStorage.setItem('oyi_companies', JSON.stringify(Object.keys(byId).map((k) => byId[k])));
+        return safeCo;
+    },
+
+    foreignUnload() {
+        let mine = [];
+        try { mine = JSON.parse(localStorage.getItem('oyi_companies') || '[]'); } catch (e) {}
+        const keep = [], drop = [];
+        mine.forEach((c) => {
+            if (c && c._readonly && c._source === 'server') drop.push(c.id);
+            else keep.push(c);
+        });
+        drop.forEach((id) => {
+            const pre = id + '__';
+            if (typeof Store !== 'undefined' && Store._cache) {
+                Object.keys(Store._cache).forEach((k) => {
+                    if (k.indexOf(pre) === 0) {
+                        delete Store._cache[k];
+                        if (Store._idbDelete) { try { Store._idbDelete(k); } catch (e) {} }
+                    }
+                });
+            }
+        });
+        if (drop.length) localStorage.setItem('oyi_companies', JSON.stringify(keep));
+    },
+
     // ── Hilfen ──────────────────────────────────────────────────────────────
     async _ladeMeta(company) {
         if (!this._meta[company]) {

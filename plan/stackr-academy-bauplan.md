@@ -175,3 +175,7 @@ fremden Käufers (privates Fenster). Zurück: Bestand auf ∞, erst wenn Inhalte
 
 **Nachtrag 2026-12-05:** AGB-Satz in `reseller-academy.html` durch „Die Kursbedingungen folgen vor Verkaufsstart.“ ersetzt
 (noch nicht live). Upgrade-Code: Plan angenommen, in Whop noch nicht angelegt (Seite liess sich nicht bedienen).
+
+**Nachtrag 2026-12-06:** Upgrade-Code getestet: `UPG-TEST-B2P` (100 EUR fest, nur Professional, Limit 1) senkt den
+Checkout von 149,00 auf 49,00 EUR. Nicht gekauft; danach Bestand 0, Code beendet. Befund 4 ist damit technisch belegt,
+rechtlich (Upgrade-Vertrag in den Kursbedingungen) weiter offen.

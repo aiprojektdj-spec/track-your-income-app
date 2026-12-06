@@ -12,6 +12,12 @@
 //     stackr/tmp/<user>/), erteilte Steuerberater-Freigaben, öffentlicher Schlüssel (nur wenn
 //     der Nutzer nicht selbst Empfänger einer Freigabe ist). BLEIBT: Prüfliste sync_anchors
 //     (Art. 17 Abs. 3 lit. b DSGVO, DSE 6.1) — dieselbe Regel wie action=delete in api/sync.js.
+//   - Supabase (Entscheidung 2026-12-02): server_loeschen leert alt/neu/details im Protokoll (Kette
+//     bleibt) und löscht Datensätze, auch gesperrte (20261203000001_loeschung_server.sql).
+//     Admin-Spiegel: Personendaten, Notizen, Tags weg; Zahlungen behalten nur ID, Betraege, Datum,
+//     Waehrung und Status.
+//   - Mitglieder ohne Cloud- und Serverdaten (nur admin_members/admin_payments) kommen auch in den
+//     Plan, ohne Warnmail; für sie gilt keine Massen-Schwelle (Entscheidung 2026-12-03).
 //   - Probelauf ist Standard: Ohne SYNC_LOESCHUNG=aktiv wird vorgemerkt und gemeldet, aber
 //     weder gelöscht noch eine Mail an Kunden geschickt.
 //     Annahme: Im Probelauf geht die Vorwarnung NICHT an Kunden, sondern nur als Zählung an den
@@ -78,19 +84,24 @@ function mailText(nr, loeschAb) {
         ? 'Dein Stackr-Abo ist beendet — Cloud-Daten werden ab dem ' + d + ' gelöscht'
         : 'Erinnerung: Deine Stackr-Cloud-Daten werden ab dem ' + d + ' gelöscht';
     var text = (nr === 1 ? 'Hallo,\n\ndein Stackr-Abo ist abgelaufen.' : 'Hallo,\n\nkurze Erinnerung zu deinem beendeten Stackr-Abo.') +
-        '\n\nDie bei uns gespeicherten Daten deines Cloud-Sync (verschlüsselte Sync-Stände und Belege) ' +
-        'löschen wir ab dem ' + d + '. Die Daten in deinem Browser löschen wir nicht.' +
-        '\n\nWillst du die Cloud-Daten behalten, verlängere dein Abo vor diesem Datum — dann bleibt alles erhalten.' +
+        '\n\nDie bei uns gespeicherten Daten (Buchhaltung in der Stackr-Cloud, Sync-Stände und Belege) ' +
+        'löschen wir ab dem ' + d + ' endgültig, auch festgeschriebene Buchungen. Die Daten in deinem Browser löschen wir nicht.' +
+        '\n\nBitte exportiere deine Daten vorher.' +
+        '\n\nWillst du die Daten behalten, verlängere dein Abo vor diesem Datum — dann bleibt alles erhalten.' +
         '\n\nDenk an deine Aufbewahrungspflichten (§ 147 AO, § 14b UStG): Sichere deine Buchhaltung, ' +
-        'solange du Zugriff hast, z. B. über Backup → Export.' +
-        '\n\nBestehen bleibt nur die Prüfliste zur Unveränderbarkeit deiner Buchungen (Prüfwerte ohne Inhalte), ' +
+        'solange es sie noch gibt. Liegt sie in der Stackr-Cloud, melde dich bei Stackr an: Auf dem ' +
+        'Abo-Bildschirm findest du „Daten exportieren“. Siehst du den Knopf nicht, schreib uns vor dem Termin.' +
+        '\n\nBestehen bleiben nur Prüfwerte zur Unveränderbarkeit deiner Buchungen (ohne Inhalte), ' +
         'bis die gesetzliche Aufbewahrungsfrist abgelaufen ist (Datenschutzerklärung Ziffer 6.1).' +
         '\n\nFragen: https://getstackr.de/kontakt.html\n\nViele Grüße\nStackr';
     return { betreff: betreff, text: text };
 }
 
-// Löscht die Cloud-Daten eines Nutzers. Prüfliste bleibt.
+// Löscht die Cloud- und Serverdaten eines Nutzers. Prüfliste und geleertes Protokoll bleiben.
 async function loescheNutzer(u, d, now) {
+    // Supabase zuerst: scheitert das, bleibt alles stehen und der naechste Lauf versucht es erneut
+    // Viele Datensaetze brauchen laenger als das 8-s-Standardlimit aus _db.js
+    await d.db.rpc('server_loeschen', { p_user: u }, 60000);
     var scopes = await d.store.listScopesAlle(u);
     if (scopes.indexOf('__account') === -1) scopes.push('__account');
     for (var i = 0; i < scopes.length; i++) await d.store.del(u, scopes[i]);
@@ -103,6 +114,8 @@ async function loescheNutzer(u, d, now) {
     }
     var selbstEmpfaenger = ((await d.store.listGrantsFor(u)) || []).length > 0;
     if (!selbstEmpfaenger) await d.store.delPubkey(u);
+    // Zuletzt: nimmt den Nutzer aus server_nutzer. Frueher, und ein Abbruch oben wuerde nie wiederholt.
+    await d.db.rpc('sync_server_rest_loeschen', { p_user: u });
 }
 
 // d = { store, storage, db, fetch, melden(source, event, detail), mail(email, nr, {betreff, text}), env, now }
@@ -117,7 +130,10 @@ async function tageslauf(d) {
     if (!whop.aktiv.size) { await d.melden('loeschung', 'whop-leer', whop.n + ' Mitgliedschaften, keine gueltige'); return { status: 'abbruch', grund: 'whop-leer' }; }
 
     var owner = new Set(_ids(env.SYNC_OWNER_IDS).concat(_ids(env.WHOP_OWNER_IDS)));
-    var nutzer = await d.store.listUsers();
+    var daten = Array.from(new Set((await d.store.listUsers()).concat((await d.db.rpc('sync_server_nutzer', {})) || [])));
+    // Ohne Cloud- oder Serverdaten, nur Personendaten im Admin-Spiegel
+    var nurAdmin = ((await d.db.rpc('sync_admin_nutzer', {})) || []).filter(function (u) { return daten.indexOf(u) === -1; });
+    var nutzer = daten.concat(nurAdmin);
     var plan = {};
     ((await d.db.rpc('sync_loeschplan_liste', {})) || []).forEach(function (r) { plan[r.user_id] = r; });
 
@@ -130,8 +146,10 @@ async function tageslauf(d) {
     // Planzeilen ohne Daten mehr (Nutzer hat selbst gelöscht) oder wieder aktiv → raus
     Object.keys(plan).forEach(function (u) { if (nutzer.indexOf(u) === -1 && wieder.indexOf(u) === -1) wieder.push(u); });
 
-    if (neu.length > 3 && neu.length * 2 > nutzer.length) {
-        await d.melden('loeschung', 'massen-vormerkung', neu.length + ' von ' + nutzer.length + ' Nutzern auf einmal inaktiv — Lauf abgebrochen, nichts geaendert');
+    var istAdmin = new Set(nurAdmin);
+    var neuDaten = neu.filter(function (u) { return !istAdmin.has(u); });
+    if (neuDaten.length > 3 && neuDaten.length * 2 > daten.length) {
+        await d.melden('loeschung', 'massen-vormerkung', neuDaten.length + ' von ' + daten.length + ' Nutzern auf einmal inaktiv — Lauf abgebrochen, nichts geaendert');
         return { status: 'abbruch', grund: 'massen' };
     }
 
@@ -147,7 +165,8 @@ async function tageslauf(d) {
         var u = ids[i], r = plan[u];
         var seit = new Date(r.inaktiv_seit).getTime();
         var tage = (now - seit) / TAG;
-        var email = whop.info[u] && whop.info[u].email;
+        // Ohne Daten gibt es nichts zu exportieren: keine Warnmail, Loeschung an Tag 30
+        var email = istAdmin.has(u) ? undefined : whop.info[u] && whop.info[u].email;
         var loeschAb = seit + FRIST_TAGE * TAG;
         try {
             if (scharf && email && !r.mail1_am && tage < FRIST_TAGE - VORLAUF_TAGE) {
@@ -160,7 +179,7 @@ async function tageslauf(d) {
             }
             if (tage < FRIST_TAGE) continue;
             var gewarnt = r.mail2_am && (now - new Date(r.mail2_am).getTime()) >= VORLAUF_TAGE * TAG;
-            if (!email) bericht.ohneMail++;
+            if (!email && !istAdmin.has(u)) bericht.ohneMail++;
             if (!scharf) { bericht.faellig.push(u); continue; }
             if (!gewarnt && email) continue;
             await loescheNutzer(u, d, now);

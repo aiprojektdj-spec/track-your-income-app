@@ -313,5 +313,41 @@ async function call(body, token) {
     assert.deepStrictEqual((await call({ action: 'pull' })).body.firmen, antwort.firmen_lesen);
     ok('data: push/migrate/migrate_commit/status/pruefsumme');
 
-    console.log('\n' + pass + '/6 Prüfungen bestanden ✅');
+    // stb_einloesen: eigener Deckel 10 Versuche / 10 Minuten (PR #89, Fund 3)
+    // Speicher-Backend ist hier nicht konfiguriert; Zaehler direkt am Store-Objekt mocken.
+    const store = require('../api/_sync-store.js');
+    const alt = { configProblem: store.configProblem, rateHit: store.rateHit };
+    const zaehler = {}, fenster = {};
+    store.configProblem = () => null;
+    store.rateHit = async (k, w) => { fenster[k] = w; return (zaehler[k] = (zaehler[k] || 0) + 1); };
+    antwort.stb_einladung_einloesen = { status: 'ungueltig' };
+    const code = { action: 'stb_einloesen', code: 'STB-0123456789ABCDEF' };
+    for (let i = 0; i < 10; i++) assert.strictEqual((await call(code)).code, 200, 'Versuch ' + (i + 1));
+    rpcs = [];
+    r = await call(code);
+    assert.strictEqual(r.code, 429);
+    assert.ok(!rpcs.some(x => x.name === 'stb_einladung_einloesen'), 'nach dem Deckel kein DB-Einloesen mehr');
+    assert.strictEqual(fenster['data:stb_einloesen:user_1'], 600);
+    assert.ok(Object.keys(fenster).some(k => k.indexOf('data:stb_einloesen_ip:') === 0), 'auch je IP');
+    assert.strictEqual((await call({ action: 'status', company: C })).code, 200, 'andere Aktionen bleiben frei');
+    Object.assign(store, alt);
+    ok('data: stb_einloesen hat ein eigenes enges Rate-Limit');
+
+    // Gekündigt: in der Löschfrist nur lesen
+    proFlag = false;
+    antwort.sync_auth_cache_get = null;
+    antwort.sync_loeschplan_eintrag = true;
+    antwort.firma_rolle = 'owner';
+    assert.strictEqual((await call({ action: 'pull' })).code, 200);
+    assert.strictEqual((await call({ action: 'pull', company: C })).code, 200);
+    assert.strictEqual((await call({ action: 'changes', company: C, seq: 0 })).code, 200);
+    rpcs = [];
+    for (const action of ['push', 'migrate', 'migrate_commit', 'firma_anlegen', 'modus', 'nummer', 'status', 'pruefsumme', 'stb_einladen'])
+        assert.strictEqual((await call({ action, company: C })).code, 403, action + ' in der Frist gesperrt');
+    assert.ok(!rpcs.some(x => /schreiben|anlegen|vergeben|uebernehmen|abschliessen|einladung/.test(x.name)), 'kein Schreib-RPC');
+    antwort.sync_loeschplan_eintrag = false;
+    assert.strictEqual((await call({ action: 'pull', company: C })).code, 403, 'ohne Eintrag im Löschplan kein Zugriff');
+    ok('data: gekündigt in der Frist nur pull/changes');
+
+    console.log('\n' + pass + '/8 Prüfungen bestanden ✅');
 })().catch((e) => { console.error(e); process.exit(1); });

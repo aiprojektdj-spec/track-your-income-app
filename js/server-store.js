@@ -258,10 +258,10 @@ const ServerStore = {
                         this._vergiss(m, { t: 's', key: ServerAbbild.ORD + a.art });
                         this._dirty.add(ServerAbbild.vollerSchluessel(company, a.art));
                     });
-                    if (company === Store._companyId) abgelehnt.forEach((a) => this._artikelZuruecksetzen(a));
+                    if (company === Store._companyId) abgelehnt.forEach((a) => { this._entwurfSichern(a); this._artikelZuruecksetzen(a); });
                     if (abgelehnt.length) this._spaeter();
                     if (k.length && company === Store._companyId) this._neuZeichnen(false, abgelehnt.length
-                        ? 'Vom Server abgelehnt (' + abgelehnt.map((a) => a.grund).join(', ') + '). Eintrag entfernt, bitte Lagerstatus prüfen.'
+                        ? 'Vom Server abgelehnt (' + abgelehnt.map((a) => a.grund).join(', ') + '). Der Eintrag liegt als Entwurf in „abgelehnte_entwuerfe“, bitte Lagerstatus prüfen.'
                         : gesperrt
                         ? 'Gesperrt (GoBD): Der Server hat die Änderung abgelehnt — Server-Stand übernommen.'
                         : 'Ein anderes Gerät hat das zwischenzeitlich geändert — Server-Stand übernommen.');
@@ -270,6 +270,16 @@ const ServerStore = {
                 if (neu.length) this._spaeter();
             }
         }
+    },
+
+    // Abgelehnte Neuanlage nicht verlieren: der Datensatz bleibt als Entwurf lokal erhalten
+    // (Schlüssel ist in ServerAbbild.AUSGENOMMEN — wird nie zum Server gesendet).
+    _entwurfSichern(a) {
+        if (!a.data || !a.data.id) return;
+        const liste = Store.get('abgelehnte_entwuerfe') || [];
+        if (liste.some((x) => x.id === a.data.id)) return;
+        liste.push({ id: a.data.id, art: a.art, grund: a.grund, am: new Date().toISOString(), data: a.data });
+        Store.set('abgelehnte_entwuerfe', liste);
     },
 
     // Abgelehnte Neuanlage: der Artikelstatus wurde im selben Zug lokal (und per Push auch auf dem

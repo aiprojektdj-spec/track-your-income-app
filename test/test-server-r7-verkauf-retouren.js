@@ -146,7 +146,7 @@ function geraet(serverAntwort) {
     G.SS.notiere('co_f__reselling_sales');
     await G.SS.verarbeite();
     assert.deepStrictEqual(JSON.parse(G.Store._cache['co_f__reselling_sales']).map(s => s.id), ['s1']);
-    assert.ok(G.toasts.some(t => /abgelehnt/.test(t) && /Lagerstatus/.test(t) && /bereits verkauft/.test(t)), G.toasts.join('|'));
+    assert.ok(G.toasts.some(t => /abgelehnt/.test(t) && /Entwurf/.test(t) && /Lagerstatus/.test(t) && /bereits verkauft/.test(t)), G.toasts.join('|'));
     G.anfragen.length = 0;
     await G.SS.verarbeite();
     const ops = G.anfragen.flatMap(b => b.ops || []);
@@ -164,7 +164,11 @@ function geraet(serverAntwort) {
     await G.SS.verarbeite();
     const st = Object.fromEntries(JSON.parse(G.Store._cache['co_f__reselling_purchases']).map(p => [p.id, p.status]));
     assert.deepStrictEqual(st, { p1: 'verfuegbar', p2: 'verkauft' }, 'nur der Artikel des abgelehnten Verkaufs');
-    ok('Browser: abgelehnter Verkauf gibt seinen Artikel wieder frei');
+    const ent = JSON.parse(G.Store._cache['co_f__reselling_abgelehnte_entwuerfe']);
+    assert.strictEqual(ent.length, 1);
+    assert.deepStrictEqual([ent[0].id, ent[0].art, ent[0].grund, ent[0].data.purchaseId], ['s2', 'sales', 'Periode festgeschrieben', 'p1']);
+    assert.ok(!G.SS._speicher || !Object.values(G.mem.out).some(o => /abgelehnte_entwuerfe/.test(JSON.stringify(o))), 'Entwurf wird nie gesendet');
+    ok('Browser: abgelehnter Verkauf gibt seinen Artikel wieder frei, Datensatz bleibt als Entwurf');
 
     assert.ok(/ServerStore\.vergibtNummer/.test(fs.readFileSync(path.join(ROOT, 'js/shopify-import.js'), 'utf8')), 'Shopify-Import prüft Server führt');
     ok('Shopify-Import: bei Server führt vorab abgelehnt');

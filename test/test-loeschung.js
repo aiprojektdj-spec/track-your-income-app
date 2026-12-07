@@ -242,6 +242,21 @@ const geloescht = (w, u) => w.ops.some(x => x.indexOf('clearScopes ' + u) === 0)
     const ss = fs.readFileSync(path.join(ROOT, 'api/_sync-store.js'), 'utf8');
     check('7d Sync-Adapter: listUsers/delPubkey für Redis und Supabase', (ss.match(/listUsers:/g) || []).length === 3 && (ss.match(/delPubkey:/g) || []).length === 3);
 
+    // 10 Nachbesserung J2 (20261207000001_loeschung_nachbesserung.sql)
+    const nb = fs.readFileSync(path.join(ROOT, 'supabase/migrations/20261207000001_loeschung_nachbesserung.sql'), 'utf8').replace(/--[^\n]*/g, '');
+    const restFn = (nb.match(/create or replace function sync_server_rest_loeschen[\s\S]*?\$\$;/)[0] || '');
+    check('10a sync_server_rest_loeschen deckt alle admin_*-Tabellen mit whop_user_id ab',
+          ['admin_members', 'admin_notes', 'admin_member_tags', 'admin_payments', 'admin_abuse_flags', 'admin_bulk_items']
+              .every(t => restFn.indexOf(t) !== -1));
+    check('10b sync_server_rest_loeschen loescht auth_cache',
+          /delete from auth_cache\s+where user_id\s*=\s*p_user/.test(restFn));
+    check('10c server_loeschen verhindert doppelten daten_geloescht-Eintrag im audit_log',
+          /if not exists\s*\(\s*select 1 from audit_log a where a\.company_id = v_c and a\.aktion = 'daten_geloescht'\s*\)/i.test(nb));
+    check('10d Rechte & Eigentuemer in Nachbesserung vollstaendig',
+          /alter function server_loeschen\(text\)\s+owner to stackr_app/.test(nb) &&
+          /grant execute on function server_loeschen\(text\)\s+to service_role/.test(nb) &&
+          /grant execute on function sync_server_rest_loeschen\(text\)\s+to service_role/.test(nb));
+
     console.log('\n' + pass + '/' + total + ' bestanden');
     process.exit(pass === total ? 0 : 1);
 })().catch(e => { console.log('✗ Abbruch: ' + (e && e.stack)); process.exit(1); });

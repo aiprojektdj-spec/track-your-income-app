@@ -248,3 +248,115 @@ hin. Liegt der Verkauf selbst in einer festgeschriebenen Periode, wird die Zeile
 nicht importierter Zeile. Enthält auch abgewählte Dubletten (Grund beginnt mit „Dublette:“). Die
 korrigierte Datei kann direkt erneut importiert werden; bereits angelegte Zeilen erkennt der
 Dublettenschutz.
+
+## JSON-Automation-Import (`schemaVersion: 1`) — Backup & Daten → „JSON-Automation-Import (v1)“
+
+> **Abgrenzung (ADR-0002 / Regel 12):** Stackr sendet nie Daten an eine KI; was du in deine KI kopierst, entscheidest du. Stackr ruft selbst kein KI-Modell auf und bietet keine Token-REST-API. Die JSON-Datei ist eine reine Offline-Austauschschnittstelle im Browser.
+
+Versioniertes JSON-Austauschformat für Reseller-Automatisierung (z. B. durch eine eigene KI, ein Skript oder einen lokalen Workflow vorbereitet). Code: `js/import-json-automation.js`.
+
+### Grundstruktur
+
+- **Obergrenzen:** maximal **2.000 Datensätze** gesamt je Datei (`einkaeufe` + `verkaeufe` + `ausgaben`), maximal **5 MB** Dateigröße.
+- **Pflicht im Wurzelobjekt:** `schemaVersion: 1` (Zahl `1`). Optional `schema: "stackr-import"` (falls gesetzt, muss es `"stackr-import"` sein), `firma` (wird nur mit der aktiven Firma verglichen; bei Abweichung erscheint ein Warnhinweis in der Vorschau), `quelle` (optionaler Herkunftshinweis, z. B. `"ki-vorbereitung"`).
+- **Pflichtfeld je Datensatz:** `ext_id` (nicht-leerer String, max. 120 Zeichen). Über `ext_id` erkennt Stackr Dubletten idempotent über mehrere Importläufe hinweg.
+- **GoBD & Sicherheit:** Importierte Datensätze landen **immer offen / nicht festgeschrieben** in der aktiven Firma. Ein JSON-Import schreibt niemals direkt fest, storniert nicht und löscht nicht. Datensätze, deren Datum in einer festgeschriebenen Periode liegt, werden übersprungen. Jeder importierte Datensatz trägt im Feld `quelle` seine Herkunft (`art: "import-json"`, `schemaVersion: 1`, `ext_id`, `quelle`) und wird im Audit-Log protokolliert.
+- **Freitext als Daten:** Freitextfelder (`beschreibung`, `notizen`, `kaeufer`, `lieferant`) werden ausschließlich als Daten gespeichert und beim Anzeigen HTML-escaped.
+
+### Felder je Bereich
+
+#### `einkaeufe` (Einkäufe / Lagerartikel)
+
+| Feld | Pflicht | Bedeutung |
+|---|---|---|
+| `ext_id` | **ja** | Eindeutige externe ID für den Dublettenschutz (max. 120 Zeichen) |
+| `datum` | **ja** | Kaufdatum (`JJJJ-MM-TT` oder gültiges Datumsformat nach `ImportKern.datum`) |
+| `einkaufspreis` | **ja** | Einkaufspreis je Stück in EUR, `>= 0` |
+| `marke` / `beschreibung` | **ja** (mind. eins) | Marke und/oder Artikelbeschreibung |
+| `ustSatz` | empfohlen | `19`, `7`, `0` oder `"unklar"` / leer (leer = unklar ohne Vorsteuer, mit Hinweis bei Regelbesteuerung; andere Werte = Fehler) |
+| `artikelNr` | nein | Eigene Artikelnummer (max. 60 Zeichen); leer = automatisch `JJJJ-NNN` |
+| `artikeltyp`, `groesse`, `einkaufsquelle`, `warenkategorie`, `notizen` | nein | Freitext (`artikeltyp` Standard `"Sonstiges"`) |
+| `anzahl` | nein | Ganze Zahl `1..9999` (Standard `1`) |
+| `tags` | nein | Array von Strings oder kommagetrennter String |
+| `lagerort` | nein | Objekt `{ "bereich": "…", "regal": "…", "fach": "…" }` |
+
+#### `verkaeufe` (Verkäufe)
+
+| Feld | Pflicht | Bedeutung |
+|---|---|---|
+| `ext_id` | **ja** | Eindeutige externe ID für den Dublettenschutz (max. 120 Zeichen) |
+| `datum` | **ja** | Verkaufsdatum |
+| `verkaufspreis` | **ja** | Verkaufspreis in EUR, `> 0` |
+| `beschreibung` | nein | Artikelbeschreibung / Titel (max. 300 Zeichen) |
+| `verkaufsplattform` | nein | Plattformname (Standard `"Sonstiges"`) |
+| `kaeufer` | nein | Käufername |
+| `versandkostenKaeufer`, `versandkostenVerkaufer` | nein | Versandkosten in EUR, `>= 0` (Standard `0`) |
+| `plattformgebuehrProzent` | nein | Gebühr in Prozent (`0..100`); hat Vorrang vor `gebuehrEur` |
+| `gebuehrEur` | nein | Gebühr in EUR (`>= 0`); wird in Prozent von `(verkaufspreis + versandkostenKaeufer)` umgerechnet |
+| `artikelNr` | nein | Ordnet den Verkauf einem bestehenden offenen Lagerartikel zu |
+| `einkauf_ext_id` | nein | Ordnet den Verkauf einem per `ext_id` (aus derselben Datei oder dem Bestand) identifizierten Einkauf zu |
+| `marke`, `artikeltyp`, `groesse`, `notizen` | nein | Freitext |
+
+#### `ausgaben` (Ausgaben / Belege)
+
+| Feld | Pflicht | Bedeutung |
+|---|---|---|
+| `ext_id` | **ja** | Eindeutige externe ID für den Dublettenschutz (max. 120 Zeichen) |
+| `datum` | **ja** | Belegdatum |
+| `kategorie` | **ja** | Exakt eine der Stackr-Ausgabenkategorien (Groß/Klein egal); *Geschenke an Geschäftsfreunde* und *Umsatzsteuer …* sind nicht per Import zulässig |
+| `betrag` | **ja** | Bruttobetrag in EUR, `> 0` und `<= 99999999` |
+| `ustSatz` | nein | `19`, `7`, `0`, `"rc"` oder `"unklar"` (Standard `"unklar"`; andere Werte = Fehler) |
+| `beschreibung`, `belegNr`, `lieferant`, `notizen` | nein | Freitext |
+
+### Beispiel
+
+```json
+{
+  "schema": "stackr-import",
+  "schemaVersion": 1,
+  "firma": "Muster Reselling",
+  "quelle": "ki-vorbereitung",
+  "einkaeufe": [
+    {
+      "ext_id": "ek-2026-001",
+      "datum": "2026-03-05",
+      "marke": "Nike",
+      "artikeltyp": "Schuhe",
+      "groesse": "42",
+      "beschreibung": "Air Max 90 White",
+      "einkaufspreis": 80.00,
+      "ustSatz": 0,
+      "einkaufsquelle": "Privatkauf",
+      "tags": ["Sneaker", "Vintage"],
+      "lagerort": { "bereich": "Regal A", "regal": "1", "fach": "2" }
+    }
+  ],
+  "verkaeufe": [
+    {
+      "ext_id": "vk-2026-001",
+      "datum": "2026-03-12",
+      "einkauf_ext_id": "ek-2026-001",
+      "beschreibung": "Air Max 90 White",
+      "verkaufspreis": 149.90,
+      "verkaufsplattform": "Vinted",
+      "versandkostenKaeufer": 4.99,
+      "gebuehrEur": 7.74,
+      "versandkostenVerkaufer": 4.99,
+      "kaeufer": "Max Muster"
+    }
+  ],
+  "ausgaben": [
+    {
+      "ext_id": "au-2026-001",
+      "datum": "2026-03-10",
+      "kategorie": "Versand",
+      "beschreibung": "DHL Paketmarken 10er",
+      "betrag": 54.90,
+      "ustSatz": 19,
+      "belegNr": "DHL-2026-0310",
+      "lieferant": "DHL"
+    }
+  ]
+}
+```
+

@@ -700,6 +700,11 @@ var AuthUI = (function () {
 
     // ── Login-Screen ──────────────────────────────────────────
     function _showLoginScreen(errorMsg) {
+        // Steht schon der Kaufbildschirm (angemeldet, aber kein Abo), kein Login darueber legen:
+        // _validateAndContinue zeigt ihn und meldet false, boot und der OAuth-Callback zeigten
+        // danach noch den Login. Dessen Fokusfalle setzte den Kaufbildschirm inert, er lag aber
+        // obenauf: nicht scrollbar, nicht klickbar (2026-12-07).
+        if (document.getElementById('whopNoMemberOverlay')) return;
         _removeGate('whopLoginOverlay');
         var revokeOffen = false;
         try { revokeOffen = !!localStorage.getItem(LS_REVOKE_PENDING); } catch (e) {}

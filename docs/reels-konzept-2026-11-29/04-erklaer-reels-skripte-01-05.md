@@ -114,3 +114,16 @@ Alle Steuerzahlen gegen `docs/marktstrategie-2026-10-29/02-recht-steuern.md` gep
 | 10 | Fotografiere jeden Bon **sofort** nach dem Kauf, solange er noch lesbar ist. | Handy-Umriss scannt Bon |
 | 11 | Stackr speichert deine Belege mit Rechnungen und EÜR an **einem Ort** – 7 Tage gratis. | Schlichtes Stackr-Logo |
 | 12 | Ein verlorener Bon spart dir zehn Sekunden. Und **kostet** dich am Jahresende bares Geld. | Figur neben geordnetem Belegstapel |
+
+---
+
+## Offene Freigaben & nächste Schritte (Stand 2026-12-07)
+
+- **Reels-Freigabe & TTS-Produktion (Jonathan / Content-Produktion):**
+  - Skripte 01–05 vor Vertonung/Rendering freigeben.
+  - `voiceover.wav` je Reel erzeugen (Chatterbox oder Gemini-TTS); die geschätzten Timestamps in `output/reels/<slug>/zeiten.json` werden dabei durch die echten Audio-Zeitmarken ersetzt.
+  - Bei Veröffentlichung auf Plattformen das Label „KI-generiert“ setzen.
+- **Fachliche Endprüfung der 4 neuen Ratgeber vor Indexierung/Live-Schaltung (Jonathan / Steuerberatung):**
+  - Betrifft `dac7-reseller-plattformmeldung.html`, `differenzbesteuerung-reseller.html`, `eigenbeleg-privatankauf-reseller.html`, `gewinn-pro-artikel-reseller.html` (Rechtsstand Oktober 2026 aus `docs/marktstrategie-2026-10-29/02-recht-steuern.md`).
+  - Search-Console-Basisdaten vor Indexierung sichern und nach 8–12 Wochen gegen `03-seo-cluster.md` auswerten.
+

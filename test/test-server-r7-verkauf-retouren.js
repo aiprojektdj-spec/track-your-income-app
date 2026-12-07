@@ -38,6 +38,8 @@ assert.ok(/server_fuehrt/.test(MIG), 'nur bei „Server führt“');
 assert.ok(/\+ 0\.005/.test(MIG), 'Toleranz wie js/retouren.js');
 assert.ok(/v_rech <> '' and s\.data->>'_invoiceId' = v_rech\s+and r7_verkauf_aktiv\(s\.data\)/.test(MIG),
     'Erstattungsgrenze: Zahlungen der Rechnung nur, wenn aktiv (auch nicht gegengebucht)');
+assert.ok(/new\.art = 'retouren' and tg_op = 'UPDATE' and not old\.geloescht[\s\S]*?weiterverkauft/.test(MIG),
+    'J1 Fund 5: Retoure nach Weiterverkauf gegen Loeschen/Aendern geschuetzt');
 assert.ok(/grant execute on function retoure_nummer_vergeben\(text, text\) to service_role;/.test(MIG));
 for (const m of MIG.matchAll(/create or replace function (\w+)/g)) {
     assert.ok(new RegExp('alter function ' + m[1] + '\\(').test(MIG), 'Eigentümer: ' + m[1]);

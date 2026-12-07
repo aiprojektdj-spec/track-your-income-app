@@ -223,6 +223,46 @@ check('GoBD-Sicherheit: Kein automatisches Festschreiben, Storno oder Loeschen; 
     assert.strictEqual(store.state.verboteneAufrufe.length, 0);
 });
 
+check('JSON-Export im schemaVersion-1-Format: stornierte entfallen, Re-Import erkennt alle als Dublette', () => {
+    const store = fakeStore({
+        purchases: [
+            { id: 'p_1', datum: '2026-03-05', marke: 'Nike', beschreibung: 'Sneaker', einkaufspreis: 80, ustSatz: 0, quelle: { art: 'import-json', ext_id: 'ek-1' } },
+            { id: 'p_2', datum: '2026-03-06', marke: 'Puma', beschreibung: 'Storniert', einkaufspreis: 30, storniert: true }
+        ],
+        sales: [
+            { id: 's_1', datum: '2026-03-10', purchaseId: 'p_1', beschreibung: 'Sneaker', verkaufspreis: 140, verkaufsplattform: 'Vinted' }
+        ],
+        expenses: [
+            { id: 'e_1', datum: '2026-03-07', kategorie: 'Versand', beschreibung: 'Paket', betrag: 5.99, ustSatz: 19 }
+        ]
+    });
+    const exp = J.exportObjekt({
+        firma: 'Muster Reselling',
+        purchases: store.getAllPurchasesRaw(),
+        sales: store.getAllSalesRaw(),
+        expenses: store.getAllExpensesRaw()
+    });
+    assert.strictEqual(exp.schema, 'stackr-import');
+    assert.strictEqual(exp.schemaVersion, 1);
+    assert.strictEqual(exp.einkaeufe.length, 1);
+    assert.strictEqual(exp.einkaeufe[0].ext_id, 'ek-1');
+    assert.strictEqual(exp.verkaeufe.length, 1);
+    assert.strictEqual(exp.verkaeufe[0].einkauf_ext_id, 'ek-1');
+    assert.strictEqual(exp.ausgaben.length, 1);
+
+    // Re-Import im selben Bestand -> gueltig, aber alle 3 als Dublette erkannt
+    const reErg = J.pruefen(JSON.stringify(exp), OPT({
+        purchases: store.getAllPurchasesRaw(),
+        sales: store.getAllSalesRaw(),
+        expenses: store.getAllExpensesRaw()
+    }));
+    assert.strictEqual(reErg.ok, true);
+    assert.strictEqual(reErg.fehler.length, 0);
+    assert.strictEqual(reErg.zeilen.length, 3);
+    assert.ok(reErg.zeilen.every(z => z.dublette === true && z.importieren === false));
+    assert.strictEqual(J.nichtImportiert(reErg).length, 3);
+});
+
 if (fail > 0) {
     console.error('\n' + fail + ' Test(s) fehlgeschlagen');
     process.exit(1);

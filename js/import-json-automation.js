@@ -88,12 +88,13 @@ const JsonAutomationImport = (function () {
         };
     }
 
-    function bestandExtIds(liste) {
+    function bestandExtIds(liste, fallbackPrefix) {
         var map = {};
         (liste || []).forEach(function (r) {
             if (!aktiv(r)) return;
             var id = extIdVonRecord(r);
             if (id) map[K.norm(id)] = r;
+            if (fallbackPrefix && r.id) map[K.norm(fallbackPrefix + text(r.id))] = r;
         });
         return map;
     }
@@ -164,9 +165,9 @@ const JsonAutomationImport = (function () {
         kategorien.forEach(function (k) { katMap[K.norm(k)] = k; });
 
         var ekBestand = L._bestandEinkauf(opt.purchases);
-        var ekExtBestand = bestandExtIds(opt.purchases);
-        var vkExtBestand = bestandExtIds(opt.sales);
-        var auExtBestand = bestandExtIds(opt.expenses);
+        var ekExtBestand = bestandExtIds(opt.purchases, 'stackr-ek-');
+        var vkExtBestand = bestandExtIds(opt.sales, 'stackr-vk-');
+        var auExtBestand = bestandExtIds(opt.expenses, 'stackr-au-');
 
         var gesehenEkExt = {}, gesehenVkExt = {}, gesehenAuExt = {};
         var neueEkByExt = {};
@@ -484,9 +485,110 @@ const JsonAutomationImport = (function () {
         if (erg.fehler.length) {
             h += '<div style="border:1px solid rgba(239,68,68,.35);background:rgba(239,68,68,.06);border-radius:8px;padding:8px 10px;font-size:12px;margin-bottom:8px;max-height:140px;overflow:auto;">' +
                 '<div style="font-weight:600;margin-bottom:4px;">Übersprungene Datensätze</div>' +
-                erg.fehler.map(function (f) { return '<div>' + esc(f.zeile) + ': ' + esc(f.grund) + '</div>'; }).join('') + '</div>';
+                erg.fehler.map(function (f) { return '<div>' + esc(f.zeile) + ': ' + esc(f.grund) + '</div>'; }).join('') +
+                '<button type="button" class="btn btn-sm jauto-fehlerdatei" style="margin-top:6px;">Fehlerdatei (CSV) herunterladen</button></div>';
         }
         return h;
+    }
+
+    function nichtImportiert(erg) {
+        if (!erg) return [];
+        var liste = (erg.fehler || []).slice();
+        (erg.zeilen || []).forEach(function (z) {
+            if (z.dublette && !z.importieren) {
+                liste.push({ zeile: z.zeile, grund: 'Dublette: bereits vorhanden (' + z.label + ')' });
+            }
+        });
+        return liste;
+    }
+
+    // Exportiert den aktiven Bestand im versionierten schemaVersion-1-Format (stornierte/gegengebuchte entfallen).
+    // Freitextfelder bleiben klar als eigene Datenfelder getrennt (ADR-0002).
+    function exportObjekt(opt) {
+        opt = opt || {};
+        var ekExtById = {};
+        var einkaeufe = [];
+        (opt.purchases || []).forEach(function (p) {
+            if (!aktiv(p)) return;
+            var extId = extIdVonRecord(p) || ('stackr-ek-' + text(p.id || (einkaeufe.length + 1)));
+            if (p.id) ekExtById[p.id] = extId;
+            var ust = typeof EinkaufUst !== 'undefined' ? EinkaufUst.satz(p) : (p.ustSatz != null && p.ustSatz !== '' ? p.ustSatz : 'unklar');
+            var lo = istObjekt(p.lagerort) ? p.lagerort : {};
+            einkaeufe.push({
+                ext_id: extId,
+                datum: text(p.datum),
+                marke: text(p.marke),
+                artikeltyp: text(p.artikeltyp) || 'Sonstiges',
+                groesse: text(p.groesse),
+                beschreibung: text(p.beschreibung),
+                einkaufspreis: Number(p.einkaufspreis) || 0,
+                ustSatz: ust,
+                artikelNr: text(p.artikelNr),
+                einkaufsquelle: text(p.einkaufsquelle),
+                anzahl: Number(p.anzahl) || 1,
+                warenkategorie: text(p.warenkategorie),
+                tags: Array.isArray(p.tags) ? p.tags.slice() : [],
+                lagerort: { bereich: text(lo.bereich), regal: text(lo.regal), fach: text(lo.fach) },
+                notizen: text(p.notizen)
+            });
+        });
+
+        var verkaeufe = [];
+        (opt.sales || []).forEach(function (s) {
+            if (!aktiv(s)) return;
+            var extId = extIdVonRecord(s) || ('stackr-vk-' + text(s.id || (verkaeufe.length + 1)));
+            var item = {
+                ext_id: extId,
+                datum: text(s.datum),
+                beschreibung: text(s.beschreibung),
+                verkaufspreis: Number(s.verkaufspreis) || 0,
+                verkaufsplattform: text(s.verkaufsplattform) || 'Sonstiges',
+                versandkostenKaeufer: Number(s.versandkostenKaeufer) || 0,
+                plattformgebuehrProzent: Number(s.plattformgebuehrProzent) || 0,
+                versandkostenVerkaufer: Number(s.versandkostenVerkaufer) || 0,
+                kaeufer: text(s.kaeufer),
+                marke: text(s.marke),
+                artikeltyp: text(s.artikeltyp),
+                groesse: text(s.groesse),
+                notizen: text(s.notizen)
+            };
+            if (s.purchaseId && ekExtById[s.purchaseId]) item.einkauf_ext_id = ekExtById[s.purchaseId];
+            verkaeufe.push(item);
+        });
+
+        var ausgaben = [];
+        (opt.expenses || []).forEach(function (e) {
+            if (!aktiv(e)) return;
+            var extId = extIdVonRecord(e) || ('stackr-au-' + text(e.id || (ausgaben.length + 1)));
+            ausgaben.push({
+                ext_id: extId,
+                datum: text(e.datum),
+                kategorie: text(e.kategorie),
+                beschreibung: text(e.beschreibung),
+                betrag: Number(e.betrag) || 0,
+                ustSatz: e.ustSatz != null && e.ustSatz !== '' ? e.ustSatz : 'unklar',
+                belegNr: text(e.belegNr || e.belegnummer),
+                lieferant: text(e.lieferant),
+                notizen: text(e.notizen)
+            });
+        });
+
+        return {
+            schema: SCHEMA,
+            schemaVersion: SCHEMA_VERSION,
+            firma: text(opt.firma),
+            quelle: 'stackr-export',
+            einkaeufe: einkaeufe,
+            verkaeufe: verkaeufe,
+            ausgaben: ausgaben
+        };
+    }
+
+    function exportHerunterladen(opt) {
+        var data = exportObjekt(opt);
+        var datum = new Date().toLocaleDateString('sv-SE');
+        Utils.downloadFile(JSON.stringify(data, null, 2), 'Stackr_Automation_' + datum + '.json', 'application/json;charset=utf-8');
+        Utils.showToast('JSON-Bestand exportiert', 'success');
     }
 
     function beispielObjekt() {
@@ -582,6 +684,11 @@ const JsonAutomationImport = (function () {
                     expenses: d.store.getAllExpensesRaw()
                 });
                 vorschauEl.innerHTML = vorschauHtml(erg);
+                vorschauEl.querySelectorAll('.jauto-fehlerdatei').forEach(function (btn) {
+                    btn.addEventListener('click', function () {
+                        Utils.downloadFile(K.fehlerCsv(nichtImportiert(erg)), 'import-fehler.csv', 'text/csv;charset=utf-8');
+                    });
+                });
                 vorschauEl.querySelectorAll('.jauto-dup').forEach(function (cb) {
                     cb.addEventListener('change', function () {
                         erg.zeilen.forEach(function (z) { if (z.key === cb.dataset.key) z.importieren = cb.checked; });
@@ -612,6 +719,9 @@ const JsonAutomationImport = (function () {
         pruefen: pruefen,
         anlegen: anlegen,
         vorschauHtml: vorschauHtml,
+        nichtImportiert: nichtImportiert,
+        exportObjekt: exportObjekt,
+        exportHerunterladen: exportHerunterladen,
         beispielObjekt: beispielObjekt,
         beispielHerunterladen: beispielHerunterladen,
         oeffneDialog: oeffneDialog

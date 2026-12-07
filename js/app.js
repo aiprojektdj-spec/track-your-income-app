@@ -2212,6 +2212,7 @@ const App = {
                 </p>
                 <div style="display:flex;gap:8px;flex-wrap:wrap;">
                     <button class="btn btn-small" id="jsonAutoTemplateBtn"><i class="ti ti-download"></i> JSON-Beispiel herunterladen</button>
+                    <button class="btn btn-small" id="jsonAutoExportBtn"><i class="ti ti-file-export"></i> Bestand als JSON exportieren</button>
                     <button class="btn btn-small btn-primary" id="jsonAutoImportOpenBtn"><i class="ti ti-upload"></i> JSON-Datei importieren</button>
                 </div>
             </div>
@@ -2858,6 +2859,15 @@ const App = {
 
         document.getElementById('jsonAutoTemplateBtn')?.addEventListener('click', () => {
             if (typeof JsonAutomationImport !== 'undefined') JsonAutomationImport.beispielHerunterladen();
+        });
+        document.getElementById('jsonAutoExportBtn')?.addEventListener('click', () => {
+            if (typeof JsonAutomationImport === 'undefined') return;
+            JsonAutomationImport.exportHerunterladen({
+                firma: this._importTargetLabel(),
+                purchases: Store.getAllPurchasesRaw(),
+                sales: Store.getAllSalesRaw(),
+                expenses: Store.getAllExpensesRaw()
+            });
         });
         document.getElementById('jsonAutoImportOpenBtn')?.addEventListener('click', () => {
             if (typeof JsonAutomationImport === 'undefined') return;

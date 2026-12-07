@@ -103,10 +103,63 @@ declare
     v_bisher  numeric;
     v_neu     numeric;
 begin
-    if new.geloescht
-       or not exists (select 1 from companies c where c.id = new.company_id and c.server_fuehrt) then
+    if not exists (select 1 from companies c where c.id = new.company_id and c.server_fuehrt) then
         return null;
     end if;
+
+    -- J1 Fund 5: Löschen oder Ändern einer Retoure darf keinen bereits weiterverkauften Artikel freistellen
+    if new.art = 'retouren' and tg_op = 'UPDATE' and not old.geloescht then
+        if (old.data->>'modell' = '2' and coalesce(old.data->>'ware', '') in ('zurueck', 'defekt'))
+           or (coalesce(old.data->>'modell', '') <> '2'
+               and coalesce(old.data->>'zustand', '') in ('Unbeschädigt', 'Beschädigt')) then
+            v_sale_id := old.data->>'saleId';
+            if coalesce(v_sale_id, '') <> '' then
+                select s.data into v_sale from records s
+                 where s.company_id = new.company_id and s.art = 'sales' and s.id = v_sale_id and not s.geloescht;
+                v_ids := case when old.data->>'modell' = '2' and jsonb_typeof(old.data->'artikelIds') = 'array'
+                              then array(select jsonb_array_elements_text(old.data->'artikelIds'))
+                              when v_sale is not null then r7_artikel(v_sale)
+                              else '{}'::text[] end;
+                foreach v_pid in array v_ids loop
+                    if not new.geloescht and new.data->>'saleId' = v_sale_id and (
+                        case when new.data->>'modell' = '2'
+                             then coalesce(new.data->>'ware', '') in ('zurueck', 'defekt')
+                                  and coalesce(new.data->'artikelIds', '[]'::jsonb) ? v_pid
+                             else coalesce(new.data->>'zustand', '') in ('Unbeschädigt', 'Beschädigt') end
+                    ) then
+                        continue;
+                    end if;
+                    if exists (
+                        select 1 from records s2
+                         where s2.company_id = new.company_id and s2.art = 'sales' and s2.id <> v_sale_id
+                           and not s2.geloescht and r7_verkauf_aktiv(s2.data)
+                           and v_pid = any (r7_artikel(s2.data))
+                           and not (coalesce(v_sale->>'_invoiceId', '') <> ''
+                                    and coalesce(s2.data->>'_invoiceId', '') = v_sale->>'_invoiceId')
+                           and not exists (
+                                select 1 from records i
+                                 where i.company_id = s2.company_id and i.art = 'rech_dokumente'
+                                   and i.id = s2.data->>'_invoiceId'
+                                   and (i.data->>'status' = 'storniert' or i.data->>'_storniert' = 'true'
+                                        or i.gesperrt_grund = 'storniert'))
+                           and not exists (
+                                select 1 from records r2
+                                 where r2.company_id = new.company_id and r2.art = 'retouren' and r2.id <> new.id
+                                   and not r2.geloescht and r2.data->>'saleId' = v_sale_id
+                                   and case when r2.data->>'modell' = '2'
+                                            then coalesce(r2.data->>'ware', '') in ('zurueck', 'defekt')
+                                                 and coalesce(r2.data->'artikelIds', '[]'::jsonb) ? v_pid
+                                            else coalesce(r2.data->>'zustand', '') in ('Unbeschädigt', 'Beschädigt') end)
+                    ) then
+                        raise exception using errcode = 'SR001',
+                            message = 'Retoure kann nicht geaendert oder geloescht werden: Artikel wurde bereits weiterverkauft';
+                    end if;
+                end loop;
+            end if;
+        end if;
+    end if;
+
+    if new.geloescht then return null; end if;
 
     if new.art = 'sales' then
         if not r7_verkauf_aktiv(new.data) then return null; end if;

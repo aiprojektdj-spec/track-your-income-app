@@ -1,0 +1,106 @@
+[
+  {
+    "szene": 1,
+    "text": "Warum fühlt sich dein **Kontostand** immer größer an, als er ist?",
+    "tts": "Warum fühlt sich dein Kontostand immer größer an, als er ist?",
+    "start": 0.0,
+    "ende": 5.09,
+    "dauer": 5.09
+  },
+  {
+    "szene": 2,
+    "text": "Nicht weil du schlecht rechnest. Sondern weil du eine Zahl als **dein Geld** liest.",
+    "tts": "Nicht weil du schlecht rechnest. Sondern weil du eine Zahl als dein Geld liest.",
+    "start": 5.17,
+    "ende": 11.58,
+    "dauer": 6.41
+  },
+  {
+    "szene": 3,
+    "text": "Stell dir ein **Beispiel** vor: Auf deinem Geschäftskonto liegen 4.000 Euro.",
+    "tts": "Stell dir ein Beispiel vor: Auf deinem Geschäftskonto liegen 4.000 Euro.",
+    "start": 11.66,
+    "ende": 16.75,
+    "dauer": 5.09
+  },
+  {
+    "szene": 4,
+    "text": "Du denkst: Guter Monat. Ich kann davon **alles** ausgeben.",
+    "tts": "Du denkst: Guter Monat. Ich kann davon alles ausgeben.",
+    "start": 16.83,
+    "ende": 21.04,
+    "dauer": 4.21
+  },
+  {
+    "szene": 5,
+    "text": "Aber 1.200 Euro sind schon für den nächsten **Wareneinkauf** verplant.",
+    "tts": "Aber 1.200 Euro sind schon für den nächsten Wareneinkauf verplant.",
+    "start": 21.12,
+    "ende": 25.77,
+    "dauer": 4.65
+  },
+  {
+    "szene": 6,
+    "text": "Weitere 900 Euro gehören rechnerisch deiner **Steuerrücklage** fürs Finanzamt.",
+    "tts": "Weitere 900 Euro gehören rechnerisch deiner Steuerrücklage fürs Finanzamt.",
+    "start": 25.85,
+    "ende": 30.06,
+    "dauer": 4.21
+  },
+  {
+    "szene": 7,
+    "text": "Und 300 Euro fressen laufende **Gebühren** und Abos.",
+    "tts": "Und 300 Euro fressen laufende Gebühren und Abos.",
+    "start": 30.14,
+    "ende": 33.91,
+    "dauer": 3.77
+  },
+  {
+    "szene": 8,
+    "text": "Von 4.000 Euro bleiben dir in Wahrheit nur **1.600**.",
+    "tts": "Von 4.000 Euro bleiben dir in Wahrheit nur 1.600.",
+    "start": 33.99,
+    "ende": 38.2,
+    "dauer": 4.21
+  },
+  {
+    "szene": 9,
+    "text": "Jetzt denkst du: Das sehe ich doch am **Jahresende**.",
+    "tts": "Jetzt denkst du: Das sehe ich doch am Jahresende.",
+    "start": 38.28,
+    "ende": 42.49,
+    "dauer": 4.21
+  },
+  {
+    "szene": 10,
+    "text": "Aber genau dann kommt der Steuerbescheid – und das Geld ist **längst weg**.",
+    "tts": "Aber genau dann kommt der Steuerbescheid – und das Geld ist längst weg.",
+    "start": 42.57,
+    "ende": 48.54,
+    "dauer": 5.97
+  },
+  {
+    "szene": 11,
+    "text": "Trenne deshalb Einnahmen, Ausgaben und Rücklage in jedem **einzelnen Monat**.",
+    "tts": "Trenne deshalb Einnahmen, Ausgaben und Rücklage in jedem einzelnen Monat.",
+    "start": 48.62,
+    "ende": 53.27,
+    "dauer": 4.65
+  },
+  {
+    "szene": 12,
+    "text": "stackr bündelt Rechnungen, Belege und deine EÜR an **einem Ort** – 7 Tage gratis.",
+    "tts": "Stäcker bündelt Rechnungen, Belege und deine E-Ü-Er an einem Ort – 7 Tage gratis.",
+    "start": 53.35,
+    "ende": 59.76,
+    "dauer": 6.41
+  },
+  {
+    "szene": 13,
+    "text": "Dein Kontostand zeigt, was da ist. Dein **Gewinn** zeigt, was dir gehört.",
+    "tts": "Dein Kontostand zeigt, was da ist. Dein Gewinn zeigt, was dir gehört.",
+    "start": 59.84,
+    "ende": 65.37,
+    "dauer": 5.53
+  }
+]

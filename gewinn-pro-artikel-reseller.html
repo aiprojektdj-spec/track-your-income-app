@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; script-src 'none'; style-src 'self' 'unsafe-inline'; style-src-elem 'self'; style-src-attr 'unsafe-inline'; font-src 'self'; img-src 'self'; connect-src 'none'; frame-src 'none';">
+<link rel="icon" href="assets/stackr-concepts/raute-facette.svg" type="image/svg+xml">
+<title>Reseller-Gewinn pro Artikel berechnen: Marge vs. EÜR – stackr</title>
+<meta name="description" content="Verkaufspreis minus Einkauf reicht nicht. So berechnest du Gebühren, Porto, Retouren und deine echte Artikelmarge – und trennst sie sauber von der EÜR.">
+<link rel="canonical" href="https://getstackr.de/gewinn-pro-artikel-reseller.html">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Gewinn pro Artikel berechnen: Die Marge für Reseller – stackr">
+<meta property="og:description" content="Deckungsbeitrag je Artikel richtig rechnen, Konvolute aufteilen, Retouren verbuchen und die Grenze zu EÜR und § 25a UStG verstehen.">
+<meta property="og:url" content="https://getstackr.de/gewinn-pro-artikel-reseller.html">
+<meta property="og:image" content="https://getstackr.de/assets/stackr-landing-social.png">
+<meta property="og:locale" content="de_DE">
+<link rel="stylesheet" href="css/legal.css">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "Article",
+      "headline": "Gewinn pro Artikel berechnen: Die Marge, die Reseller wirklich brauchen",
+      "description": "Verkaufspreis minus Einkauf reicht nicht. So berechnest du Gebühren, Porto, Retouren und deine echte Artikelmarge – und trennst sie von EÜR und § 25a UStG.",
+      "datePublished": "2026-12-07",
+      "dateModified": "2026-12-07",
+      "inLanguage": "de-DE",
+      "mainEntityOfPage": "https://getstackr.de/gewinn-pro-artikel-reseller.html",
+      "author": {
+        "@type": "Organization",
+        "name": "stackr"
+      },
+      "publisher": {
+        "@type": "Organization",
+        "name": "stackr",
+        "url": "https://getstackr.de/"
+      }
+    },
+    {
+      "@type": "FAQPage",
+      "mainEntity": [
+        {
+          "@type": "Question",
+          "name": "Ist Umsatz gleich Gewinn?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Nein. Umsatz ist der Wert deiner Verkäufe nach der jeweils maßgeblichen Definition; Gewinn berücksichtigt Ausgaben wie Wareneinkauf, Gebühren und Porto. Auch eine Bank-Sammelauszahlung entspricht nicht dem Bruttoverkauf."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Reicht Verkaufspreis minus Einkaufspreis für die Kalkulation?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Für eine grobe erste Schätzung ja, für eine belastbare Artikelmarge meist nicht. Verkaufs- und Zahlungsgebühren, Versand, Verpackung, Aufbereitung und Retouren können einen großen Teil des Ertrags aufzehren."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Muss ich die Marge jedes Artikels für die EÜR berechnen?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Nein. Die Einnahmenüberschussrechnung nach § 4 Abs. 3 EStG folgt ihrer eigenen Zufluss- und Abflusslogik. Eine Artikelmarge ist für Einkaufs- und Preisentscheidungen wichtig, ersetzt die EÜR aber nicht."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Kann ich die §-25a-Umsatzsteuer direkt von meiner Artikelmarge ablesen?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Nicht unmittelbar. Bei der Differenzbesteuerung nach § 25a UStG knüpft die Bemessungsgrundlage an Verkaufs- und Einkaufspreis des Gegenstands an; Gebühren und Porto mindern zwar deine Marge, aber nicht automatisch die gesetzliche Differenz."
+          }
+        }
+      ]
+    }
+  ]
+}
+</script>
+</head>
+<body>
+<a href="#inhalt" class="skip-link">Zum Inhalt springen</a>
+
+<nav class="legal-header" aria-label="Hauptnavigation">
+    <a href="index.html" class="nav-brand">
+        <span class="nav-brand-icon">◆</span>
+        <span class="nav-brand-text">stackr</span>
+    </a>
+    <a href="index.html" class="nav-back">Zur Startseite</a>
+</nav>
+
+<main class="page-wrap" id="inhalt" tabindex="-1">
+
+    <h1>Gewinn pro Artikel berechnen: Die Marge, die Reseller wirklich brauchen</h1>
+    <p class="subtitle">„Für 20 € gekauft, für 50 € verkauft“ reicht im Alltag nicht. So berechnest du deinen echten Deckungsbeitrag inklusive Gebühren, Versand und Retouren – und trennst ihn sauber von EÜR und Umsatzsteuer.</p>
+    <p class="update-date">Rechtsstand: Oktober 2026 (veröffentlicht Dezember 2026). Gesetze und Verwaltungsanweisungen ändern sich; prüfe den aktuellen Stand.</p>
+
+    <div class="info-box">
+        <strong>Keine Steuerberatung.</strong> Diese Seite beschreibt betriebswirtschaftliche Kennzahlen für Reseller und grenzt sie von steuerlichen Größen ab; sie ersetzt keine Steuerberatung.<br><br>
+        <strong>Unabhängiges Angebot.</strong> stackr steht in keiner Verbindung zu Vinted, eBay, Shopify oder DATEV eG. Für die steuerliche Gewinnermittlung siehe <a href="euer-software.html">EÜR-Software</a>.
+    </div>
+
+    <nav class="legal-toc" aria-label="Inhalt">
+        <h2>Inhalt</h2>
+        <ol>
+            <li><a href="#grundformel">Die Grundformel für deinen Artikelgewinn</a></li>
+            <li><a href="#drei-sichten">Drei Sichten auf denselben Verkauf</a></li>
+            <li><a href="#pakete-retouren">Paketeinkäufe und Retouren sauber abbilden</a></li>
+            <li><a href="#mindestpreis">Mindestpreis und Kanalvergleich</a></li>
+            <li><a href="#grenze-steuer">Die Grenze zur Steuerrechnung</a></li>
+            <li><a href="#faq">Häufige Fragen zur Artikelmarge</a></li>
+            <li><a href="#stackr">Gewinn &amp; Kosten in Stackr verfolgen</a></li>
+        </ol>
+    </nav>
+
+    <section class="section" id="grundformel">
+        <h2>Die Grundformel für deinen Artikelgewinn</h2>
+        <p>Ein verlässlicher Artikelgewinn zieht vom tatsächlich erzielten Verkaufspreis (inklusive vereinnahmtem Versand) den Einkaufswert, Verkaufs- und Zahlungsgebühren, eigene Versandkosten, Verpackung, Aufbereitung sowie Rabatte und Erstattungen ab. Erst dieser Deckungsbeitrag zeigt, was nach direkt zurechenbaren Kosten wirklich übrig bleibt.</p>
+        <p>Beispiel: Verkauf 79 €, Einkauf 24 €, Plattform- und Zahlungsgebühr 8 €, Versand 6 €, Verpackung 1,50 €, Reinigung 3 €. Der Deckungsbeitrag liegt bei 36,50 € – bei einer späteren Teil-Erstattung von 10 € sinkt er auf 26,50 €. Eine Rechnung „79 minus 24 = 55 €“ hätte dich um bis zu 28,50 € getäuscht.</p>
+    </section>
+
+    <section class="section" id="drei-sichten">
+        <h2>Drei Sichten auf denselben Verkauf</h2>
+        <p>Reseller verwechseln oft Artikelmarge, Liquidität und steuerlichen Gewinn. Die Artikelmarge steuert Einkauf und Preise, die Liquidität zeigt den tatsächlichen Geldfluss auf dem Konto, und die EÜR ermittelt den Jahresgewinn nach § 4 Abs. 3 EStG anhand gesetzlicher Zufluss- und Abflussregeln.</p>
+        <h3>Warum sie auseinanderlaufen</h3>
+        <p>Kaufst du heute für 1.000 € Ware ein und verkaufst erst im nächsten Monat, sinkt kurzfristig dein Kontostand, obwohl einzelne Artikel hochprofitabel sind. Umgekehrt bestimmt <a href="https://www.gesetze-im-internet.de/estg/__4.html">§ 4 Abs. 3 EStG</a> den EÜR-Gewinn nicht einfach als Summe kalkulatorischer Stückmargen. Siehe dazu <a href="euer-software.html">EÜR für Kleinunternehmer und Reseller</a>.</p>
+    </section>
+
+    <section class="section" id="pakete-retouren">
+        <h2>Paketeinkäufe und Retouren sauber abbilden</h2>
+        <p>Bei Konvoluten verteilst du den Gesamtkaufpreis nachvollziehbar auf die einzelnen Artikel, ohne ihn nachträglich zu verschieben. Bei einer Retoure buchst du Erstattungen gegen den ursprünglichen Verkauf und setzt den Artikelstatus auf „wieder im Lager“ oder „ausgebucht“, damit der Ankauf nicht doppelt zählt.</p>
+        <p>Unverkaufte Ware ist kein realisierter Gewinn, sondern gebundenes Kapital. Dokumentiere deshalb Paketeinkäufe direkt beim Ankauf (siehe <a href="eigenbeleg-privatankauf-reseller.html">Eigenbeleg Privatankauf</a>) und führe Retouren mit Statusverlauf in deiner <a href="lager-bestandsfuehrung-reseller.html">Lagerverwaltung</a>.</p>
+    </section>
+
+    <section class="section" id="mindestpreis">
+        <h2>Mindestpreis und Kanalvergleich</h2>
+        <p>Berechne vor dem Einstellen je Plattform einen Mindestpreis rückwärts aus Einkauf, Aufbereitung, Versand, prozentualer Gebühr und Zielmarge. Ein Kanal mit höherer Provision kann am Ende mehr Euro bringen, wenn dort höhere Verkaufspreise erzielbar sind und die Retourenquote niedriger liegt.</p>
+        <p>Beispiel: Einkauf 35 €, Versand 5 €, Verpackung 2 €. Auf Kanal A mit 12 % Gebühr verkaufst du für 90 € (Gebühr 10,80 €) und behältst 37,20 €. Auf Kanal B mit 4 % Gebühr liegt der Marktpreis bei 78 € (Gebühr 3,12 €) – bleiben 32,88 €. Bewerte Eurobetrag, Prozentmarge und Verkaufsdauer gemeinsam.</p>
+    </section>
+
+    <section class="section" id="grenze-steuer">
+        <h2>Die Grenze zur Steuerrechnung</h2>
+        <p>Deine kaufmännische Artikelmarge darfst du konsistent nach betrieblichen Bedürfnissen definieren, für die Steuer gelten jedoch feste gesetzliche Regeln. Insbesondere bei der Differenzbesteuerung nach § 25a UStG mindern Plattformgebühren und Porto deine Marge, nicht aber ohne Weiteres den gesetzlichen Einkaufspreis.</p>
+        <p>Speichere deshalb historische Einkaufs- und Verkaufspreise, direkte Zusatzkosten und steuerliche Bemessungsgrundlagen getrennt. Mehr zur Umsatzsteuer auf die Marge liest du im <a href="differenzbesteuerung-reseller.html">Leitfaden zur Differenzbesteuerung (§ 25a UStG)</a>.</p>
+    </section>
+
+    <section class="section" id="faq">
+        <h2>Häufige Fragen zur Artikelmarge</h2>
+        <p>Zwischen Umsatz, einfachem Rohertrag, EÜR-Gewinn und §-25a-Differenz entstehen bei Resellern häufig Missverständnisse. Die vier wichtigsten Abgrenzungen im Überblick.</p>
+        <h3>Ist Umsatz gleich Gewinn?</h3>
+        <p>Nein. Umsatz ist der Wert deiner Verkäufe nach der jeweils maßgeblichen Definition; Gewinn berücksichtigt Ausgaben. Bei einer Sammelauszahlung ist selbst der Bankeingang nicht mit dem Bruttoverkauf gleichzusetzen.</p>
+        <h3>Reicht Verkaufspreis minus Einkaufspreis?</h3>
+        <p>Für einen schnellen ersten Blick ja, für eine verlässliche Marge meist nicht. Gebühren, Versand, Verpackung und Retouren können erheblich sein.</p>
+        <h3>Muss ich die Marge jedes Artikels für die EÜR berechnen?</h3>
+        <p>Die EÜR folgt ihrer eigenen Gewinnermittlungslogik. Eine Artikelmarge ist für die Geschäftssteuerung sehr nützlich, ersetzt die EÜR aber nicht.</p>
+        <h3>Kann ich die §-25a-Umsatzsteuer von meiner Artikelmarge ablesen?</h3>
+        <p>Nicht unmittelbar. Die umsatzsteuerliche Differenz (<a href="https://www.gesetze-im-internet.de/ustg_1980/__25a.html">§ 25a UStG</a>) und deine betriebswirtschaftliche Marge sind getrennt zu berechnen.</p>
+    </section>
+
+    <section class="section" id="stackr">
+        <h2>Gewinn &amp; Kosten in Stackr verfolgen</h2>
+        <p>Stackr verbindet Lager, Belege, Einnahmen und Ausgaben, damit du sowohl den Überblick über deine Verkäufe als auch eine saubere EÜR-Auswertung behältst. Fehlende Belege fallen sofort auf, bevor am Jahresende rekonstruiert werden muss.</p>
+        <ul>
+            <li><strong>Lager &amp; Verkauf:</strong> Einkaufspreise, Verkäufe und Retouren pro Artikel festhalten.</li>
+            <li><strong>Einnahmen &amp; Ausgaben:</strong> Gebühren, Versand und Material sauber als Ausgaben erfassen.</li>
+            <li><strong>EÜR &amp; Export:</strong> Auswertungen als PDF, CSV oder DATEV-Export für die Steuerberatung.</li>
+        </ul>
+        <div class="highlight-box">
+            <strong>Stackr 7 Tage kostenlos testen.</strong> Danach 15 € monatlich oder 135 € jährlich, jeweils Endpreis ohne Umsatzsteuer nach § 19 UStG. Ein gültiges Zahlungsmittel ist für den Test erforderlich. Ohne Kündigung vor Ende der Testphase folgen 15 € monatlich; danach läuft das Abo automatisch monatlich weiter und ist jederzeit zum Monatsende kündbar.<br>
+            <a class="action" href="index.html#preise">Zu den Preisen</a>
+        </div>
+    </section>
+
+</main>
+
+<footer class="legal-footer">
+    <div style="margin-bottom:8px;">◆ <strong>stackr</strong></div>
+    <div>
+        <a href="index.html">Startseite</a> ·
+        <a href="buchhaltung-reseller-vinted.html">Reseller &amp; Vinted</a> ·
+        <a href="dac7-reseller-plattformmeldung.html">DAC7</a> ·
+        <a href="differenzbesteuerung-reseller.html">Differenzbesteuerung § 25a</a> ·
+        <a href="eigenbeleg-privatankauf-reseller.html">Eigenbeleg Privatankauf</a> ·
+        <a href="gewinn-pro-artikel-reseller.html" aria-current="page">Artikelmarge</a> ·
+        <a href="lager-bestandsfuehrung-reseller.html">Lager für Reseller</a> ·
+        <a href="euer-software.html">EÜR-Software</a> ·
+        <a href="kleinunternehmergrenze-2026-2027.html">Kleinunternehmergrenze</a> ·
+        <a href="datev-export-selbststaendige.html">DATEV-Export</a> ·
+        <a href="impressum.html">Impressum</a> ·
+        <a href="datenschutz.html">Datenschutz</a> ·
+        <a href="agb.html">AGB</a>
+    </div>
+    <div style="margin-top:8px;">stackr ist unabhängig und nicht mit Vinted, eBay, Shopify oder der DATEV eG verbunden. Genannte Marken gehören ihren Inhabern.</div>
+</footer>
+
+</body>
+</html>

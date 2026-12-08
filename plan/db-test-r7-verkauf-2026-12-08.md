@@ -1,6 +1,6 @@
 # DB-Test R7 Verkauf/Retouren — 2026-12-08
 
-**Ergebnis: 105 von 105 Prüfungen bestanden, 1 Befund (unten, offen, nicht behoben).**
+**Ergebnis: 105 von 105 Prüfungen bestanden (Fassung `master`), Nachtest der Fassung `feat/r9-freigabe` 142/142, 1 Befund (unten, offen, nicht behoben).**
 Getestet gegen eine echte Supabase-Datenbank (Preview-Branch von stackr-prod), nicht gegen Mocks.
 
 ## Rahmen
@@ -113,3 +113,36 @@ gegengebuchten Einzelverkauf ohne Rechnung: Dessen Grenze bleibt der volle Betra
 In der App ist eine Retoure auf eine gegengebuchte Zahlung vermutlich nicht vorgesehen. Über die API
 ist sie erreichbar. Mögliche Korrektur, erst nach Entscheidung des Users: auch den Verkauf selbst nur
 mitzählen, wenn er aktiv ist. Sonst wird die Retoure abgelehnt oder gar nicht erst geprüft.
+
+## Nachtest: Fassung aus `feat/r9-freigabe` (`ded7a8c`, J1 Fund 5) — 142/142
+
+Die Session „Livegang-Check R8/R9“ hat darauf hingewiesen: Der lokale, noch nicht gemergte Branch
+`feat/r9-freigabe` ändert `20261204000001` nachträglich. Geändert ist nur `r7_verkauf_pruefen()`:
+- Neuer Block vorne: Wird eine Retoure geändert oder gelöscht, die einen Artikel freigestellt hat, prüft er, ob der Artikel inzwischen weiterverkauft ist.
+- Der frühe Ausstieg bei `new.geloescht` steht jetzt hinter diesem Block.
+
+Diese Funktion auf demselben Preview-Branch eingespielt (Stand `feat/r9-freigabe` am 2026-12-08,
+Spitze `91a06b5`), dann auf frischen Firmen A2, B2 und C2:
+
+- **Regression 96/96:** alle Fälle a–e, Erstattungsgrenze samt gegengebuchter Teilzahlung,
+  Push-Kette und Kontrolle, Konsistenz. Ergebnis unverändert, auch der Befund oben.
+- **Neu, 46/46:**
+  - **Gesperrt, wenn der Artikel weiterverkauft ist:** Retoure löschen, auf `ware = 'keine'` ändern, den Artikel aus `artikelIds` nehmen, auf einen anderen Verkauf umhängen. Altmodell: Löschen und `zustand` auf „Verloren“.
+  - **Weiter erlaubt:**
+    - Erstattungsbetrag senken.
+    - `zurueck` ↔ `defekt` sowie Unbeschädigt ↔ Beschädigt tauschen.
+    - Löschen ohne Weiterverkauf.
+    - Löschen, wenn der Weiterverkauf storniert ist.
+    - Löschen, wenn eine zweite Retoure denselben Artikel weiter freistellt. Löscht man auch diese letzte, ist das gesperrt.
+    - Einen Artikel aus einer Mehrartikel-Retoure nehmen, der nicht weiterverkauft ist. Beim weiterverkauften ist das gesperrt.
+    - Löschen, wenn der „Weiterverkauf“ eine Zahlung derselben Rechnung ist.
+    - In der Spiegel-Firma (ohne „Server führt“) bleibt alles erlaubt.
+  - Die Erstattungsgrenze greift weiter (20,01 auf 20 gesperrt).
+  - Gesperrte Änderungen lassen Stand, Version und Audit-Log unverändert.
+- Erster Durchlauf von j1 mit falschen Testdaten (Verkauf ohne Preis): Die Erstattungsgrenze hat
+  korrekt abgelehnt. Mit Preis wiederholt, kein Codefehler.
+
+**Damit ist 1.12 a auf `feat/r9-freigabe` gegen die echte DB bestätigt.** Auf Prod gehört
+`20261204000001` in dieser Fassung, nicht in der von `master`.
+
+Preview-Branch `r7-verkauf-test2` nach dem Nachtest auf Wort des Users gelöscht.

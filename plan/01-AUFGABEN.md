@@ -76,7 +76,9 @@ Gegen den Code geprüft am 2026-12-06 (Stand `origin/master`).
   (`supabase/migrations/20261204000001_r7_verkauf_retouren.sql`) das nicht nach: Er bricht bei
   `new.geloescht` sofort ab und prüft bei Retouren nur die Erstattungsgrenze. Danach stehen `s1`
   und `s2` aktiv auf `p1`. In der App abgefangen, nur über die API erreichbar. Herkunft: Fund 5
-  in `plan/archiv/I1-gegenpruefung-pr94.md`.
+  in `plan/archiv/I1-gegenpruefung-pr94.md`. **Fix liegt auf `feat/r9-freigabe` (`ded7a8c`), am
+  2026-12-08 gegen echte DB nachgetestet: 142/142** (`plan/db-test-r7-verkauf-2026-12-08.md`, Nachtest);
+  erledigt, sobald der Branch gemergt ist.
 - **b) Browser-Test, mit R9:** Hinweisband `#_entwurfBanner` und Bestandscheck-Karte „Vom Server
   abgelehnt“ (`js/bestandscheck.js`). Braucht „Server führt“ und eine vom Server abgelehnte
   Neuanlage — vorher nicht sinnvoll testbar.

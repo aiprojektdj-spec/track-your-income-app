@@ -5,15 +5,13 @@ Vorgängerliste übernommen.
 
 > **Nachtrag 2026-12-08 — Umbau-Stand Server-First (R7–R9).** Seit dem 2026-10-21 wird
 > Stackr serverführend (Supabase, lesbare Daten), vgl. [`server-umbau-2026-10-22.md`](server-umbau-2026-10-22.md) Abschnitt 7:
-> - **Code & Migrationen (R1–R7, Löschung, E1–E5):** gebaut (`api/data.js`, `js/server-store.js`, `js/server-umzug.js`, `js/export-nachlauf.js`, `js/protokoll.js`, `supabase/migrations/20261022000002` bis `20261208000001`). Offene ungemergte Release-Branches (`feat/r9-freigabe`, `claude/ux-server-modus-8cfd67`, `fix/r9-restfixes-1208`) erst gemeinsam zum Livegang freischalten.
+> - **Code & Migrationen (R1–R7, Löschung, E1–E5):** gebaut (`api/data.js`, `js/server-store.js`, `js/server-umzug.js`, `js/export-nachlauf.js`, `js/protokoll.js`, `supabase/migrations/20261022000002` bis `20261208000001`). Auf `fix/r9-restfixes-1208` zudem **`TODO R9`** in `api/shopify-install.js` aktiviert und **`admin/vercel.json` Region `fra1`** (`T4`) ergänzt. Offene ungemergte Release-Branches (`feat/r9-freigabe`, `claude/ux-server-modus-8cfd67`, `fix/stb-ohne-onboarding`, `fix/r9-restfixes-1208`) erst gemeinsam zum Livegang freischalten.
+> - **Live-DB-Abgleich `stackr-prod` (2026-12-08):** `20261022000002` bis `20261203000001` sind bereits in Prod eingespielt (`companies`/`records`/`audit_log`/R7-Rechnungen/Eigenbelege/StB/Löschung existieren; nur noch **5 Delta-Migrationen** `20261204000001`–`20261208000001` fehlen in `prod-delta-2026-12-08.sql`).
 > - **R8 (Rechtstexte & Landing):** vorbereitet im separaten Branch `feat/r8-rechtstexte-bereit` — **erst am Livegang-Tag mit Anwalt-Freigabe mergen**.
-> - **R9 (Livegang, braucht den User):** Prod-Migrationen ausführen (`prod-migrationen-2026-12-08.sql`), Env-Variablen/Freigabeschalter setzen, Shopify `TODO R9` aktivieren und Live-Tests mit echtem Whop-Login fahren.
+> - **R9 (Livegang, braucht den User):** Delta-Migrationen ausführen (`prod-delta-2026-12-08.sql`), Env-Variablen/Freigabeschalter in Vercel setzen (`SERVER_UMZUG_FREIGABE=1`, `SYNC_LOESCHUNG=aktiv`, `STORAGE_*`), `BLOB_READ_WRITE_TOKEN` als Secret/Rotation prüfen und Live-Tests mit echtem Whop-Login fahren (Live-Alarme `loeschung - probelauf` via Make → Mail am 2026-11-28/12-07 belegt).
 > - **1.7 (StB-Allowlist)** wird durch R7 (`company_members.rolle = 'stb_lesen'`) abgelöst.
-> - **3. AV-Verträge:** Supabase- und Vercel-DPA am 2026-10-28 geprüft (automatisch wirksam).
->   Offen bleiben Whop, Upstash (Prüfung) und die Anwalt-Freigabe für R8.
-> - **Shopify:** Install-Test im Dev-Store offen ([`shopify-livetest-2026-10-24.md`](shopify-livetest-2026-10-24.md));
->   Owner-Prüfung `TODO R9` in `api/shopify-install.js` erst **mit dem Livegang** wieder einbauen,
->   sobald `20261022000002_server_datenmodell.sql` in Produktion gelaufen ist.
+> - **3. AV-Verträge:** Supabase- und Vercel-DPA am 2026-10-28 geprüft (automatisch wirksam). Whop-Antwort vom 2026-10-27 liegt per Mail vor (*Seller Data Sharing Addendum*, Independent Controllers, EU-SCCs Modul 1, kein DPF — im Anwaltspaket `Frage 20` nachgetragen). Offen bleiben Upstash (Prüfung), Celonis-Subprozessoren und die Anwalt-Freigabe für R8.
+> - **Shopify:** `TODO R9`-Owner-Prüfung (`firma_rolle`) in `api/shopify-install.js` auf `fix/r9-restfixes-1208` wieder aktiviert (erfordert `20261022000002`, in Prod bereits vorhanden, und Umzug der jeweiligen Firma); Dev-Store-Install-Test ([`shopify-livetest-2026-10-24.md`](shopify-livetest-2026-10-24.md)) noch offen (`integrations` in Prod = 0 Zeilen).
 
 Einstieg: [`00-STAND.md`](00-STAND.md) · Nicht-zu-Ändern: [`02-ENTSCHEIDUNGEN.md`](02-ENTSCHEIDUNGEN.md)
 · Abgeschlossenes: [`ERLEDIGT-2026-08.md`](ERLEDIGT-2026-08.md)

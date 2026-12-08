@@ -226,6 +226,13 @@ module.exports = async function handler(req, res) {
         return res.status(503).json({ error: 'data_not_configured' });
     }
 
+    // R9: Freigabe des Umzugs kommt vom Server (ENV, zugleich der Rollback-Weg). Ohne Freigabe
+    // und ohne Testschalter (body.test) endet die Startabfrage hier, vor Auth und Datenbank.
+    var freigabe = process.env.SERVER_UMZUG_FREIGABE === '1';
+    var kopf = req.body && typeof req.body === 'object' && !Buffer.isBuffer(req.body) ? req.body : null;
+    if (!freigabe && kopf && kopf.action === 'status' && kopf.umzug === true && !kopf.test)
+        return res.status(200).json({ freigabe: false });
+
     var rateOk = !store.configProblem();
     if (rateOk) {
         try {
@@ -320,12 +327,12 @@ module.exports = async function handler(req, res) {
         if (action === 'status') {
             var firmen = await db.rpc('firmen_lesen', { p_user: userId }) || [];
             var fa = firmen.filter(function (x) { return x.id === company; })[0];
-            if (!fa) return res.status(200).json({ firma: false });
+            if (!fa) return res.status(200).json({ firma: false, freigabe: freigabe });
             var st = fa.rolle === 'owner'
                 ? await db.rpc('umzug_stand', { p_user: userId, p_company: company, p_mit_audit: false }) : {};
             var mo = await db.rpc('firma_modus', { p_user: userId, p_company: company, p_server_fuehrt: null });
             return res.status(200).json({ firma: true, rolle: fa.rolle, seq: fa.seq, umgezogen_am: (st && st.umgezogen_am) || null,
-                                          server_fuehrt: !!(mo && mo.server_fuehrt) });
+                                          server_fuehrt: !!(mo && mo.server_fuehrt), freigabe: freigabe });
         }
 
         if (action === 'modus') {

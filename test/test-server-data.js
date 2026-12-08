@@ -294,7 +294,7 @@ async function call(body, token) {
     antwort.firmen_lesen = [{ id: C, rolle: 'owner', seq: 9 }];
     antwort.firma_modus = (x) => ({ server_fuehrt: x.p_server_fuehrt === null ? false : x.p_server_fuehrt });
     r = await call({ action: 'status', company: C });
-    assert.deepStrictEqual(r.body, { firma: true, rolle: 'owner', seq: 9, umgezogen_am: '2026-10-28T10:00:00Z', server_fuehrt: false });
+    assert.deepStrictEqual(r.body, { firma: true, rolle: 'owner', seq: 9, umgezogen_am: '2026-10-28T10:00:00Z', server_fuehrt: false, freigabe: false });
     assert.deepStrictEqual((await call({ action: 'modus', company: C, server_fuehrt: true })).body, { server_fuehrt: true });
     assert.strictEqual((await call({ action: 'modus', company: C, server_fuehrt: 'ja' })).code, 400);
     // gzip-Body (große Anhänge)
@@ -308,7 +308,7 @@ async function call(body, token) {
     res = mkRes();
     await handler({ method: 'POST', headers: { authorization: 'Bearer tok' }, body: Buffer.from('kein gzip') }, res);
     assert.strictEqual(res.code, 400);
-    assert.deepStrictEqual((await call({ action: 'status', company: 'co_anders' })).body, { firma: false });
+    assert.deepStrictEqual((await call({ action: 'status', company: 'co_anders' })).body, { firma: false, freigabe: false });
     assert.strictEqual((await call({ action: 'pruefsumme', company: C })).body.pruefsumme, browserSumme);
     assert.deepStrictEqual((await call({ action: 'pull' })).body.firmen, antwort.firmen_lesen);
     ok('data: push/migrate/migrate_commit/status/pruefsumme');

@@ -140,7 +140,11 @@ function assertMenu(page, open) {
 test('Ohne JavaScript bleiben Inhalt, Anmeldung und korrekt beschrifteter Monatscheckout erreichbar', () => {
     const document = createDocument();
     const get = selector => document.querySelector(selector);
-    assert.match(get('h1').textContent, /Deine Buchhaltung\.[\s\S]*Ein klarer Überblick\./);
+    assert.match(get('h1').textContent, /Du verkaufst\.[\s\S]*Stackr macht die Buchhaltung\./);
+    assert.strictEqual(get('#ad-lager').hasAttribute('hidden'), false);
+    assert.strictEqual(get('#ad-uebersicht').hasAttribute('hidden'), true);
+    assert.strictEqual(get('#ad-tab-lager').getAttribute('aria-selected'), 'true');
+    assert.strictEqual(get('#funktionen').querySelectorAll('article.feature-row').length, 4);
     assert.strictEqual(get('[data-checkout]').href, MONTH);
     assert.strictEqual(get('[data-price]').textContent, '15');
     assert.strictEqual(get('[data-billing-note]').textContent, '15 € monatlich abgerechnet');
@@ -154,7 +158,7 @@ test('Ohne JavaScript bleiben Inhalt, Anmeldung und korrekt beschrifteter Monats
     assert.strictEqual(get('[data-consent-settings]').href, 'cookies.html');
     assert.strictEqual(get('.menu-toggle').hidden, true);
     assert.strictEqual(get('.billing-toggle').hidden, true);
-    assert.strictEqual(get('.faq-list').querySelectorAll('details').length, 5);
+    assert.strictEqual(get('.faq-list').querySelectorAll('details').length, 4);
     assert.strictEqual(get('.skip-link').href, '#inhalt');
     assert.strictEqual(get('#inhalt').getAttribute('tabindex'), '-1');
 });

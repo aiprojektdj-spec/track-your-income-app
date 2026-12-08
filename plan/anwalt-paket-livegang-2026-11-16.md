@@ -78,7 +78,12 @@ den `compliance/`-Ordner des Haupt-Checkouts kopiert werden; die bisherigen Fass
     bei SCC-only-Anbieter — tragfähig? Oder Feldverschlüsselung (IBAN, Steuernummer, Anschriften)
     vor Livegang?
 19. **DSFA** (D7): keine Pflicht-DSFA, freiwillige Kurz-DSFA — einverstanden? Richtwert für Neubewertung?
-20. **Whop-Transfer**: Antwort von Whop auf die Anfrage vom 27.10.2026 ⟦liegt vor?⟧ → TIA Whop, DSE 5.
+20. **Whop-Transfer**: Antwort am 27.10.2026 per Mail (`support@support.whop.com`, Msg `1a17f08a76d7d786`;
+    Auto-Eingangsbestätigung `legal+noreply@whop.com` `1a17f08116d24b76`, keine spätere Menschen-Antwort):
+    `Whop Seller Data Sharing Addendum` (`whop.com/seller-data-sharing-addendum`) gilt per ToS ohne Unterschrift,
+    Abschnitt 3 regelt **eigenständige Verantwortliche** („independent Controllers“), Anhang 1 **EU-SCCs Modul 1** + UK-Addendum
+    (irisches Recht). **Keine** DPF-Zertifizierung, keine EU-Speicherregion zugesagt, keine öffentliche Subprozessorliste/Seller-DPA;
+    OAuth-Login/Abo-Status sind im Addendum nicht namentlich genannt → Anwalt für TIA Whop & DSE 5 prüfen lassen.
 
 ## 3. Technische Voraussetzungen (vor Livegang, sonst ist ein Satz falsch)
 
@@ -93,7 +98,7 @@ Gegen den Code geprüft am 2026-11-16 — R7 läuft parallel, am Livegang erneut
 | T5 | TLS beim Transport | Postgres-SSL-Erzwingung bei Supabase standardmäßig aus → einschalten | DSE 2.3, AVV 6 |
 | T6 | Offline-Kopie bleibt nach Abmelden, Löschen über „Gerät zurücksetzen“ | so im Code (`js/whop-auth.js` `_logout`) — Text folgt dem Code; ändert R7 das, Text anpassen | DSE 3, Cookies |
 | T7 | Upstash nur noch Altbestand | Sitzungen, Fehlerzähler, Sync nutzen Upstash noch (`api/_whop-sessions.js`, `api/_client-errors.js`) | DSE 5/7, AVV 7, VVT |
-| T8 | Voll-Export unverschlüsselt vom Server | ⟦prüfen⟧ | Verfahrensdoku 7 |
+| T8 | Voll-Export unverschlüsselt vom Server | erledigt (`js/export-nachlauf.js`, `js/protokoll.js`, §7) | Verfahrensdoku 7 |
 | T9 | Externer Anker der Hash-Kette | nicht gebaut — Text sagt das offen | Verfahrensdoku 4 |
 | T10 | `AGB_STAND` in `js/utils.js` = Stand in `agb.html` | Stand bleibt bis Livegang „Oktober 2026“ (Test `test-agb-zustimmung.js`); am Livegang beide ändern → AGB werden allen erneut vorgelegt | AGB |
 
@@ -144,5 +149,6 @@ Technisch gegenüber dem Stand 2026-11-16 inzwischen umgesetzt (vor Livegang nur
 - **T6 präzisiert:** `js/whop-auth.js` `_confirmDeviceReset` löscht jetzt auch `stackr_server_store`.
 - **T8 geklärt:** Server-/Nachlaufexporte (`daten.json`, Z3-ZIP inkl. serverseitigem `audit_log`) sind unverschlüsselt (`js/export-nachlauf.js`, `js/protokoll.js`).
 - **T7/Backend:** Upstash bleibt bis zum Cutover (`STORAGE_BACKEND`) für Fehlerprotokolle/Rate-Limits/Sitzungen im Text benannt; Altanhänge über `BLOB_BACKEND` (`vercel` oder Supabase Bucket `attachments`).
-- **Offen vor Merge/Livegang:** `⟦…⟧`-Platzhalter füllen, Anwalt-Freigabe einholen, `T4` (`admin/vercel.json` Region), `T5` (Supabase SSL-Enforcement), `T10` (`AGB_STAND` in `js/utils.js` + `agb.html` am Livegang gemeinsam hochziehen).
+- **T4 erledigt auf Release-Branch (`fix/r9-restfixes-1208`):** `"regions": ["fra1"]` in `admin/vercel.json` ergänzt (mit R9 zusammen deployen).
+- **Offen vor Merge/Livegang:** `⟦…⟧`-Platzhalter füllen, Anwalt-Freigabe einholen, `T5` (Supabase SSL-Enforcement im Dashboard), `T10` (`AGB_STAND` in `js/utils.js` + `agb.html` am Livegang gemeinsam hochziehen).
 

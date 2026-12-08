@@ -2,16 +2,17 @@
 :root, :root[data-theme="dark"], :root[data-theme="light"] {
   --font-sans: Inter, Arial, sans-serif;
   --font-display: var(--font-sans);
+  --brand: #E8FF4A; --brand-hover: #D9F02E; --on-brand: #111111; --brand-subtle: rgb(232 255 74 / 12%);
   --bg: #111111; --surface: #171717; --surface-muted: #242424;
   --text: #eeeeee; --muted: #adadad; --line: #333333; --control: #808080;
-  --hover: #303030; --primary-bg: #eeeeee; --primary-text: #171717;
-  --focus: #eeeeee; --overlay: rgb(0 0 0 / 65%);
+  --hover: #303030; --primary-bg: var(--brand); --primary-text: var(--on-brand);
+  --focus: var(--brand); --overlay: rgb(0 0 0 / 65%);
   --bg-primary: var(--bg); --bg-secondary: var(--surface); --bg-card: var(--surface);
   --bg-input: var(--bg); --bg-sidebar: var(--bg); --bg-elevated: var(--surface-muted);
   --surface-2: var(--surface-muted);
   --text-primary: var(--text); --text-secondary: var(--muted); --text-muted: var(--muted);
   --border: var(--line); --border-light: var(--line); --border-strong: var(--control); --border-field: var(--control);
-  --accent: var(--text); --accent-hover: var(--primary-bg); --accent-light: var(--text); --accent-text: var(--text);
+  --accent: var(--text); --accent-hover: var(--text); --accent-light: var(--text); --accent-text: var(--text);
   --accent-deep: var(--surface-muted); --accent-glow: transparent; --accent-subtle: var(--surface-muted); --accent-ring: var(--control);
   /* Signalfarben neutral, nur --danger bleibt rot (Fehler, Überfälliges, negative Beträge) – User-Entscheidung 2026-10-11 */
   --success: var(--text); --warning: var(--text); --danger: #f87171; --info: var(--text);
@@ -23,9 +24,9 @@
 :root[data-theme="light"] {
   --bg: #ffffff; --surface: #ffffff; --surface-muted: #f2f2f2;
   --text: #111111; --muted: #595959; --line: #dedede; --control: #808080;
-  --hover: #e8e8e8; --primary-bg: #171717; --primary-text: #fafafa;
+  --hover: #e8e8e8; --primary-bg: var(--brand); --primary-text: var(--on-brand);
   --focus: #171717; --overlay: rgb(0 0 0 / 40%);
-  --danger: #c62828; --danger-bg: rgb(198 40 40 / 8%);
+  --danger: #c62828; --danger-bg: rgb(198 40 40 / 8%); --brand-subtle: rgb(232 255 74 / 35%);
   color-scheme: light;
 }
 html { scroll-padding-top: 80px; }
@@ -56,7 +57,7 @@ body.stackr-shell { display: block; height: auto; min-height: 100vh; }
 .sr-nav-link[aria-current="page"] { font-weight: 550; border-bottom-color: var(--text); background: transparent; }
 .sr-primary-nav .sr-nav-link { position: relative; min-height: 44px; padding: 9px 12px; border-bottom: 0; }
 .sr-primary-nav .sr-nav-link:hover { background: transparent; }
-.sr-primary-nav .sr-nav-link[aria-current="page"]::after { content: ''; position: absolute; left: 12px; right: 12px; bottom: 0; height: 2px; background: var(--text); }
+.sr-primary-nav .sr-nav-link[aria-current="page"]::after { content: ''; position: absolute; left: 12px; right: 12px; bottom: 0; height: 3px; background: var(--brand); }
 .sr-nav-footer { display: flex; gap: 4px; }
 .sr-nav-footer .sr-nav-link { min-width: 44px; min-height: 44px; padding: 10px 12px; border: 0; border-radius: 6px; }
 .sr-nav-footer .sr-nav-link[aria-current="page"] { background: var(--surface-muted); }
@@ -605,3 +606,5 @@ a.sr-settings-row:hover strong { text-decoration: underline; text-underline-offs
   .stackr-shell .topnav .auth-user-btn i { font-size: 16px !important; }
   .sr-storage-status { max-width: 80px; }
 }
+/* Markengelb 2026-12-08: gelber Punkt hinter dem Schriftzug */
+.stackr-shell .topnav-brand > div::after { content: '.'; color: var(--brand); }

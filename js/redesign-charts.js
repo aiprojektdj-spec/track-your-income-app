@@ -27,7 +27,9 @@
             dataset.backgroundColor = config.type === 'doughnut' || config.type === 'pie'
                 ? (config.data.labels || []).map(function (_, i) { return shades[i % shades.length]; })
                 : shades[index % shades.length];
-            dataset.borderColor = palette.text;
+            // Markengelb nur fuer die erste Linie im Dunkelmodus (auf Weiss nicht lesbar)
+            dataset.borderColor = index === 0 && config.type === 'line' && document.documentElement.dataset.theme !== 'light'
+                ? '#E8FF4A' : palette.text;
             dataset.borderDash = index % 2 ? [6, 4] : [];
             dataset.borderWidth = 1;
         });

@@ -216,3 +216,17 @@ html:has(.landing){scroll-behavior:smooth;scroll-padding-top:32px;color-scheme:d
 :root[data-theme=light] .landing .ad-invoices button[aria-pressed=true]{border-color:#111}
 :root[data-theme=light] .landing :is(.ad-invoice-head strong,.ad-euer .ad-euer-sum dt,.ad-euer .ad-euer-sum dd){color:#111}
 :root[data-theme=light] .landing .ad-euer .ad-euer-sum{border-top-color:#bbb}
+/* Markengelb 2026-12-08: nur Akzente. Gelb ist nie Textfarbe. */
+.landing{--brand:#E8FF4A;--brand-hover:#D9F02E;--on-brand:#111}
+.landing .brand span::after,.landing .ad-brand::after{content:'.';color:var(--brand)}
+.landing .action,:root[data-theme=light] .landing .action{background:var(--brand);color:var(--on-brand)}
+.landing .action:hover,:root[data-theme=light] .landing .action:hover{background:var(--brand-hover)}
+.landing :is(a,button,summary):focus-visible{outline-color:var(--brand)}
+:root[data-theme=light] .landing :is(a,button,summary):focus-visible{outline-color:#111}
+.landing .ad-in,.landing .ad-filter button[aria-pressed=true],:root[data-theme=light] .landing .ad-in,:root[data-theme=light] .landing .ad-filter button[aria-pressed=true]{background:var(--brand);border-color:var(--brand);color:var(--on-brand)}
+.landing .ad-tabs button[aria-selected=true]{border-color:var(--brand)}
+:root[data-theme=light] .landing .ad-tabs button[aria-selected=true]{border-color:var(--brand)}
+.landing .ad-line-in{stroke:var(--brand)}
+.landing .ad-chart .ad-area{fill:rgb(232 255 74 / 10%)}
+:root[data-theme=light] .landing .ad-chart .ad-area{fill:rgb(232 255 74 / 40%)}
+.landing .ad-brand::after{margin-left:-4px}

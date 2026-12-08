@@ -196,7 +196,8 @@ module.exports = async function handler(req, res) {
         await supabaseAufraeumen();
         await sitzungenAufraeumen();
         await shopifyAufraeumen();
-        await loeschung.laufen(now);   // Cloud-Daten 30 Tage nach Abo-Ende (api/_loeschung.js), wirft nie
+        await loeschung.laufen(now);        // Cloud-Daten 30 Tage nach Abo-Ende (api/_loeschung.js), wirft nie
+        await loeschung.altSyncLaufen(now); // Alter E2E-Cloud-Sync 30 Tage nach Umzug / Stichtag, wirft nie
         await heartbeat();
         return res.status(200).json({ ok: true, deleted: deleted, alertsDeleted: alertsDeleted, ledgerDeleted: ledgerDeleted });
     } catch (e) {

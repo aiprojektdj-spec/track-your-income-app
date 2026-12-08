@@ -605,3 +605,11 @@ a.sr-settings-row:hover strong { text-decoration: underline; text-underline-offs
   .stackr-shell .topnav .auth-user-btn i { font-size: 16px !important; }
   .sr-storage-status { max-width: 80px; }
 }
+
+/* JSON-Automation-Import: Vorschau neuer Datensaetze */
+.jauto-neu { max-height: 220px; overflow: auto; border: 1px solid var(--line); border-radius: 8px; margin-bottom: 8px; }
+.jauto-neu table { font-size: 12px; }
+.jauto-neu th, .jauto-neu td { height: auto; padding: 6px 10px; white-space: nowrap; text-align: left; }
+.jauto-neu .jauto-bez { white-space: normal; width: 100%; }
+.jauto-neu .jauto-betrag { text-align: right; }
+.jauto-rest { padding: 6px 10px; font-size: 12px; color: var(--muted); }

@@ -4,19 +4,19 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; script-src 'self'; script-src-elem 'self'; script-src-attr 'none'; style-src 'self' 'unsafe-inline'; style-src-elem 'self'; style-src-attr 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; connect-src 'self'; frame-src 'none';">
-  <title>stackr – Buchhaltung &amp; EÜR für Kleinunternehmer</title>
-  <meta name="description" content="Rechnungen schreiben, Belege erfassen, EÜR erstellen und DATEV-Export für Selbstständige, Reseller und GbR. 7 Tage kostenlos testen.">
+  <title>stackr – Buchhaltung für Reseller: Lager, Gewinn &amp; EÜR</title>
+  <meta name="description" content="Verkäufe importieren, Gewinn pro Artikel sehen, Belege erfassen und EÜR mit DATEV-Export. Die Buchhaltung für Reseller. 7 Tage kostenlos testen.">
   <link rel="canonical" href="https://getstackr.de/">
   <meta property="og:type" content="website">
-  <meta property="og:title" content="stackr · Deine Buchhaltung. Ein klarer Überblick.">
-  <meta property="og:description" content="Rechnungen, Belege und Zahlen. An einem Ort. Entdecke die Buchhaltung für Selbstständige.">
+  <meta property="og:title" content="stackr · Du verkaufst. Stackr macht die Buchhaltung.">
+  <meta property="og:description" content="Verkäufe, Lager, Belege und EÜR an einem Ort. Für Reseller.">
   <meta property="og:url" content="https://getstackr.de/">
   <meta property="og:image" content="https://getstackr.de/assets/stackr-landing-social.png">
   <meta property="og:image:alt" content="stackr: Deine Buchhaltung. Ein klarer Überblick. Produktvorschau mit Beispieldaten.">
   <meta property="og:locale" content="de_DE">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="stackr · Deine Buchhaltung. Ein klarer Überblick.">
-  <meta name="twitter:description" content="Rechnungen, Belege und Zahlen. An einem Ort.">
+  <meta name="twitter:title" content="stackr · Du verkaufst. Stackr macht die Buchhaltung.">
+  <meta name="twitter:description" content="Verkäufe, Lager, Belege und EÜR an einem Ort. Für Reseller.">
   <meta name="twitter:image" content="https://getstackr.de/assets/stackr-landing-social.png">
   <meta name="theme-color" content="#111111" media="(prefers-color-scheme: dark)">
   <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
@@ -45,8 +45,8 @@
   <main id="inhalt" tabindex="-1">
     <section class="hero wrap" aria-labelledby="hero-title">
       <div class="hero-copy">
-        <h1 id="hero-title">Deine Buchhaltung.<br>Ein klarer Überblick.</h1>
-        <p class="hero-lead">Rechnungen schreiben, Belege erfassen, EÜR erstellen und DATEV-Export. Für Kleinunternehmer, Selbstständige und Reseller.</p>
+        <h1 id="hero-title">Du verkaufst.<br>Stackr macht die Buchhaltung.</h1>
+        <p class="hero-lead">Verkäufe, Lager, Belege und EÜR an einem Ort. Für Reseller.</p>
         <a class="action hero-action" href="#preise" data-session-link>7 Tage kostenlos testen</a>
       </div>
       <figure class="product-figure ad" aria-label="stackr zum Durchklicken, mit Beispieldaten">
@@ -54,16 +54,16 @@
           <div class="ad-bar">
             <span class="ad-brand" aria-hidden="true"><svg viewBox="0 0 64 64"><path d="M32 6 46 29H18Z" fill="#E8FF4A"/><path d="M18 35h28L32 58Z" fill="currentColor"/></svg>stackr</span>
             <div class="ad-tabs" role="tablist" aria-label="Bereiche der Demo">
-              <button type="button" role="tab" id="ad-tab-uebersicht" aria-controls="ad-uebersicht" aria-selected="true">Übersicht</button>
+              <button type="button" role="tab" id="ad-tab-lager" aria-controls="ad-lager" aria-selected="true">Lager</button>
+              <button type="button" role="tab" id="ad-tab-uebersicht" aria-controls="ad-uebersicht" aria-selected="false" tabindex="-1">Übersicht</button>
               <button type="button" role="tab" id="ad-tab-buchungen" aria-controls="ad-buchungen" aria-selected="false" tabindex="-1">Buchungen</button>
               <button type="button" role="tab" id="ad-tab-rechnungen" aria-controls="ad-rechnungen" aria-selected="false" tabindex="-1">Rechnungen</button>
-              <button type="button" role="tab" id="ad-tab-lager" aria-controls="ad-lager" aria-selected="false" tabindex="-1">Lager</button>
               <button type="button" role="tab" id="ad-tab-euer" aria-controls="ad-euer" aria-selected="false" tabindex="-1">EÜR</button>
             </div>
             <span class="ad-company">Vintage Kiste (Muster)</span>
           </div>
           <div class="ad-body">
-            <section class="ad-panel" role="tabpanel" id="ad-uebersicht" aria-labelledby="ad-tab-uebersicht" tabindex="0">
+            <section class="ad-panel" role="tabpanel" id="ad-uebersicht" aria-labelledby="ad-tab-uebersicht" tabindex="0" hidden>
               <div class="ad-head"><h2>Übersicht</h2><span class="ad-chip">Jahr 2026</span></div>
               <div class="ad-kpis">
                 <div class="ad-card"><span>Einnahmen</span><strong>8.450,00 €</strong><small>erfasste Einnahmen</small></div>
@@ -121,7 +121,7 @@
                 </div>
               </div>
             </section>
-            <section class="ad-panel" role="tabpanel" id="ad-lager" aria-labelledby="ad-tab-lager" tabindex="0" hidden>
+            <section class="ad-panel" role="tabpanel" id="ad-lager" aria-labelledby="ad-tab-lager" tabindex="0">
               <div class="ad-head"><h2>Lager</h2><span class="ad-chip">38 Artikel</span></div>
               <div class="ad-kpis">
                 <div class="ad-card"><span>Im Bestand</span><strong>38</strong><small>Artikel</small></div>
@@ -159,27 +159,31 @@
     </section>
     <section class="features wrap" id="funktionen" aria-label="Funktionen">
       <article class="feature-row">
-        <div class="feature-copy"><h2>Deine Zahlen im Blick.</h2><p>Einnahmen und Ausgaben erfassen, Belege zuordnen und verstehen, was dir bleibt. Deine Übersicht bringt die Zahlen zusammen.</p></div>
-        <div class="example overview-example">
-          <div class="example-header"><span>Dein Oktober</span><span>Beispieldaten</span></div>
-          <div class="example-value"><span>Gewinn</span><strong>6.270,00 €</strong></div>
-          <dl><div><dt>Einnahmen</dt><dd>8.450,00 €</dd></div><div><dt>Ausgaben</dt><dd>− 2.180,00 €</dd></div></dl>
+        <div class="feature-copy"><h2>Importieren statt abtippen.</h2><p>Lade deine Verkaufs-CSV oder Bankumsätze, Stackr ordnet Verkäufe über die Artikelnummer deinem Lager zu.</p></div>
+        <div class="example list-example">
+          <div class="example-header"><span>Verkaufs-Import</span><span>Beispieldaten</span></div>
+          <dl><div><dt>Levi's 501, W34 · VK-098</dt><dd>48,00 €</dd></div><div><dt>Wollmantel, Gr. 38 · VK-101</dt><dd>79,00 €</dd></div><div><dt>Ralph Lauren Hemd · VK-104</dt><dd>35,00 €</dd></div></dl>
         </div>
       </article>
       <article class="feature-row">
-        <div class="feature-copy"><h2>Rechnungen. Einfach klar.</h2><p>Rechnungen erstellen, als PDF ausgeben oder als XRechnung exportieren. Kunden und Zahlungen verwaltest du an einem Ort.</p></div>
-        <div class="example invoice-example">
-          <div class="example-header"><span>Rechnung</span><span>RE-2026-042</span></div>
-          <div class="invoice-position"><span>Designprojekt</span><span>1.250,00 €</span></div>
-          <div class="invoice-sum"><span>Gesamtbetrag</span><strong>1.250,00 €</strong></div>
-          <p class="invoice-note">Beispiel ohne Umsatzsteuerausweis.</p>
-          <div class="example-footer"><span>Zahlung erfasst</span><span>Beispieldaten</span></div>
+        <div class="feature-copy"><h2>Gewinn pro Artikel.</h2><p>Einkauf, Gebühren und Versand sind abgezogen. Du siehst, was übrig bleibt.</p></div>
+        <div class="example">
+          <div class="example-header"><span>Levi's 501, W34</span><span>Beispieldaten</span></div>
+          <div class="example-value"><span>Bleibt dir</span><strong>33,10 €</strong></div>
+          <dl><div><dt>Verkauf</dt><dd>48,00 €</dd></div><div><dt>Einkauf</dt><dd>− 8,00 €</dd></div><div><dt>Gebühr</dt><dd>− 2,40 €</dd></div><div><dt>Versand</dt><dd>− 4,50 €</dd></div></dl>
         </div>
       </article>
       <article class="feature-row">
-        <div class="feature-copy"><h2>Gut vorbereitet.</h2><p>Erstelle deine Einnahmenüberschussrechnung (EÜR) und exportiere Buchhaltungsdaten für deinen Steuerberater, auch im DATEV-Format.</p><p>Die Übermittlung an ELSTER erfolgt separat durch dich oder deinen Steuerberater.</p></div>
-        <div class="example exports-example">
-          <div class="example-header"><span>Auswertungen &amp; Export</span><span>Beispiel</span></div>
+        <div class="feature-copy"><h2>Beleg erfassen.</h2><p>Foto hochladen, Datum und Betrag werden direkt in deinem Browser erkannt. Du prüfst nur noch.</p></div>
+        <div class="example list-example">
+          <div class="example-header"><span>Erkannter Beleg</span><span>Beispieldaten</span></div>
+          <dl><div><dt>Händler</dt><dd>Postfiliale</dd></div><div><dt>Datum</dt><dd>19.10.2026</dd></div><div><dt>Betrag</dt><dd>16,47 €</dd></div></dl>
+        </div>
+      </article>
+      <article class="feature-row">
+        <div class="feature-copy"><h2>Fertig fürs Finanzamt.</h2><p>EÜR und DATEV-Export, auch mit §&nbsp;19 und Differenzbesteuerung. An ELSTER übermittelst du separat.</p></div>
+        <div class="example list-example">
+          <div class="example-header"><span>Auswertungen &amp; Export</span><span>Beispieldaten</span></div>
           <dl><div><dt>EÜR</dt><dd>PDF oder CSV</dd></div><div><dt>DATEV</dt><dd>Buchungsstapel</dd></div><div><dt>Steuerberater</dt><dd>Optionaler Lesezugang</dd></div></dl>
         </div>
       </article>
@@ -218,7 +222,6 @@
     <section class="faq-section wrap" id="fragen" aria-labelledby="faq-title">
       <h2 id="faq-title">Noch eine Frage?</h2>
       <div class="faq-list">
-        <details><summary>Für wen ist stackr gemacht?<span class="details-icon" aria-hidden="true"></span></summary><p>Für Selbstständige, Freelancer, Kleinunternehmer, Reseller und GbRs. Bei einer GbR führt eine Person die Bücher; stackr unterstützt die Gewinnverteilung auf die Gesellschafter.</p></details>
         <details><summary>Wie funktionieren Testphase und Abrechnung?<span class="details-icon" aria-hidden="true"></span></summary><p>stackr kostet 15 € monatlich oder 135 € jährlich, jeweils Endpreis ohne USt nach § 19 UStG. Als Neukunde kannst du einmalig 7 Tage kostenlos testen. Ein gültiges Zahlungsmittel ist erforderlich. Ohne Kündigung vor Ablauf geht die Testphase in das gewählte, sich automatisch verlängernde Abo über. Du kündigst über Whop zum Ende des bezahlten Zeitraums. Verbindlich ist das Angebot im Checkout.</p></details>
         <details><summary>Wo liegen meine Daten und wie sichere ich sie?<span class="details-icon" aria-hidden="true"></span></summary><p>Buchhaltungsdaten speichert stackr lokal in deinem Browser. Optional kannst du sie Ende-zu-Ende-verschlüsselt synchronisieren. Lade regelmäßig ein eigenes Backup herunter, besonders bevor du Browserdaten löschst. Beim Sync werden auch Belege verschlüsselt; große Anhänge liegen dabei separat auf dem Server. Bewahre deinen Wiederherstellungscode, deine Backups und Originalbelege sicher auf.</p></details>
         <details><summary>Wie arbeitet mein Steuerberater damit?<span class="details-icon" aria-hidden="true"></span></summary><p>Du übergibst Auswertungen als PDF oder CSV und Buchungen als DATEV-Export. Mit aktiviertem Cloud-Sync und deiner Freigabe erhält dein Steuerberater über sein eigenes Whop-Konto Lesezugriff auf deine synchronisierte Buchhaltung. Er kann darin nichts ändern und benötigt dafür kein eigenes Abo.</p></details>
@@ -227,7 +230,7 @@
     </section>
   </main>
   <footer class="footer wrap">
-    <div class="footer-top"><div><a class="brand" href="/" aria-label="stackr – Startseite"><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M32 6 46 29H18Z" fill="#E8FF4A"/><path d="M18 35h28L32 58Z" fill="currentColor"/></svg><span>stackr</span></a><p>Buchhaltung für Selbstständige.</p></div><nav aria-label="Ratgeber und Rechtliche Informationen"><a href="buchhaltung-reseller-vinted.html">Reseller &amp; Vinted</a><a href="euer-software.html">EÜR-Software</a><a href="rechnung-schreiben-kleinunternehmer.html">Rechnung &amp; XRechnung</a><a href="lager-bestandsfuehrung-reseller.html">Lager für Reseller</a><a href="kleinunternehmergrenze-2026-2027.html">Kleinunternehmergrenze</a><a href="datev-export-selbststaendige.html">DATEV-Export</a><a href="buchhaltung-gbr.html">GbR</a><a href="impressum.html">Impressum</a><a href="datenschutz.html">Datenschutz</a><a href="agb.html">AGB</a><a href="cookies.html">Cookies</a><a href="refund.html">Widerruf</a><a href="barrierefreiheit.html">Barrierefreiheit</a><a href="verfahrensdokumentation.html">Verfahrensdokumentation</a><a href="kuendigen.html">Verträge hier kündigen</a><a href="cookies.html" data-consent-settings>Cookie-Einstellungen</a></nav></div>
+    <div class="footer-top"><div><a class="brand" href="/" aria-label="stackr – Startseite"><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M32 6 46 29H18Z" fill="#E8FF4A"/><path d="M18 35h28L32 58Z" fill="currentColor"/></svg><span>stackr</span></a><p>Buchhaltung für Reseller.</p></div><nav aria-label="Ratgeber und Rechtliche Informationen"><a href="buchhaltung-reseller-vinted.html">Reseller &amp; Vinted</a><a href="euer-software.html">EÜR-Software</a><a href="rechnung-schreiben-kleinunternehmer.html">Rechnung &amp; XRechnung</a><a href="lager-bestandsfuehrung-reseller.html">Lager für Reseller</a><a href="kleinunternehmergrenze-2026-2027.html">Kleinunternehmergrenze</a><a href="datev-export-selbststaendige.html">DATEV-Export</a><a href="buchhaltung-gbr.html">GbR</a><a href="impressum.html">Impressum</a><a href="datenschutz.html">Datenschutz</a><a href="agb.html">AGB</a><a href="cookies.html">Cookies</a><a href="refund.html">Widerruf</a><a href="barrierefreiheit.html">Barrierefreiheit</a><a href="verfahrensdokumentation.html">Verfahrensdokumentation</a><a href="kuendigen.html">Verträge hier kündigen</a><a href="cookies.html" data-consent-settings>Cookie-Einstellungen</a></nav></div>
     <p class="copyright">© 2026 stackr</p>
   </footer>
   <script type="application/ld+json">{
@@ -253,7 +256,7 @@
       "name": "stackr",
       "applicationCategory": "FinanceApplication",
       "operatingSystem": "Web",
-      "description": "Rechnungen, Belege und Zahlen. An einem Ort. Buchhaltung für Selbstständige, Freelancer, Kleinunternehmer, Reseller und GbRs.",
+      "description": "Buchhaltung für Reseller: Verkäufe importieren, Lager und Gewinn pro Artikel, Belege, EÜR und DATEV-Export.",
       "url": "https://getstackr.de/",
       "inLanguage": "de",
       "publisher": { "@id": "https://getstackr.de/#organisation" },
@@ -279,14 +282,6 @@
     {
       "@type": "FAQPage",
       "mainEntity": [
-        {
-          "@type": "Question",
-          "name": "Für wen ist stackr gemacht?",
-          "acceptedAnswer": {
-            "@type": "Answer",
-            "text": "Für Selbstständige, Freelancer, Kleinunternehmer, Reseller und GbRs. Bei einer GbR führt eine Person die Bücher; stackr unterstützt die Gewinnverteilung auf die Gesellschafter."
-          }
-        },
         {
           "@type": "Question",
           "name": "Wie funktionieren Testphase und Abrechnung?",

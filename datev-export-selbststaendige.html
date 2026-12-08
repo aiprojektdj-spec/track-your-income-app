@@ -72,6 +72,7 @@
 
     <section class="section" id="grenzen">
         <h2>Was du vor der Übergabe wissen solltest</h2>
+        <p>Der Export enthält Platzhalter für Berater- und Mandantennummer (00000 und 00001) sowie Kontenvorschläge auf Basis des gewählten Kontenrahmens. Deine Steuerberatung trägt ihre eigenen Nummern ein und prüft die Kontenzuordnung vor der Weiterverarbeitung in DATEV.</p>
         <ul>
             <li>Berater- und Mandantennummer sind im Stapel Platzhalter (00000 und 00001). Deine Kanzlei trägt ihre eigenen Nummern ein.</li>
             <li>Die Zuordnung zu den Konten ist ein Vorschlag auf Basis des Kontenrahmens. Die Kanzlei prüft sie und passt sie bei Bedarf an.</li>
@@ -115,5 +116,43 @@
     </div>
 </footer>
 
+<script type="application/ld+json">{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "Article",
+      "headline": "DATEV-Export für Selbstständige und Steuerberater",
+      "description": "Buchungsstapel im DATEV-Format (SKR 03/04) aus Stackr exportieren: Einnahmen, Ausgaben und AfA, optional mit Belegbildern als ZIP für die Steuerberatung.",
+      "url": "https://getstackr.de/datev-export-selbststaendige.html",
+      "inLanguage": "de",
+      "datePublished": "2026-10-27",
+      "dateModified": "2026-12-07",
+      "author": { "@id": "https://getstackr.de/#organisation" },
+      "publisher": { "@id": "https://getstackr.de/#organisation" },
+      "mainEntityOfPage": "https://getstackr.de/datev-export-selbststaendige.html"
+    },
+    {
+      "@type": "FAQPage",
+      "mainEntity": [
+        {
+          "@type": "Question",
+          "name": "Welche Daten enthält der DATEV-Export von stackr?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Du wählst ein Jahr und den Kontenrahmen SKR 03 oder SKR 04. stackr erzeugt einen Buchungsstapel im DATEV-Format (EXTF, Version 13) mit Einnahmen, Retouren, Ausgaben, Wareneinkäufen, Eigenbelegen sowie Anlagenzugängen und Abschreibungen (AfA)."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Werden Belegbilder beim DATEV-Export mitgeliefert?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Optional packt stackr alle Belegbilder in ein ZIP neben dem Buchungsstapel. Jede Datei trägt die Belegnummer aus Belegfeld 1, sodass deine Steuerberatung zu jeder Buchung sofort den passenden Beleg findet."
+          }
+        }
+      ]
+    }
+  ]
+}</script>
 </body>
 </html>

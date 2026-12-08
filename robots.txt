@@ -16,6 +16,8 @@ Allow: /impressum.html
 Allow: /cookies.html
 Allow: /refund.html
 Allow: /barrierefreiheit.html
+Allow: /buchhaltungssoftware-reseller.html
+Allow: /llms.txt
 # Ratgeberseite beginnt mit /lager und faellt sonst unter "Disallow: /lager"
 Allow: /lager-bestandsfuehrung-reseller.html
 

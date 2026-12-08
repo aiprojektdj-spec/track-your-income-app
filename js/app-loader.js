@@ -29,6 +29,7 @@
         'js/import-ausgaben.js',
         'js/import-excel-vorlage.js',
         'js/import-eigenbelege.js',
+        'js/import-json-automation.js',
         'js/buchungen.js',
         'js/lager.js',
         'js/datev.js',

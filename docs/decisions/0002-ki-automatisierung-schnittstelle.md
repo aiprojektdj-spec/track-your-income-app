@@ -1,7 +1,7 @@
 # ADR-0002: Schnittstelle für KI-Automatisierung (Entscheidungsvorlage)
 
-- **Status:** proposed (Vorgeschlagen) – Entscheidungsvorlage, noch nichts beschlossen, nichts gebaut
-- **Date:** 2026-11-24
+- **Status:** accepted (Variante b umgesetzt) – Variante (b) als versionierter JSON-Import (`schemaVersion: 1`) umgesetzt; (c) und (d) bleiben zurückgestellt
+- **Date:** 2026-11-24 (Umsetzung Variante b: 2026-12-07)
 
 > Dieses Dokument ist **nur** eine Vorlage zur Entscheidung. Es enthält keinen Code und ändert
 > weder `THREAT_MODEL.md` noch `SPEC.md`. Die Empfehlung steht am Ende und ist als solche markiert.

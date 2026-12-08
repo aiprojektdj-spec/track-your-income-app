@@ -230,7 +230,7 @@ const ServerStore = {
                         gesperrt = true;
                         raus.push(e);
                     }
-                    else if (x.status === 'gesperrt' && fuehrt && e.op.t === 'r' && (e.op.art === 'sales' || e.op.art === 'retouren')) {
+                    else if (x.status === 'gesperrt' && fuehrt && e.op.t === 'r') {
                         // R7: Neuanlage abgelehnt (kein Server-Stand) — lokal entfernen
                         this._abweichung(ok + ': abgelehnt' + (x.grund ? ' (' + x.grund + ')' : ''));
                         serverStand.push({ t: 'r', art: e.op.art, id: e.op.id, geloescht: true });
@@ -259,10 +259,12 @@ const ServerStore = {
                         this._dirty.add(ServerAbbild.vollerSchluessel(company, a.art));
                     });
                     if (company === Store._companyId) abgelehnt.forEach((a) => { this._entwurfSichern(a); this._artikelZuruecksetzen(a); });
-                    if (abgelehnt.length && company === Store._companyId && typeof Bestandscheck !== 'undefined') Bestandscheck.hinweisZeigen();
+                    if (abgelehnt.some((a) => a.art === 'sales' || a.art === 'retouren') && company === Store._companyId && typeof Bestandscheck !== 'undefined') Bestandscheck.hinweisZeigen();
                     if (abgelehnt.length) this._spaeter();
                     if (k.length && company === Store._companyId) this._neuZeichnen(false, abgelehnt.length
-                        ? 'Vom Server abgelehnt (' + abgelehnt.map((a) => a.grund).join(', ') + '). Der Eintrag liegt als Entwurf unter Einstellungen → Bestandscheck, bitte Lagerstatus prüfen.'
+                        ? 'Vom Server abgelehnt (' + abgelehnt.map((a) => a.grund).join(', ') + ').' +
+                          (abgelehnt.some((a) => a.art === 'sales' || a.art === 'retouren')
+                              ? ' Der Eintrag liegt als Entwurf unter Einstellungen → Bestandscheck, bitte Lagerstatus prüfen.' : '')
                         : gesperrt
                         ? 'Gesperrt (GoBD): Der Server hat die Änderung abgelehnt — Server-Stand übernommen.'
                         : 'Ein anderes Gerät hat das zwischenzeitlich geändert — Server-Stand übernommen.');
@@ -288,6 +290,7 @@ const ServerStore = {
     // trotz Verkauf. Verkauf → verfügbar (wenn kein anderer aktiver Verkauf ihn hält);
     // Retoure mit Rücknahme → wieder verkauft (wenn ihr Verkauf noch aktiv ist).
     _artikelZuruecksetzen(a) {
+        if (a.art !== 'sales' && a.art !== 'retouren') return;
         const d = a.data || {};
         const aktiv = (s) => s && !s.storniert && !s.gegengebucht && !s._gegenbuchungZu;
         const verkaeufe = Store.getAllSalesRaw();

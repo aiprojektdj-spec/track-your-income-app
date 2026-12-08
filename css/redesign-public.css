@@ -1,7 +1,7 @@
 /* Öffentliche Stackr-Seiten: reduzierte Fokus-Gestaltung, ohne Framework. */
 @font-face{font-family:Inter;src:url('../fonts/inter-var-latin.woff2') format('woff2');font-weight:100 900;font-style:normal;font-display:swap}
-:root{--font-sans:Inter,Arial,sans-serif;--bg:#111;--surface:#171717;--surface-muted:#242424;--text:#eee;--text-muted:#adadad;--border-subtle:#333;--border-control:#808080;--hover:#303030;--primary-bg:#eee;--primary-text:#171717;--primary-hover:#fff;--focus:#eee;--radius-control:6px;--radius-surface:8px;color-scheme:dark}
-@media(prefers-color-scheme:light){:root{--bg:#fafafa;--surface:#fff;--surface-muted:#f0f0f0;--text:#171717;--text-muted:#595959;--border-subtle:#dedede;--hover:#e8e8e8;--primary-bg:#171717;--primary-text:#fafafa;--primary-hover:#000;--focus:#171717;color-scheme:light}}
+:root{--font-sans:Inter,Arial,sans-serif;--bg:#111;--surface:#171717;--surface-muted:#242424;--text:#eee;--text-muted:#adadad;--border-subtle:#333;--border-control:#808080;--hover:#303030;--primary-bg:#E8FF4A;--primary-text:#111;--primary-hover:#D9F02E;--focus:#eee;--radius-control:6px;--radius-surface:8px;color-scheme:dark}
+@media(prefers-color-scheme:light){:root{--bg:#fafafa;--surface:#fff;--surface-muted:#f0f0f0;--text:#171717;--text-muted:#595959;--border-subtle:#dedede;--hover:#e8e8e8;--primary-bg:#E8FF4A;--primary-text:#111;--primary-hover:#D9F02E;--focus:#171717;color-scheme:light}}
 *,*::before,*::after{box-sizing:border-box}
 html{scroll-padding-top:24px}
 body{margin:0;background:var(--bg);color:var(--text);font:16px/1.6 var(--font-sans);-webkit-font-smoothing:antialiased}

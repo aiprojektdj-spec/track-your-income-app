@@ -263,6 +263,18 @@ check('JSON-Export im schemaVersion-1-Format: stornierte entfallen, Re-Import er
     assert.strictEqual(J.nichtImportiert(reErg).length, 3);
 });
 
+check('Vorschau listet neue Datensaetze auf, escaped und auf 50 Zeilen begrenzt', () => {
+    const ausgaben = [];
+    for (let i = 1; i <= 52; i++) ausgaben.push({ ext_id: 'v-' + i, datum: '2026-03-05', kategorie: 'Versand', beschreibung: i === 1 ? '<b>x</b>' : 'Porto ' + i, betrag: 1.5 });
+    const html = J.vorschauHtml(J.pruefen({ schemaVersion: 1, ausgaben }, OPT()));
+    assert.ok(html.includes('05.03.2026'));
+    assert.ok(html.includes('1,50 €'));
+    assert.ok(html.includes('&lt;b&gt;x&lt;/b&gt;'));
+    assert.ok(html.includes('title="v-1"'));
+    assert.ok(html.includes('Porto 50') && !html.includes('Porto 51'));
+    assert.ok(html.includes('und 2 weitere'));
+});
+
 if (fail > 0) {
     console.error('\n' + fail + ' Test(s) fehlgeschlagen');
     process.exit(1);

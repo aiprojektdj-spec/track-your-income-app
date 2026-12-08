@@ -450,6 +450,23 @@ const JsonAutomationImport = (function () {
         return n;
     }
 
+    var MAX_VORSCHAU = 50;
+
+    function neuTabelle(zeilen) {
+        if (!zeilen.length) return '';
+        var reihen = zeilen.slice(0, MAX_VORSCHAU).map(function (z) {
+            var r = z.purchase || z.sale || z.expense;
+            var art = z.purchase ? 'Einkauf' : z.sale ? 'Verkauf' : 'Ausgabe';
+            var bez = z.purchase ? (r.marke + ' ' + r.beschreibung).trim() : (r.beschreibung || r.kategorie || r.verkaufsplattform);
+            var betrag = z.purchase ? r.einkaufspreis : z.sale ? r.verkaufspreis : r.betrag;
+            return '<tr title="' + esc(z.ext_id) + '"><td>' + art + '</td><td>' + esc(r.datum.split('-').reverse().join('.')) +
+                '</td><td class="jauto-bez">' + esc(bez) + '</td><td class="jauto-betrag">' + betrag.toFixed(2).replace('.', ',') + ' €</td></tr>';
+        }).join('');
+        var rest = zeilen.length - MAX_VORSCHAU;
+        return '<div class="jauto-neu"><table><thead><tr><th>Art</th><th>Datum</th><th>Bezeichnung</th><th class="jauto-betrag">Betrag</th></tr></thead><tbody>' +
+            reihen + '</tbody></table>' + (rest > 0 ? '<div class="jauto-rest">… und ' + rest + ' weitere</div>' : '') + '</div>';
+    }
+
     function vorschauHtml(erg) {
         if (!erg) return '';
         if (erg.kopfFehler && erg.kopfFehler.length) {
@@ -468,6 +485,7 @@ const JsonAutomationImport = (function () {
             '<strong>' + neu + '</strong> neu' +
             (dubl.length ? ' · <strong>' + dubl.length + '</strong> bereits vorhanden (ext_id-Dubletten)' : '') +
             (erg.fehler.length ? ' · <strong>' + erg.fehler.length + '</strong> übersprungen' : '') + '</div>';
+        h += neuTabelle(erg.zeilen.filter(function (z) { return !z.dublette; }));
         if (dubl.length) {
             h += '<div style="border:1px solid rgba(245,158,11,.35);background:rgba(245,158,11,.08);border-radius:8px;padding:8px 10px;font-size:12px;margin-bottom:8px;max-height:140px;overflow:auto;">' +
                 '<div style="font-weight:600;margin-bottom:4px;">Bereits vorhanden — übersprungen (Haken setzen zum erneuten Import)</div>' +

@@ -2863,7 +2863,7 @@ const App = {
         document.getElementById('jsonAutoExportBtn')?.addEventListener('click', () => {
             if (typeof JsonAutomationImport === 'undefined') return;
             JsonAutomationImport.exportHerunterladen({
-                firma: this._importTargetLabel(),
+                firma: CompanyManager.getActive()?.name || '',
                 purchases: Store.getAllPurchasesRaw(),
                 sales: Store.getAllSalesRaw(),
                 expenses: Store.getAllExpensesRaw()
@@ -2872,7 +2872,7 @@ const App = {
         document.getElementById('jsonAutoImportOpenBtn')?.addEventListener('click', () => {
             if (typeof JsonAutomationImport === 'undefined') return;
             JsonAutomationImport.oeffneDialog({
-                firma: this._importTargetLabel(),
+                firma: CompanyManager.getActive()?.name || '',
                 heute: Utils.todayISO(),
                 gesperrt: d => Store.isPeriodLocked(d),
                 ustPflicht: d => EinkaufUst.pflicht(d),

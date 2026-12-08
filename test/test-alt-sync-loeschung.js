@@ -7,7 +7,7 @@
 //      Firma auch __account, clearScopes, Grants, Pubkey (nicht als Empfaenger); sync_anchors
 //      und Server-Tabellen bleiben unberuehrt
 //   3) 6-Monats-Stichtag (ALT_SYNC_STICHTAG): 28-Tage-Vorwarnung, Probelauf, scharfe Loeschung
-//   4) Migration 20261207000001_alt_sync_loeschung.sql & api/blob-cleanup.js
+//   4) Migration 20261207000003_alt_sync_loeschung.sql & api/blob-cleanup.js
 // =============================================================================
 'use strict';
 const assert = require('assert');
@@ -170,7 +170,7 @@ const hat = (w, s) => w.ops.indexOf(s) !== -1;
           hat(w, 'sweep stackr/attachments/u_alt/ null'));
 
     // 5) Migration & blob-cleanup.js statisch
-    const mig = fs.readFileSync(path.join(ROOT, 'supabase/migrations/20261207000001_alt_sync_loeschung.sql'), 'utf8');
+    const mig = fs.readFileSync(path.join(ROOT, 'supabase/migrations/20261207000003_alt_sync_loeschung.sql'), 'utf8');
     check('5a Migration legt alt_sync_umzug, Trigger und RPCs an',
           /create table if not exists alt_sync_umzug/.test(mig) &&
           /alt_sync_umzug_merken/.test(mig) &&

@@ -19,7 +19,7 @@
 //   5. Danach: lokale Daten bleiben als Offline-Kopie, der P1-Spiegel (js/server-store.js)
 //      wird für die Firma eingeschaltet.
 //
-// Annahme: Bis zum Livegang (R9) nur hinter dem Testschalter localStorage
+// Freigabe (R9): ENV SERVER_UMZUG_FREIGABE=1 auf dem Server; vorher nur mit Testschalter localStorage
 // 'stackr_server_umzug' = '1' (sonst sähen echte Kunden einen Dialog, den Datenschutzerklärung
 // und AGB noch nicht tragen). Von Hand: ServerUmzug.dialog().
 // Annahme: Ein Kettenbruch hält den Umzug nicht auf, er steht im Protokolleintrag
@@ -40,17 +40,21 @@ const ServerUmzug = {
     _company() { return (typeof Store !== 'undefined' && Store._companyId) || ''; },
     _esc(s) { return (typeof Utils !== 'undefined' && Utils.escapeHtml) ? Utils.escapeHtml(String(s)) : String(s).replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';'); },
 
-    // Nach dem Start: nur mit Testschalter, nie in der Steuerberater-Ansicht.
+    // Nach dem Start: Dialog nur mit Server-Freigabe oder Testschalter, nie in der Steuerberater-Ansicht.
     async pruefe() {
-        try { if (localStorage.getItem(this.LS_SCHALTER) !== '1') return null; } catch (e) { return null; }
+        let test = false;
+        try { test = localStorage.getItem(this.LS_SCHALTER) === '1'; } catch (e) {}
         const company = this._company();
         if (!company || (Store._isReadonlyCompany && Store._isReadonlyCompany())) return null;
-        const r = await ServerStore._api({ action: 'status', company });
+        const r = await ServerStore._api({ action: 'status', company, umzug: true, test });
         if (r.status !== 200) return null;
         if (r.json.firma && r.json.umgezogen_am) {
+            // Zweites Gerät: erst „Server führt“ merken, dann spiegeln — sonst gewänne der alte Browser-Stand.
+            if (r.json.server_fuehrt) ServerStore._setzeFuehrt(company, true);
             if (!ServerStore.aktiv(company)) await ServerStore.spiegelEin(company);
             return r.json;
         }
+        if (!r.json.freigabe && !test) return null;
         this.dialog();
         return r.json;
     },
@@ -212,6 +216,9 @@ const ServerUmzug = {
             return this._ende({ ok: false, fehler: ['Abschluss: HTTP ' + r.status] });
 
         await ServerStore.spiegelEin(company, { versionen });
+        // Ab jetzt führt der Server. Scheitert das, bleibt der Umzug gültig; die Firma läuft bis dahin im Spiegel.
+        try { await ServerStore.serverFuehrt(company, true); }
+        catch (e) { console.warn('[ServerUmzug] Server führt nicht eingeschaltet:', e && e.message); }
         return this._ende({ ok: true, protokoll: r.json.protokoll || '', pruefsumme: lokal.pruefsumme, kette: r.json.kette });
     },
 

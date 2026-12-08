@@ -43,6 +43,7 @@ const RPC = {
         return { status: 'ok', version: f.sets.get(a.p_key).version };
     },
     datensatz_lesen: () => null,
+    firma_modus: (a) => { const f = firma(a.p_company); if (a.p_server_fuehrt != null) f.fuehrt = a.p_server_fuehrt; return { server_fuehrt: !!f.fuehrt }; },
     audit_uebernehmen: (a) => {
         const f = firma(a.p_company); let n = 0;
         a.p_eintraege.forEach((t) => { const id = JSON.parse(t).id; if (!f.audit.some((x) => JSON.parse(x).id === id)) { f.audit.push(t); n++; } });
@@ -123,8 +124,15 @@ const ok = (m) => { pass++; console.log('✓ ' + m); };
 (async () => {
     // 1. Schalter und Bestätigung
     befuelle('co_u');
+    DB.rpcs.length = 0;
     assert.strictEqual(await ServerUmzug.pruefe(), null);
-    assert.strictEqual(browserAufrufe.length, 0, 'ohne Testschalter keine Anfrage');
+    assert.strictEqual(DB.rpcs.length, 0, 'ohne Freigabe und Testschalter keine Datenbankanfrage');
+    assert.strictEqual(modale.length, 0, 'und kein Dialog');
+    process.env.SERVER_UMZUG_FREIGABE = '1';
+    await ServerUmzug.pruefe();
+    assert.strictEqual(modale.pop().t, 'Umzug in die Stackr-Cloud', 'Freigabe zeigt den Dialog');
+    delete process.env.SERVER_UMZUG_FREIGABE;
+    browserAufrufe.length = 0;
     ServerUmzug._bestaetigt = false;
     assert.strictEqual(JSON.stringify((await ServerUmzug.starte()).fehler), '["Bestätigung fehlt"]');
     assert.strictEqual(browserAufrufe.length, 0, 'ohne Bestätigung kein Upload');
@@ -165,6 +173,7 @@ const ok = (m) => { pass++; console.log('✓ ' + m); };
     assert.ok(text.includes('4 Datensätze, 1 Einstellungen, 3 Protokolleinträge; Kette intakt') && text.includes(e.pruefsumme), text);
     assert.strictEqual(DB.firmen.co_u.recs.get('sales/s2').data.storniert, true);
     assert.ok(ServerStore.aktiv('co_u'));
+    assert.ok(ServerStore.fuehrt('co_u'), 'nach dem Umzug führt der Server');
     browserAufrufe.length = 0;
     await ServerStore.abgleich('co_u');
     assert.strictEqual(browserAufrufe.filter((b) => b.action === 'push').length, 0, 'Spiegel kennt den Stand schon');

@@ -961,6 +961,7 @@ var CloudSync = (function () {
             // am Ende nur "push_409".
             if (push.status === 409 && push.json && push.json.error === 'scope_limit')
                 throw new Error('scope_limit');
+            if (push.status === 409 && push.json && push.json.error === 'umgezogen') return;   // Server führt die Firma
             if (push.status === 409 && attempt < 3) return _syncScope(scope, isStartup, attempt + 1);
             if (push.status === 403) throw new Error('pro_required');
             if (push.status !== 200) throw new Error('push_' + push.status);

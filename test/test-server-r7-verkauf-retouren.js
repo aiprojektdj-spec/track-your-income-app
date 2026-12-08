@@ -7,7 +7,8 @@
 //      fester Reihenfolge, Ergebnisse bleiben in Eingangsreihenfolge
 //   3. Browser: Retourennummer vom Server, abgelehnte Neuanlage wird lokal entfernt
 //
-// Gegen echte Datenbank (Preview-Branch) noch zu prüfen:
+// Gegen echte Datenbank (Preview-Branch) geprüft am 2026-12-08, alle bestanden, ein offener Befund
+// zur Erstattungsgrenze: plan/db-test-r7-verkauf-2026-12-08.md, Aufgabe 1.12 d in plan/01-AUFGABEN.md.
 //   a) retoure_nummer_vergeben: Start = höchste RT-JJJJ-Nummer + 1, Audit, Nicht-Owner 42501
 //   b) Doppelverkauf: zweiter Verkauf derselben purchaseId → 'gesperrt'; erlaubt nach Löschen,
 //      Storno, Gegenbuchung, Rechnungsstorno, Retoure 'zurueck'/'defekt'

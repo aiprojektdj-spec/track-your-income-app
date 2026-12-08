@@ -68,39 +68,42 @@ const ServerUmzug = {
         this._bestaetigt = false;
         let quelle;
         if (!leer) {
-            quelle = '<p style="margin:0;">Gefunden auf diesem Gerät: <strong>' + z.records.length + ' Datensätze</strong>, ' +
+            quelle = '<p class="umzug-text">Gefunden auf diesem Gerät: <strong>' + z.records.length + ' Datensätze</strong>, ' +
                      z.settings.filter((s) => !ServerAbbild.istOrd(s.key)).length + ' Einstellungen und ' + this._auditTexte(company).length + ' Protokolleinträge.</p>';
         } else if (this._cloudSyncAktiv()) {
-            quelle = '<p style="margin:0;">Auf diesem Gerät liegen noch keine Daten dieser Firma. Lade sie zuerst aus deinem ' +
+            quelle = '<p class="umzug-text">Auf diesem Gerät liegen noch keine Daten dieser Firma. Lade sie zuerst aus deinem ' +
                      'Cloud-Sync (Wiederherstellungscode nötig) und starte den Umzug danach erneut.</p>' +
-                     '<button class="btn btn-outline" data-action="umzug-cloudsync" style="width:100%;margin-top:10px;">Aus Cloud-Sync laden</button>';
+                     '<button class="btn btn-outline umzug-aktion" data-action="umzug-cloudsync">Aus Cloud-Sync laden</button>';
         } else {
-            quelle = '<p style="margin:0;">Auf diesem Gerät liegen keine Daten dieser Firma. Importiere zuerst deine ' +
+            quelle = '<p class="umzug-text">Auf diesem Gerät liegen keine Daten dieser Firma. Importiere zuerst deine ' +
                      'Backup-Datei (auch verschlüsselt, .enc.json) und starte den Umzug danach erneut.</p>' +
-                     '<button class="btn btn-outline" data-action="umzug-backup" style="width:100%;margin-top:10px;">Backup-Datei importieren</button>';
+                     '<button class="btn btn-outline umzug-aktion" data-action="umzug-backup">Backup-Datei importieren</button>';
         }
         const body =
-            '<div style="display:flex;flex-direction:column;gap:14px;font-size:13px;line-height:1.5;">' +
-              '<p style="margin:0;">Stackr speichert deine Buchhaltung künftig auf unseren Servern statt nur in diesem Browser. ' +
-              'Damit sind deine Daten auf jedem Gerät da, und Festschreibung, Nummernkreise und das GoBD-Protokoll führt der Server.</p>' +
-              '<ul style="margin:0;padding-left:18px;color:var(--text-secondary);">' +
+            '<div class="umzug">' +
+              '<p class="umzug-text">Stackr speichert deine Buchhaltung künftig auf unseren Servern statt nur in diesem Browser. ' +
+              'So sind deine Daten auf jedem Gerät da. Festschreibung, Rechnungsnummern und das Prüfprotokoll führt dann der Server.</p>' +
+              '<ul class="umzug-liste">' +
                 '<li><strong>Lesbar auf dem Server:</strong> Die Daten liegen dort nicht mehr Ende-zu-Ende verschlüsselt, ' +
                     'sondern verschlüsselt gespeichert und für Stackr technisch lesbar — nötig, damit der Server rechnen und prüfen kann.</li>' +
-                '<li><strong>Anbieter:</strong> Supabase (Datenbank, Rechenzentrum Frankfurt) und Vercel (Server-Funktionen, Frankfurt) ' +
-                    'als Auftragsverarbeiter von Stackr.</li>' +
+                '<li><strong>Wo:</strong> Supabase (Datenbank, Frankfurt) und Vercel (Server-Funktionen, Frankfurt) als Auftragsverarbeiter von Stackr.</li>' +
                 '<li><strong>Zweck:</strong> Bereitstellung deiner Buchhaltung, geräteübergreifend, mit Prüfprotokoll.</li>' +
-                '<li><strong>Dein Protokoll</strong> wird unverändert übernommen; der Server prüft die Kette und vermerkt die Übernahme.</li>' +
-                '<li>Die Daten auf diesem Gerät bleiben als Offline-Kopie erhalten.</li>' +
+                '<li><strong>Dein Protokoll</strong> wird unverändert übernommen und vom Server fortgeführt.</li>' +
+                '<li>Auf diesem Gerät bleibt eine Offline-Kopie erhalten.</li>' +
               '</ul>' +
-              '<div style="padding:10px;border:1px solid var(--border);border-radius:8px;">' +
-                '<div style="font-weight:600;margin-bottom:4px;">Firma: ' + this._esc(co ? co.name : company) + '</div>' + quelle +
+              '<div class="umzug-box">' +
+                '<div class="umzug-firma">Firma: ' + this._esc(co ? co.name : company) + '</div>' + quelle +
               '</div>' +
               (leer ? '' :
-              '<label style="display:flex;gap:8px;align-items:flex-start;cursor:pointer;">' +
-                '<input type="checkbox" id="umzugBestaetigung" data-action-change="umzug-bestaetigen" style="margin-top:3px;"> ' +
+              '<label class="umzug-bestaetigung">' +
+                '<input type="checkbox" id="umzugBestaetigung" data-action-change="umzug-bestaetigen"> ' +
                 '<span>Ich habe die Hinweise gelesen und möchte die Daten dieser Firma jetzt in die Stackr-Cloud übertragen.</span></label>' +
-              '<button class="btn btn-primary" id="umzugStart" data-action="umzug-start" disabled style="width:100%;">Umzug starten</button>') +
-              '<div id="umzugFortschritt" role="status" aria-live="polite" style="color:var(--text-secondary);"></div>' +
+              '<div class="umzug-knoepfe">' +
+                '<button class="btn btn-primary" id="umzugStart" data-action="umzug-start" disabled>Umzug starten</button>' +
+                '<button class="btn btn-outline" id="umzugAbbrechen" data-action="umzug-abbrechen" hidden>Abbrechen</button>' +
+              '</div>' +
+              '<progress id="umzugBalken" class="umzug-balken" max="100" value="0" hidden></progress>') +
+              '<div id="umzugFortschritt" class="umzug-status" role="status" aria-live="polite"></div>' +
             '</div>';
         App.showModal('Umzug in die Stackr-Cloud', body, '');
     },
@@ -114,6 +117,31 @@ const ServerUmzug = {
     _fortschritt(text) {
         const el = (typeof document !== 'undefined') && document.getElementById('umzugFortschritt');
         if (el) el.textContent = text;
+        const b = (typeof document !== 'undefined') && document.getElementById('umzugBalken');
+        if (b && this._schritte) { b.hidden = false; b.max = this._schritte; b.value = this._schritt || 0; }
+    },
+
+    // Ein Schritt weiter (Firma, jedes Datenstück, jedes Protokollstück, Abgleich, Abschluss)
+    _weiter(text) {
+        this._schritt = (this._schritt || 0) + 1;
+        this._fortschritt(text + ' (' + Math.min(this._schritt, this._schritte) + ' von ' + this._schritte + ')');
+    },
+
+    // Abbrechen: wirkt zwischen den Stücken. Übertragenes bleibt auf dem Server; ein neuer
+    // Start erkennt es (migrate ist idempotent), der Umzug ist also gefahrlos wiederholbar.
+    abbrechen() {
+        if (!this._laeuft) return;
+        this._abbruch = true;
+        const b = document.getElementById('umzugAbbrechen');
+        if (b) b.disabled = true;
+        this._fortschritt('Wird abgebrochen, sobald das aktuelle Stück fertig ist …');
+    },
+
+    _laufAnzeige(an) {
+        const b = (typeof document !== 'undefined') && document.getElementById('umzugAbbrechen');
+        if (b) { b.hidden = !an; b.disabled = false; }
+        const s = document.getElementById('umzugStart');
+        if (s) s.disabled = an;
     },
 
     _cloudSyncAktiv() {
@@ -146,10 +174,11 @@ const ServerUmzug = {
     async starte() {
         if (!this._bestaetigt) return { ok: false, fehler: ['Bestätigung fehlt'] };
         if (this._laeuft) return { ok: false, fehler: ['Umzug läuft schon'] };
-        this._laeuft = true;
+        this._laeuft = true; this._abbruch = false; this._schritt = 0;
+        this._laufAnzeige(true);
         try { return await this._umzug(this._company()); }
-        catch (e) { return this._ende({ ok: false, fehler: [(e && e.message) || String(e)] }); }
-        finally { this._laeuft = false; }
+        catch (e) { return this._ende({ ok: false, fehler: [ServerMeldungen.umzugAusnahme(e)], technisch: (e && e.message) || String(e) }); }
+        finally { this._laeuft = false; this._laufAnzeige(false); }
     },
 
     async _umzug(company) {
@@ -158,25 +187,34 @@ const ServerUmzug = {
         const z = ServerAbbild.alleZeilen(company, Store._cache);
         if (z.fehler.length) return this._ende({ ok: false, fehler: z.fehler });
 
-        this._fortschritt('Firma wird angelegt …');
-        let r = await api({ action: 'firma_anlegen', name: co ? co.name : '', land: co ? co.land : 'DE' });
-        if (r.status !== 200) return this._ende({ ok: false, fehler: ['Firma anlegen: HTTP ' + r.status] });
-
         const ops = z.records.map((x) => ({ t: 'r', art: x.art, id: x.id, data: x.data }))
             .concat(z.settings.map((x) => ({ t: 's', key: x.key, data: x.data })));
         // Ein Datensatz über MAX_BYTES (großer Anhang) bildet ein eigenes Stück; ServerStore._api
         // schickt es gzip-komprimiert. Erst was auch so über 4,4 MB liegt, kommt als 413 zurück.
         const groesse = (op) => JSON.stringify(op).length;
-        const versionen = {}, probleme = [];
         const stuecke = this._stuecke(ops, this.MAX_OPS, groesse);
+        const texte = this._auditTexte(company);
+        const teile = this._stuecke(texte, this.MAX_AUDIT, (t) => t.length);
+        // Schritte: Firma, Datenstücke, Protokollstücke, Abgleich, Abschluss (für den Balken)
+        this._schritte = 1 + stuecke.length + teile.length + 2;
+        this._schritt = 0;
+        const abgebrochen = () => this._abbruch ? this._ende({ ok: false, abgebrochen: true,
+            fehler: ['Der Umzug wurde abgebrochen. Was bereits übertragen war, bleibt auf dem Server; du kannst jederzeit neu starten.'] }) : null;
+
+        this._weiter('Firma wird angelegt …');
+        let r = await api({ action: 'firma_anlegen', name: co ? co.name : '', land: co ? co.land : 'DE' });
+        if (r.status !== 200) return this._ende({ ok: false, fehler: [ServerMeldungen.umzugSchritt('Firma anlegen', r.status, r.json)] });
+
+        const versionen = {}, probleme = [];
         for (let i = 0; i < stuecke.length; i++) {
-            this._fortschritt('Datensätze ' + (i + 1) + ' / ' + stuecke.length + ' …');
+            const ab = abgebrochen(); if (ab) return ab;
+            this._weiter('Datensätze ' + (i + 1) + ' / ' + stuecke.length + ' …');
             r = await api({ action: 'migrate', ops: stuecke[i] });
             if (r.status === 413) {
                 return this._ende({ ok: false, fehler: stuecke[i].map((op) => ServerStore._opKey(op) +
                     ' ist auch komprimiert größer als 4,5 MB (sehr großer Anhang?) und kann so nicht übertragen werden') });
             }
-            if (r.status !== 200 && r.status !== 409) return this._ende({ ok: false, fehler: ['Übertragen: HTTP ' + r.status] });
+            if (r.status !== 200 && r.status !== 409) return this._ende({ ok: false, fehler: [ServerMeldungen.umzugSchritt('Übertragen', r.status, r.json)] });
             const nachschieben = [];
             (r.json.results || []).forEach((x, k) => {
                 const op = stuecke[i][k], ok = ServerStore._opKey(op);
@@ -194,26 +232,27 @@ const ServerUmzug = {
         }
         if (probleme.length) return this._ende({ ok: false, fehler: probleme });
 
-        const texte = this._auditTexte(company);
-        const teile = this._stuecke(texte, this.MAX_AUDIT, (t) => t.length);
         for (let i = 0; i < teile.length; i++) {
-            this._fortschritt('Protokoll ' + (i + 1) + ' / ' + teile.length + ' …');
+            const ab = abgebrochen(); if (ab) return ab;
+            this._weiter('Protokoll ' + (i + 1) + ' / ' + teile.length + ' …');
             r = await api({ action: 'migrate_commit', audit: teile[i] });
-            if (r.status !== 200) return this._ende({ ok: false, fehler: ['Protokoll übertragen: HTTP ' + r.status] });
+            if (r.status !== 200) return this._ende({ ok: false, fehler: [ServerMeldungen.umzugSchritt('Protokoll übertragen', r.status, r.json)] });
         }
 
-        this._fortschritt('Prüfsummen werden verglichen …');
+        const ab = abgebrochen(); if (ab) return ab;
+        this._weiter('Prüfsummen werden verglichen …');
         const lokal = await ServerStore.lokalePruefsumme(company);
         let anker = null;
         try { if (typeof CloudSync !== 'undefined' && CloudSync.verifyAuditAnchors) anker = await CloudSync.verifyAuditAnchors(); } catch (e) { anker = { enabled: true, error: true }; }
         r = await api({ action: 'migrate_commit', abschluss: true, pruefsumme: lokal.pruefsumme, anker });
         if (r.status === 409) {
-            return this._ende({ ok: false, fehler: ['Prüfsumme weicht ab: Browser ' + lokal.pruefsumme.slice(0, 12) + '… (' + lokal.records +
-                ' Datensätze), Server ' + String(r.json.server && r.json.server.pruefsumme).slice(0, 12) + '… (' + (r.json.server && r.json.server.records) +
-                ' Datensätze). Wurde während des Umzugs etwas geändert? Bitte erneut starten.'] });
+            return this._ende({ ok: false, fehler: [ServerMeldungen.pruefsummeAbweichung()],
+                technisch: 'Browser ' + lokal.pruefsumme.slice(0, 12) + '… (' + lokal.records + ' Datensätze), Server ' +
+                    String(r.json.server && r.json.server.pruefsumme).slice(0, 12) + '… (' + (r.json.server && r.json.server.records) + ' Datensätze)' });
         }
         if (r.status !== 200 || (r.json.status !== 'ok' && r.json.status !== 'vorhanden'))
-            return this._ende({ ok: false, fehler: ['Abschluss: HTTP ' + r.status] });
+            return this._ende({ ok: false, fehler: [ServerMeldungen.umzugSchritt('Abschluss', r.status, r.json)] });
+        this._schritt = this._schritte;
 
         await ServerStore.spiegelEin(company, { versionen });
         // Ab jetzt führt der Server. Scheitert das, bleibt der Umzug gültig; die Firma läuft bis dahin im Spiegel.
@@ -224,15 +263,26 @@ const ServerUmzug = {
 
     _ende(erg) {
         if (typeof App === 'undefined' || !App.showModal) return erg;
-        const body = erg.ok
-            ? '<div style="font-size:13px;line-height:1.5;"><p style="margin-top:0;"><strong>Umzug abgeschlossen.</strong> Die Daten dieser Firma liegen jetzt ' +
-              'in der Stackr-Cloud; dieses Gerät behält eine Offline-Kopie.</p>' +
-              (erg.protokoll ? '<p style="color:var(--text-secondary);word-break:break-word;">Protokoll: ' + this._esc(erg.protokoll) + '</p>' : '') + '</div>'
-            : '<div style="font-size:13px;line-height:1.5;"><p style="margin-top:0;"><strong>Umzug nicht abgeschlossen.</strong> Auf dem Server ist noch ' +
-              'nichts als übernommen vermerkt; du kannst es erneut versuchen, bereits übertragene Datensätze werden erkannt.</p><ul>' +
-              erg.fehler.slice(0, 20).map((f) => '<li>' + this._esc(f) + '</li>').join('') +
-              (erg.fehler.length > 20 ? '<li>… und ' + (erg.fehler.length - 20) + ' weitere</li>' : '') + '</ul></div>';
-        App.showModal(erg.ok ? 'Umzug abgeschlossen' : 'Umzug nicht abgeschlossen', body, '');
+        this._fortschritt('');
+        const balken = document.getElementById('umzugBalken');
+        if (balken && erg.ok) { balken.hidden = false; balken.max = 1; balken.value = 1; }
+        if (erg.ok) {
+            const body = '<div class="umzug">' +
+              '<p class="umzug-text"><strong>Umzug abgeschlossen.</strong> Die Daten dieser Firma liegen jetzt in der Stackr-Cloud. ' +
+              'Dieses Gerät behält eine Offline-Kopie.</p>' +
+              (erg.protokoll ? '<p class="umzug-text umzug-protokoll">Protokoll: ' + this._esc(erg.protokoll) + '</p>' : '') + '</div>';
+            App.showModal('Umzug abgeschlossen', body, '');
+            return erg;
+        }
+        const titel = erg.abgebrochen ? 'Umzug abgebrochen' : 'Umzug nicht abgeschlossen';
+        const kopf = erg.abgebrochen ? '' : '<p class="umzug-text">Du kannst es jederzeit erneut versuchen; bereits übertragene Datensätze werden erkannt.</p>';
+        const body = '<div class="umzug">' +
+              '<p class="umzug-text"><strong>' + titel + '.</strong></p>' + kopf +
+              '<ul class="umzug-fehler">' + erg.fehler.slice(0, 20).map((f) => '<li>' + this._esc(f) + '</li>').join('') +
+              (erg.fehler.length > 20 ? '<li>… und ' + (erg.fehler.length - 20) + ' weitere</li>' : '') + '</ul>' +
+              (erg.technisch ? '<details class="umzug-details"><summary>Technische Details</summary><div class="umzug-technik">' + this._esc(erg.technisch) + '</div></details>' : '') +
+              '</div>';
+        App.showModal(titel, body, '');
         return erg;
     }
 };
@@ -242,6 +292,7 @@ if (typeof window !== 'undefined') {
     if (window.Actions) Actions.register({
         'umzug-bestaetigen': function () { ServerUmzug.bestaetigen(this); },
         'umzug-start':       function () { ServerUmzug.starte(); },
+        'umzug-abbrechen':   function () { ServerUmzug.abbrechen(); },
         'umzug-cloudsync':   function () { if (typeof CloudSync !== 'undefined') CloudSync.syncNow(); },
         'umzug-backup':      function () { App.closeModal(); if (App.showBackupModal) App.showBackupModal(); }
     });

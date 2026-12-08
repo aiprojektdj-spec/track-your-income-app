@@ -53,7 +53,7 @@ function server(b) {
 const kopie = (x) => JSON.parse(JSON.stringify(x));
 function geraet() {
     const ls = new Map(), mem = { meta: {}, out: {} }, toasts = [], nav = { onLine: true };
-    const ctx = ladeModule(['js/store.js', 'js/server-abbild.js', 'js/server-store.js'], {
+    const ctx = ladeModule(['js/store.js', 'js/server-meldungen.js', 'js/server-abbild.js', 'js/server-store.js'], {
         localStorage: { getItem: (k) => (ls.has(k) ? ls.get(k) : null), setItem: (k, v) => ls.set(k, String(v)), removeItem: (k) => ls.delete(k) },
         fetch: async (url, o) => {
             const b = JSON.parse(o.body), json = server(b);
@@ -121,7 +121,7 @@ const ok = (m) => { pass++; console.log('✓ ' + m); };
     await aendere(A, (l) => { l.find((x) => x.id === 's2').preis = 99; });
     assert.strictEqual(liste(A).find((x) => x.id === 's2').preis, 22, 'A übernimmt den Server-Stand');
     assert.strictEqual(S.rows.get('r/sales/s2').data.preis, 22);
-    assert.ok(A.toasts.some((t) => /Server-Stand übernommen/.test(t)));
+    assert.ok(A.toasts.some((t) => /als Entwurf gesichert/.test(t)));
     assert.strictEqual(Object.keys(A.mem.out).length, 0);
     ok('Konflikt: Server-Stand gilt und wird lokal übernommen');
 

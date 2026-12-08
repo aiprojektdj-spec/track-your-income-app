@@ -90,7 +90,7 @@ async function browserFetch(url, opts) {
     return { status: res.code, json: async () => res.body };
 }
 const modale = [];
-const ctx = ladeModule(['js/store.js', 'js/server-abbild.js', 'js/server-store.js', 'js/server-umzug.js'], {
+const ctx = ladeModule(['js/store.js', 'js/server-meldungen.js', 'js/server-abbild.js', 'js/server-store.js', 'js/server-umzug.js'], {
     localStorage, fetch: browserFetch, setTimeout: () => 0, clearTimeout: () => {}, crypto: crypto.webcrypto, TextEncoder,
     CompressionStream, Response, Blob,
     navigator: { onLine: true }, document: { addEventListener() {}, readyState: 'complete', getElementById: () => null },
@@ -225,7 +225,7 @@ const ok = (m) => { pass++; console.log('✓ ' + m); };
     DB.verfaelsche = (data) => (data.preis === 30 ? Object.assign({}, data, { preis: 31 }) : data);
     e = await ServerUmzug.starte();
     DB.verfaelsche = null;
-    assert.ok(!e.ok && /Prüfsumme weicht ab/.test(e.fehler[0]), JSON.stringify(e));
+    assert.ok(!e.ok && /Unterschied zwischen diesem Gerät/.test(e.fehler[0]), JSON.stringify(e));
     assert.strictEqual(DB.firmen.co_y.eintraege.length, 0, 'kein Datenübernahme-Eintrag');
     assert.strictEqual(modale.pop().t, 'Umzug nicht abgeschlossen');
     ok('großer Anhang gzip-komprimiert; zu groß / Prüfsummen-Abweichung → kein Datenübernahme-Eintrag');

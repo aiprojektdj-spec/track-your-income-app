@@ -146,7 +146,7 @@ const ServerStore = {
             }
             await this._sende();
         })();
-        try { await this._laeuft; } finally { this._laeuft = null; }
+        try { await this._laeuft; } finally { this._laeuft = null; this._banner(); }
     },
 
     _opKey(op) { return op.t === 's' ? 's/' + op.key : 'r/' + op.art + '/' + op.id; },
@@ -209,17 +209,20 @@ const ServerStore = {
                 }
                 if (r.status !== 200 && r.status !== 409) {
                     if (r.status === 400) this._abweichung('push abgelehnt: HTTP ' + r.status + ' ' + JSON.stringify(r.json || {}).slice(0, 200));
+                    if (r.status !== 400) this._meldeEinmal('push' + r.status, ServerMeldungen.http(r.status, r.json));
                     return this._spaeter();
                 }
                 const results = (r.json && r.json.results) || [];
                 const raus = [], neu = [], serverStand = [], fuehrt = this.fuehrt(company);
-                const abgelehnt = [];
-                let gesperrt = false;
+                const abgelehnt = [], konfliktNamen = [];
+                let gesperrt = false, gesperrtGrund = '';
                 stueck.forEach((e, i) => {
                     const x = results[i] || {}, ok = this._opKey(e.op);
                     if (x.status === 'ok' || x.status === 'vorhanden') { m.versionen[ok] = x.version; raus.push(e); }
                     else if (x.status === 'konflikt' && fuehrt && x.version) {
-                        // P2: der Server-Stand gilt
+                        // P2: der Server-Stand gilt; die verworfene lokale Änderung wird als Entwurf gesichert
+                        if (company === Store._companyId) this._verwerfenSichern(e.op);
+                        konfliktNamen.push(this._bezeichnung(e.op));
                         serverStand.push({ t: e.op.t, art: e.op.art, id: e.op.id, key: e.op.key, data: x.data, version: x.version, geloescht: false });
                         raus.push(e);
                     }
@@ -227,7 +230,7 @@ const ServerStore = {
                         // R7: der Server hat die Änderung abgelehnt — sein Stand gilt
                         this._abweichung(ok + ': gesperrt' + (x.grund ? ' (' + x.grund + ')' : ''));
                         serverStand.push({ t: e.op.t, art: e.op.art, id: e.op.id, key: e.op.key, data: x.data, version: x.version, geloescht: !!x.geloescht });
-                        gesperrt = true;
+                        gesperrt = true; gesperrtGrund = x.grund || '';
                         raus.push(e);
                     }
                     else if (x.status === 'gesperrt' && fuehrt && e.op.t === 'r') {
@@ -262,17 +265,43 @@ const ServerStore = {
                     if (abgelehnt.some((a) => a.art === 'sales' || a.art === 'retouren') && company === Store._companyId && typeof Bestandscheck !== 'undefined') Bestandscheck.hinweisZeigen();
                     if (abgelehnt.length) this._spaeter();
                     if (k.length && company === Store._companyId) this._neuZeichnen(false, abgelehnt.length
-                        ? 'Vom Server abgelehnt (' + abgelehnt.map((a) => a.grund).join(', ') + ').' +
+                        ? ServerMeldungen.ablehnung(abgelehnt[0].grund) +
+                          (abgelehnt.length > 1 ? ' (und ' + (abgelehnt.length - 1) + ' weitere)' : '') +
                           (abgelehnt.some((a) => a.art === 'sales' || a.art === 'retouren')
                               ? ' Der Eintrag liegt als Entwurf unter Einstellungen → Bestandscheck, bitte Lagerstatus prüfen.' : '')
                         : gesperrt
-                        ? 'Gesperrt (GoBD): Der Server hat die Änderung abgelehnt — Server-Stand übernommen.'
-                        : 'Ein anderes Gerät hat das zwischenzeitlich geändert — Server-Stand übernommen.');
+                        ? ServerMeldungen.ablehnung(gesperrtGrund)
+                        : konfliktNamen.length
+                        ? ServerMeldungen.konflikt(konfliktNamen[0])
+                        : 'Ein anderes Gerät hat etwas geändert. Die Version vom Server gilt jetzt.');
                 }
                 await this._speicher.putMeta(company, m);
                 if (neu.length) this._spaeter();
             }
         }
+    },
+
+    // P2-Konflikt: die lokale Änderung, die der Server-Stand verdrängt, als Entwurf sichern
+    // (Schlüssel 'verworfene_aenderungen' hat kein Firmenpräfix, wird nie gesendet).
+    _verwerfenSichern(op) {
+        if (!op || !op.data || !op.data.id) return;
+        const liste = Store.get('verworfene_aenderungen') || [];
+        liste.push({ id: op.data.id, art: op.art, am: new Date().toISOString(), bezeichnung: this._bezeichnung(op), data: op.data });
+        Store.set('verworfene_aenderungen', liste.slice(-100));
+    },
+
+    _bezeichnung(op) {
+        const d = (op && op.data) || {};
+        return String(d.name || d.nummer || d.beschreibung || d.titel || '').slice(0, 80);
+    },
+
+    // Gleiche Meldung nicht öfter als einmal je Minute (Wiederholungen laufen still weiter)
+    _meldeEinmal(schluessel, text) {
+        this._gemeldet = this._gemeldet || {};
+        const jetzt = Date.now();
+        if (this._gemeldet[schluessel] && jetzt - this._gemeldet[schluessel] < 60000) return;
+        this._gemeldet[schluessel] = jetzt;
+        if (typeof Utils !== 'undefined' && Utils.showToast) Utils.showToast(text, 'warning', 8000);
     },
 
     // Abgelehnte Neuanlage nicht verlieren: der Datensatz bleibt als Entwurf lokal erhalten
@@ -388,6 +417,7 @@ const ServerStore = {
         if (!firmen.length) return;
         let pr = {};
         try { pr = JSON.parse(localStorage.getItem(this.LS_PRUEFUNG) || '{}'); } catch (e) {}
+        this._ladend = true; this._banner();
         for (const c of firmen) {
             try {
                 const st = await this._api({ action: 'status', company: c });
@@ -397,7 +427,7 @@ const ServerStore = {
             if (this.fuehrt(c)) { try { await this.hole(c, true); } catch (e) {} }
             if (!pr[c] || Date.now() - pr[c].ts > this.PRUEF_ABSTAND) { try { await this.pruefen(c); } catch (e) {} }
         }
-        this._banner();
+        this._ladend = false; this._banner();
         if (typeof window !== 'undefined' && window.addEventListener) {
             window.addEventListener('online', () => { this._banner(); this.verarbeite().then(() => this._holeAlle()); });
             window.addEventListener('offline', () => this._banner());
@@ -446,7 +476,7 @@ const ServerStore = {
         try { r = await this._api({ action: 'nummer', company, typ }); } catch (e) { r = { status: 0, json: {} }; }
         const nr = r && r.json && r.json.nummer;
         if (r.status !== 200 || typeof nr !== 'string' || !nr)
-            throw fehler((typ === 'retoure' ? 'Retourennummer' : 'Rechnungsnummer') + ' vom Server nicht erhalten (HTTP ' + r.status + '). Nichts gespeichert — bitte erneut versuchen.');
+            throw fehler(ServerMeldungen.nummer(typ === 'retoure' ? 'Retourennummer' : 'Rechnungsnummer', r.status, r.json));
         this._zaehlerNachziehen(company, nr);
         return nr;
     },
@@ -463,7 +493,7 @@ const ServerStore = {
         try { r = await this._api({ action: 'nummer', company, typ: 'eigenbeleg', anzahl }); } catch (e) { r = { status: 0, json: {} }; }
         const l = r && r.json && r.json.nummern;
         if (r.status !== 200 || !Array.isArray(l) || l.length !== anzahl || l.some((n) => typeof n !== 'string' || !n))
-            throw fehler('Belegnummer vom Server nicht erhalten (HTTP ' + r.status + '). Nichts gespeichert — bitte erneut versuchen.');
+            throw fehler(ServerMeldungen.nummer('Belegnummer', r.status, r.json));
         return l;
     },
 
@@ -483,17 +513,28 @@ const ServerStore = {
         const c = (typeof Store !== 'undefined') && Store._companyId;
         return !!c && typeof navigator !== 'undefined' && navigator.onLine === false && this.fuehrt(c);
     },
-    _banner() {
+    // Statuszeile unten (Klassen in css/server-modus.css): offline nur lesen, ausstehende
+    // Änderungen (Outbox) oder Ladevorgang. Ohne Zustand wird sie entfernt.
+    async _banner() {
         if (typeof document === 'undefined' || !document.getElementById || !document.body) return;
-        let el = document.getElementById('serverNurLesen');
-        if (!this.nurLesen()) { if (el) el.remove(); return; }
-        if (el) return;
-        el = document.createElement('div');
-        el.id = 'serverNurLesen';
-        el.setAttribute('role', 'status');
-        el.style.cssText = 'position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:99999;padding:8px 14px;border-radius:8px;background:var(--bg-card,#1f2937);color:var(--warning,#f59e0b);border:1px solid var(--warning,#f59e0b);font-size:13px;';
-        el.textContent = 'Offline — nur lesen. Änderungen sind wieder möglich, sobald die Verbindung zurück ist.';
-        document.body.appendChild(el);
+        let el = document.getElementById('serverStatus');
+        let text = '', art = 'info';
+        if (this.nurLesen()) { text = 'Offline — nur lesen. Änderungen sind wieder möglich, sobald die Verbindung zurück ist.'; art = 'warn'; }
+        else if (this._ladend) { text = 'Stand vom Server wird geladen …'; }
+        else {
+            let n = 0;
+            try { n = (await this._speicher.alleOps()).filter((e) => this.aktiv(e.company)).length; } catch (e) {}
+            if (n) text = n + (n === 1 ? ' Änderung wartet' : ' Änderungen warten') + ' auf die Übertragung zum Server.';
+        }
+        if (!text) { if (el) el.remove(); return; }
+        if (!el) {
+            el = document.createElement('div');
+            el.id = 'serverStatus';
+            el.setAttribute('role', 'status');
+            document.body.appendChild(el);
+        }
+        el.className = 'server-status server-status--' + art;
+        el.textContent = text;
     },
 
     async _holeAlle() {
@@ -522,15 +563,12 @@ const ServerStore = {
         return { geaendert };
     },
 
+    // Kein harter Reload mehr (er riss offene Eingaben weg und flackerte): die Ansicht wird
+    // an Ort und Stelle neu gezeichnet, der Hinweis kommt als Toast.
     _neuZeichnen(start, text) {
         if (typeof window === 'undefined') return;
         const toast = (typeof Utils !== 'undefined' && Utils.showToast) ? Utils.showToast.bind(Utils) : null;
-        if (start) {
-            if (toast) toast('Server-Stand übernommen — lade neu…', 'info', 1800);
-            setTimeout(() => location.reload(), 1300);
-            return;
-        }
-        if (toast) toast(text, 'info', 4000);
+        if (toast) toast(start ? 'Neuer Stand vom Server übernommen.' : text, start ? 'info' : (text && /abgelehnt|gesperrt|Konflikt|geändert/.test(text) ? 'warning' : 'info'), start ? 2500 : 6000);
         if (typeof App !== 'undefined' && App.navigate && App.currentPage) App.navigate(App.currentPage);
     },
 

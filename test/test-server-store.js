@@ -47,7 +47,7 @@ async function fetch(url, opts) {
     return { status, json: async () => json };
 }
 
-const ctx = ladeModule(['js/store.js', 'js/server-abbild.js', 'js/server-store.js'], {
+const ctx = ladeModule(['js/store.js', 'js/server-meldungen.js', 'js/server-abbild.js', 'js/server-store.js'], {
     localStorage, fetch, setTimeout: () => 0, clearTimeout: () => {}, crypto: crypto.webcrypto, TextEncoder,
     navigator: { onLine: true }, document: { addEventListener() {}, readyState: 'complete' },
     Companies: { getAll: () => [{ id: 'co_t', name: 'Testfirma', land: 'DE' }] }

@@ -56,7 +56,7 @@ function geraet(serverAntwort) {
         setItem: (k, v) => ls.set(k, String(v)),
         removeItem: (k) => ls.delete(k)
     };
-    const ctx = ladeModule(['js/store.js', 'js/server-abbild.js', 'js/server-store.js'], {
+    const ctx = ladeModule(['js/store.js', 'js/server-meldungen.js', 'js/server-abbild.js', 'js/server-store.js'], {
         localStorage,
         fetch: async (url, o) => {
             const b = JSON.parse(o.body);
@@ -111,7 +111,7 @@ function geraet(serverAntwort) {
         assert.strictEqual(entwuerfe.length, 1, 'abgelehnte AfA-Anlage als Entwurf gesichert');
         assert.strictEqual(entwuerfe[0].art, 'afa_anlagen');
         assert.strictEqual(purchasesNach[0].status, 'verkauft', 'purchases-Status nicht versehentlich geaendert');
-        assert.ok(toasts.some((t) => /Vom Server abgelehnt/.test(t.t) && !/Bestandscheck/.test(t.t)),
+        assert.ok(toasts.some((t) => /festgeschrieben/.test(t.t) && !/Bestandscheck/.test(t.t)),
             'Hinweis ohne Bestandscheck-Text fuer AfA');
         ok('ServerStore: abgelehnte AfA-Neuanlage entfernt & als Entwurf gesichert');
     }
@@ -136,7 +136,7 @@ function geraet(serverAntwort) {
         const pNach = JSON.parse(ctx.Store._cache['co_1__reselling_purchases'] || '[]');
         assert.strictEqual(pNach.length, 1);
         assert.ok(!pNach[0].storniert, 'Server-Stand ohne Storno wiederhergestellt');
-        assert.ok(toasts.some((t) => /Gesperrt \(GoBD\)/.test(t.t)));
+        assert.ok(toasts.some((t) => /aktiven Verkauf/.test(t.t)), 'Alltagstext statt Roh-Grund');
         ok('ServerStore: gesperrtes purchases-Update uebernimmt Server-Stand');
     }
 

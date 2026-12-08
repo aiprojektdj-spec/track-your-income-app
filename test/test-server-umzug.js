@@ -27,7 +27,7 @@ function firma(c) { return DB.firmen[c] || (DB.firmen[c] = { recs: new Map(), se
 const RPC = {
     sync_auth_cache_get: () => ({ user_id: 'u1', pro: true }),
     firmen_lesen: () => Object.keys(DB.firmen).map((id) => ({ id, rolle: 'owner', seq: 1 })),
-    firma_anlegen: (a) => (DB.firmen[a.p_company] ? { status: 'vorhanden' } : (firma(a.p_company), { status: 'angelegt' })),
+    firma_anlegen: (a) => (DB.firmen[a.p_company] ? { status: 'vorhanden', rechtsform: DB.firmen[a.p_company].rechtsform } : (firma(a.p_company).rechtsform = a.p_rechtsform || null, { status: 'angelegt' })),
     datensatz_schreiben: (a) => {
         const f = firma(a.p_company), k = a.p_art + '/' + a.p_id, alt = f.recs.get(k);
         if ((alt && a.p_version !== alt.version) || (!alt && a.p_version != null)) return { status: 'konflikt', version: alt ? alt.version : null, data: alt ? alt.data : null };
@@ -158,6 +158,7 @@ const ok = (m) => { pass++; console.log('✓ ' + m); };
 
     // 3. Umzug
     Store._companyId = 'co_u';
+    Store._cache['co_u__gbr_einstellungen'] = JSON.stringify({ firmenform: 'OHG' });
     ServerUmzug.MAX_OPS = 2;
     ServerUmzug.MAX_AUDIT = 2;
     ServerUmzug.bestaetigen({ checked: true });
@@ -172,6 +173,7 @@ const ok = (m) => { pass++; console.log('✓ ' + m); };
     const text = DB.firmen.co_u.eintraege[0];
     assert.ok(text.includes('4 Datensätze, 1 Einstellungen, 3 Protokolleinträge; Kette intakt') && text.includes(e.pruefsumme), text);
     assert.strictEqual(DB.firmen.co_u.recs.get('sales/s2').data.storniert, true);
+    assert.strictEqual(DB.firmen.co_u.rechtsform, 'OHG', 'E1: rechtsform in firma_anlegen');
     assert.ok(ServerStore.aktiv('co_u'));
     assert.ok(ServerStore.fuehrt('co_u'), 'nach dem Umzug führt der Server');
     browserAufrufe.length = 0;

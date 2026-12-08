@@ -202,7 +202,7 @@ const ServerUmzug = {
             fehler: ['Der Umzug wurde abgebrochen. Was bereits übertragen war, bleibt auf dem Server; du kannst jederzeit neu starten.'] }) : null;
 
         this._weiter('Firma wird angelegt …');
-        let r = await api({ action: 'firma_anlegen', name: co ? co.name : '', land: co ? co.land : 'DE' });
+        let r = await api({ action: 'firma_anlegen', name: co ? co.name : '', rechtsform: ServerAbbild.rechtsform(company), land: co ? co.land : 'DE' });
         if (r.status !== 200) return this._ende({ ok: false, fehler: [ServerMeldungen.umzugSchritt('Firma anlegen', r.status, r.json)] });
 
         const versionen = {}, probleme = [];

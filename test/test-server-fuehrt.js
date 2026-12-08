@@ -26,7 +26,7 @@ const umgeordnet = (o) => (o && typeof o === 'object' && !Array.isArray(o))
 const S = { seq: 0, rows: new Map(), fuehrt: false };
 function schreibe(op) {
     const k = op.t === 's' ? 's/' + op.key : 'r/' + op.art + '/' + op.id, alt = S.rows.get(k);
-    if ((alt && op.version !== alt.version) || (!alt && op.version)) return { status: 'konflikt', version: alt ? alt.version : null, data: alt ? alt.data : null };
+    if ((alt && op.version !== alt.version) || (!alt && op.version)) return { status: 'konflikt', version: alt ? alt.version : null, data: alt ? alt.data : null, geloescht: !!(alt && alt.geloescht) };
     if (op.geloescht && !op.data && !alt) return { status: 'fehlt' };
     const data = umgeordnet(op.geloescht && !op.data ? alt.data : op.data);
     const z = { t: op.t, art: op.art, id: op.id, key: op.key, data, version: alt ? alt.version + 1 : 1, geloescht: !!op.geloescht, seq: ++S.seq };
@@ -160,5 +160,20 @@ const ok = (m) => { pass++; console.log('✓ ' + m); };
     assert.ok(/zuSyncen = companies\.filter\([\s\S]{0,200}ServerStore\.fuehrt\(c\.id\)/.test(cs));
     ok('Cloud-Sync lässt serverführende Firmen aus');
 
-    console.log('\n' + pass + '/7 Prüfungen bestanden ✅');
+    // 8. E2: Gelöschte Einstellung auf A wird auf B per hole() ebenfalls lokal gelöscht
+    A.Store._cache['co_f__reselling_brands'] = JSON.stringify(['Nike', 'Adidas']);
+    A.SS.notiere('co_f__reselling_brands');
+    await A.SS.verarbeite();
+    await B.SS.hole('co_f', false);
+    assert.strictEqual(JSON.parse(B.Store._cache['co_f__reselling_brands']).length, 2);
+    delete A.Store._cache['co_f__reselling_brands'];
+    A.SS.notiere('co_f__reselling_brands');
+    await A.SS.verarbeite();
+    await B.SS.hole('co_f', false);
+    assert.strictEqual(B.Store._cache['co_f__reselling_brands'], undefined, 'auf B lokal entfernt');
+    assert.strictEqual(Object.keys(B.mem.out).length, 0, 'B schickt kein Delete zurueck');
+    assert.ok((await A.SS.pruefen('co_f')).gleich && (await B.SS.pruefen('co_f')).gleich);
+    ok('E2: gelöschtes Setting auf A wird auf Zweitgerät B lokal gelöscht (Prüfsumme gleich)');
+
+    console.log('\n' + pass + '/8 Prüfungen bestanden ✅');
 })().catch((e) => { console.error(e); process.exit(1); });

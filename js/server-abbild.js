@@ -142,7 +142,7 @@ const ServerAbbild = {
         const z = [];
         (records || []).forEach((r) => { if (!r.geloescht) z.push('r\t' + r.art + '\t' + r.id + '\t' + this.kanonisch(r.data)); });
         (settings || []).forEach((s) => {
-            if (s.data === null || s.data === undefined) return;
+            if (s.geloescht || s.data === null || s.data === undefined) return;
             if (this.istOrd(s.key) && Array.isArray(s.data) && !s.data.length) return;
             z.push('s\t' + s.key + '\t' + this.kanonisch(s.data));
         });
@@ -190,6 +190,16 @@ const ServerAbbild = {
             vorige = e;
         });
         return { total: (texte || []).length, broken, clockBack, positionen };
+    },
+
+    rechtsform(company, cache) {
+        try {
+            const c = cache || ((typeof Store !== 'undefined' && Store._cache) ? Store._cache : null);
+            const raw = c ? c[company + '__gbr_einstellungen'] : null;
+            if (!raw) return '';
+            const e = JSON.parse(raw);
+            return (e && typeof e.firmenform === 'string') ? e.firmenform.trim().slice(0, 60) : '';
+        } catch (err) { return ''; }
     }
 };
 

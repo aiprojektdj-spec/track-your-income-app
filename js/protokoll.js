@@ -6,6 +6,22 @@ const Protokoll = {
     _filterEntity: '',
     _filterVon: '',
     _filterBis: '',
+    _srvAuditSeq: null,
+
+    _serverCompany() {
+        return (typeof Store !== 'undefined' && Store._companyId) || '';
+    },
+    _isServerAudit() {
+        const c = this._serverCompany();
+        return !!(c && typeof ServerStore !== 'undefined' && ServerStore.istServerAudit && ServerStore.istServerAudit(c));
+    },
+    _auditLog() {
+        if (this._isServerAudit()) {
+            const srv = ServerStore.getAuditLog(this._serverCompany());
+            if (Array.isArray(srv)) return srv;
+        }
+        return Store.getAuditLog();
+    },
 
     // ========================================================================
     // Datenträgerüberlassung "Z3" für die Betriebsprüfung (Fund T2, §147 Abs. 6 AO)
@@ -182,7 +198,7 @@ const Protokoll = {
         {
             file: 'aenderungsprotokoll.csv', name: 'Aenderungsprotokoll',
             desc: 'Änderungsprotokoll mit Hash-Kette (Unveränderbarkeit, GoBD Rz. 64)',
-            get: () => Store.getAuditLog(),
+            get: () => Protokoll._auditLog(),
             cols: [
                 ['id', 'Eintrags-ID', 'a'], ['timestamp', 'Zeitpunkt', 'a'], ['action', 'Vorgang', 'a'],
                 ['entityType', 'Datensatzart', 'a'], ['entityId', 'Betroffener Datensatz', 'a'],
@@ -355,17 +371,27 @@ const Protokoll = {
         if (b) b.value = String(jetzt);
     },
 
-    _doZ3() {
+    async _doZ3() {
         var v = document.getElementById('z3Von'), b = document.getElementById('z3Bis');
         var von = v ? parseInt(v.value, 10) : new Date().getFullYear();
         var bis = b ? parseInt(b.value, 10) : von;
         if (bis < von) { Utils.showToast('„Bis" darf nicht vor „Von" liegen.', 'warning'); return; }
         App.closeModal();
+        if (this._isServerAudit()) {
+            const erg = await ServerStore.auditLesen(this._serverCompany());
+            if (erg && erg.fehler) {
+                Utils.showToast('Server-Protokoll nicht abrufbar (HTTP ' + erg.fehler + ') — Z3 nutzt verfügbaren Stand.', 'warning', 7000);
+            }
+        }
         this.exportZ3(von, bis);
     },
 
     render() {
-        const log = Store.getAuditLog();
+        const isServerAudit = this._isServerAudit();
+        const srvStand = isServerAudit ? ServerStore.getAuditLog(this._serverCompany()) : null;
+        const srvLoaded = Array.isArray(srvStand);
+        const log = this._auditLog();
+        this._srvAuditSeq = log.length ? (log[log.length - 1]._serverSeq || log.length) : 0;
         const f = this;
 
         // Periodenabschluss / Festschreibung
@@ -456,6 +482,7 @@ const Protokoll = {
                     <strong>GoBD-Hinweis:</strong> Dieses Änderungsprotokoll dokumentiert alle Erstellungen, Bearbeitungen und Stornierungen.
                     Eintraege koennen nicht geloescht oder veraendert werden. Jeder Eintrag besitzt eine Pruefsumme zur Integritaetssicherung.
                     <br><strong>Einträge gesamt:</strong> ${log.length} | <strong>Gefiltert:</strong> ${filtered.length}
+                    ${isServerAudit && !srvLoaded ? '<br><span style="color:var(--text-secondary);">Lade vollständiges Server-Protokoll …</span>' : ''}
                     ${clockBackCount ? `<br><span style="color:var(--danger);"><strong>${clockBackCount} Eintrag/Einträge</strong>
                         wurden angelegt, während die Systemuhr hinter dem vorherigen Eintrag lag — die Zeitstempel dort sind
                         nicht belastbar. Reihenfolge und Inhalt sind es weiterhin (Hash-Kette).</span>` : ''}
@@ -467,10 +494,14 @@ const Protokoll = {
                  nicht die Uhrzeit. Der externe Cloud-Anker ist die einzige Instanz, die ein Datum
                  unabhängig vom Gerät bezeugt, und er ist opt-in. Das gehört hier offen hingeschrieben,
                  statt als stille Option zu existieren. -->
-            <div class="card" style="margin-bottom:20px;border:1px solid var(${anchorActive ? '--success' : '--warning'});">
+            <div class="card" style="margin-bottom:20px;border:1px solid var(${(isServerAudit || anchorActive) ? '--success' : '--warning'});">
                 <div style="padding:1rem;font-size:13px;line-height:1.55;">
-                    <strong>${anchorActive ? 'Externer Zeitnachweis aktiv' : 'Beweiskraft der Zeitstempel'}</strong><br>
-                    ${anchorActive
+                    <strong>${isServerAudit ? 'Serverseitiges Prüfprotokoll aktiv' : (anchorActive ? 'Externer Zeitnachweis aktiv' : 'Beweiskraft der Zeitstempel')}</strong><br>
+                    ${isServerAudit
+                        ? `Zeitstempel (UTC) und SHA-256-Hash-Kette werden für diese Firma unveränderlich
+                           <strong>auf dem Server</strong> geführt und sind über alle Geräte sowie in der
+                           Steuerberater-Ansicht einsehbar.`
+                        : anchorActive
                         ? `Cloud-Sync ist aktiv: die Prüfsummen deiner Protokolleinträge werden zusätzlich
                            mit einem <strong>serverseitigen</strong> Zeitstempel verankert. Damit ist eine
                            nachträgliche Änderung auch dann erkennbar, wenn sie auf diesem Gerät stattfindet.`
@@ -553,6 +584,18 @@ const Protokoll = {
     },
 
     init() {
+        if (this._isServerAudit()) {
+            const co = this._serverCompany();
+            const vorherSeq = this._srvAuditSeq;
+            ServerStore.auditLesen(co).then((erg) => {
+                if (!erg || erg.fehler || typeof document === 'undefined' || !document.getElementById('auditFilterAction')) return;
+                const neu = (erg.mapped && erg.mapped.length)
+                    ? (erg.mapped[erg.mapped.length - 1]._serverSeq || erg.mapped.length) : 0;
+                const el = document.getElementById('content');
+                if (el && neu !== vorherSeq) { el.innerHTML = this.render(); this.init(); }
+            });
+        }
+
         const applyFilters = () => {
             this._filterAction = document.getElementById('auditFilterAction').value;
             this._filterEntity = document.getElementById('auditFilterEntity').value;
@@ -571,7 +614,7 @@ const Protokoll = {
         document.querySelectorAll('[data-detail]').forEach(btn => {
             btn.addEventListener('click', () => {
                 const id = btn.dataset.detail;
-                const entry = Store.getAuditLog().find(e => e.id === id);
+                const entry = this._auditLog().find(e => e.id === id);
                 if (!entry) return;
                 let body = '<div class="audit-detail">';
                 body += `<div class="form-group"><strong>Zeitpunkt:</strong> ${new Date(entry.timestamp).toLocaleString('de-DE')}</div>`;
@@ -597,7 +640,7 @@ const Protokoll = {
         const exportBtn = document.getElementById('auditExportBtn');
         if (exportBtn) {
             exportBtn.addEventListener('click', () => {
-                const log = Store.getAuditLog();
+                const log = this._auditLog();
                 const data = JSON.stringify(log, null, 2);
                 Utils.downloadFile(data, 'audit_log_' + Utils.todayISO() + '.json', 'application/json');
                 Utils.showToast('Protokoll exportiert', 'success');
@@ -608,6 +651,28 @@ const Protokoll = {
         const verifyBtn = document.getElementById('auditVerifyBtn');
         if (verifyBtn) {
             verifyBtn.addEventListener('click', async () => {
+                if (this._isServerAudit()) {
+                    const co = this._serverCompany();
+                    const erg = await ServerStore.auditLesen(co);
+                    if (erg && erg.fehler) {
+                        Utils.showToast(`Server-Protokoll nicht abrufbar (HTTP ${erg.fehler})`, 'error');
+                        return;
+                    }
+                    const srvChain = ServerStore.verifyServerAuditChain(co);
+                    if (!srvChain.valid) {
+                        Utils.showToast(
+                            `Server-Audit-Log: ${srvChain.broken} Einträge mit gebrochener Hash-Kette!`,
+                            'error'
+                        );
+                        return;
+                    }
+                    Utils.showToast(
+                        `Integritätsprüfung bestanden — ${srvChain.total} Log-Einträge · serverseitige SHA-256-Hash-Kette intakt`,
+                        'success'
+                    );
+                    return;
+                }
+
                 let issues = 0;
                 const checks = [
                     { name: 'Einkaeufe', items: Store.getAllPurchasesRaw() },

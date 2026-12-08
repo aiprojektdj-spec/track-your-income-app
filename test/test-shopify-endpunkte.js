@@ -318,6 +318,19 @@ async function check(name, fn) {
         assert.ok(![...eingang.keys()].some(k => k.startsWith(SHOP)));
     });
 
+    await check('Webhook: IP-Rate-Limit 429 vor HMAC/DB (B3)', async () => {
+        const store = require('../api/_sync-store.js');
+        const alt = { configProblem: store.configProblem, rateHit: store.rateHit };
+        store.configProblem = () => null;
+        store.rateHit = async () => 601;
+        const vorher = aufrufe.length;
+        const res = mockRes();
+        await webhook(webhookReq('orders/paid', { id: 999 }, { hmac: 'egal' }), res);
+        Object.assign(store, alt);
+        assert.strictEqual(res.statusCode, 429);
+        assert.strictEqual(aufrufe.length, vorher);
+    });
+
     console.log(`\n${pass} bestanden, ${fail} fehlgeschlagen`);
     process.exit(fail ? 1 : 0);
 })();

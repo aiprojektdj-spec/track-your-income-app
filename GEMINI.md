@@ -40,7 +40,7 @@ Domain: getstackr.de (die alte Domain führt noch, Daten hängen am Origin).
 | Hosting | Vercel, statisch + Serverless-Funktionen in `api/` |
 | Abhängigkeiten | genau eine produktive: `@vercel/blob`. **Keine neue ohne Rückfrage** |
 | Vendor | SheetJS 0.20.3 in `js/vendor/`, SHA-256 in `js/vendor/VERSIONS.md`. **Nie `npm install xlsx`** (CVEs) |
-| Tests | Node-Harnesses in `test/` (über 170), laufen in der CI (`.github/workflows/tests.yml`) |
+| Tests | Node-Harnesses in `test/` (über 190; Stand 2026-12-08: 193 Testdateien + `_lade-module.js`), laufen in der CI (`.github/workflows/tests.yml`) |
 | CSP | in `vercel.json` **pro Route**, nie global |
 
 ### Ordner
@@ -85,7 +85,8 @@ u. a. Löschung 30 Tage nach Abo-Ende), `shopify-*.js`, `kontakt.js`, `kuendigun
 Cloud-Sync (`js/cloud-sync.js`, `api/sync.js`) speichert **nur Chiffrat**; der Schlüssel
 verlässt das Gerät nie. Der neue Weg `js/server-store.js` → `api/data.js` speichert
 **lesbare** Daten in Supabase (RLS je Whop-User und Firma) und ist je Firma umschaltbar
-(`companies.server_fuehrt`). Plan: `plan/server-umbau-2026-10-22.md` — gegen den Code prüfen.
+(`companies.server_fuehrt`; R1–R7/Löschung gebaut, R8 auf Livegang-Branch vorbereitet, R9 offen).
+Plan: `plan/server-umbau-2026-10-22.md` — gegen den Code prüfen.
 
 Secrets liegen ausschließlich als Vercel-Umgebungsvariablen (`SUPABASE_SERVICE_ROLE_KEY`,
 `WHOP_*`, `KV_REST_API_*`, `BLOB_READ_WRITE_TOKEN`, `SHOPIFY_*`, …), nie im Repo.

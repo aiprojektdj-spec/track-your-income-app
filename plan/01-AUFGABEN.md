@@ -3,21 +3,17 @@
 **Stand: 2026-08-25**, jeder Punkt an diesem Tag gegen den Code verifiziert — nicht aus einer
 Vorgängerliste übernommen.
 
-> **Nachtrag 2026-12-01 — der größte offene Block steht nicht hier.** Seit dem 2026-10-21 wird
-> Stackr serverführend (Supabase, lesbare Daten). Dessen Schritte führt
-> [`server-umbau-2026-10-22.md`](server-umbau-2026-10-22.md), Abschnitt 7: R1–R6 gebaut,
-> **R7** (Regeln je Modul, StB-Rolle), **R8** (Rechtstexte, Anwalt) und **R9** (Livegang) offen.
-> Folgen für diese Liste:
-> - **1.7 (StB-Allowlist)** wird mit R7 gegenstandslos — StB wird dort zur Rolle
->   `company_members.rolle = 'stb_lesen'` auf dem Server. Nicht mehr in `js/stb-share.js` investieren.
-> - **2.3 Live-Tests Cloud-Sync und StB-Zugang** betreffen den alten Weg, der nach dem Stichtag
->   entfällt. Nur noch testen, solange Bestandskunden darauf laufen.
+> **Nachtrag 2026-12-08 — Umbau-Stand Server-First (R7–R9).** Seit dem 2026-10-21 wird
+> Stackr serverführend (Supabase, lesbare Daten), vgl. [`server-umbau-2026-10-22.md`](server-umbau-2026-10-22.md) Abschnitt 7:
+> - **Code & Migrationen (R1–R7, Löschung, E1–E5):** gebaut (`api/data.js`, `js/server-store.js`, `js/server-umzug.js`, `js/export-nachlauf.js`, `js/protokoll.js`, `supabase/migrations/20261022000002` bis `20261208000001`). Offene ungemergte Release-Branches (`feat/r9-freigabe`, `claude/ux-server-modus-8cfd67`, `fix/r9-restfixes-1208`) erst gemeinsam zum Livegang freischalten.
+> - **R8 (Rechtstexte & Landing):** vorbereitet im separaten Branch `feat/r8-rechtstexte-bereit` — **erst am Livegang-Tag mit Anwalt-Freigabe mergen**.
+> - **R9 (Livegang, braucht den User):** Prod-Migrationen ausführen (`prod-migrationen-2026-12-08.sql`), Env-Variablen/Freigabeschalter setzen, Shopify `TODO R9` aktivieren und Live-Tests mit echtem Whop-Login fahren.
+> - **1.7 (StB-Allowlist)** wird durch R7 (`company_members.rolle = 'stb_lesen'`) abgelöst.
 > - **3. AV-Verträge:** Supabase- und Vercel-DPA am 2026-10-28 geprüft (automatisch wirksam).
->   Offen bleiben Whop, Upstash und der Anwalt-Termin.
+>   Offen bleiben Whop, Upstash (Prüfung) und die Anwalt-Freigabe für R8.
 > - **Shopify:** Install-Test im Dev-Store offen ([`shopify-livetest-2026-10-24.md`](shopify-livetest-2026-10-24.md));
->   Owner-Prüfung `TODO R9` in `api/shopify-install.js` erst **mit dem Livegang** wieder einbauen:
->   `firma_rolle` kommt aus `20261022000002_server_datenmodell`, die auf Prod noch fehlt
->   (am 2026-12-01 per Migrationsliste geprüft) — vorher scheitert jede Installation.
+>   Owner-Prüfung `TODO R9` in `api/shopify-install.js` erst **mit dem Livegang** wieder einbauen,
+>   sobald `20261022000002_server_datenmodell.sql` in Produktion gelaufen ist.
 
 Einstieg: [`00-STAND.md`](00-STAND.md) · Nicht-zu-Ändern: [`02-ENTSCHEIDUNGEN.md`](02-ENTSCHEIDUNGEN.md)
 · Abgeschlossenes: [`ERLEDIGT-2026-08.md`](ERLEDIGT-2026-08.md)

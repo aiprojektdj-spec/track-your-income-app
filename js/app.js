@@ -1253,6 +1253,8 @@ const App = {
     },
 
     showOnboarding() {
+        // Steuerberater ohne eigenes Abo richtet keine Firma ein (js/stb-share.js)
+        if (typeof StbShare !== 'undefined' && StbShare.mandantenStattOnboarding && StbShare.mandantenStattOnboarding()) return;
         // Show language picker first if not already chosen explicitly
         const langChosen = localStorage.getItem('stackr_lang_chosen');
         if (!langChosen) {

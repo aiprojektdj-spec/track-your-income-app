@@ -470,10 +470,31 @@ var StbShare = (function () {
                 });
             }
         } catch (e) {}
+        _zugangNurAlsStb = out;
         return out;
     }
 
     var _serverClientsCache = {};
+
+    // Steuerberater ohne eigenes Abo: das Gate laesst ihn nur wegen seiner Mandanten herein
+    // (checkGrants). Er hat keine eigene Firma, darf also nicht in den Einrichtungs-Assistenten,
+    // sondern gleich zu seinem Mandanten; bei mehreren in die Mandantenliste (2026-12-07).
+    var _zugangNurAlsStb = null;
+    function mandantenStattOnboarding() {
+        var z = _zugangNurAlsStb;
+        if (!z || !z.length) return false;
+        // Schon im Mandanten und trotzdem hier: Liste zeigen statt erneut laden (kein Reload-Kreis)
+        if (localStorage.getItem(LS_CLIENT)) { clientsFlow(); return true; }
+        if (z.length === 1 && z[0].rolle === 'stb_lesen' && z[0].id) {
+            _serverClientsCache[z[0].id] = z[0];
+            enterServerClient(z[0].id);
+        } else if (z.length === 1 && z[0].ownerId) {
+            enterClient(z[0].ownerId);
+        } else {
+            clientsFlow();
+        }
+        return true;
+    }
 
     // ── UI: Mandanten (StB-Seite) ─────────────────────────────────────────────
     async function clientsFlow() {
@@ -705,6 +726,7 @@ var StbShare = (function () {
         showCode: showCode,
         inviteFlow: inviteFlow,
         clientsFlow: clientsFlow,
+        mandantenStattOnboarding: mandantenStattOnboarding,
         enterClient: enterClient,
         enterServerClient: enterServerClient,
         exitClient: exitClient,

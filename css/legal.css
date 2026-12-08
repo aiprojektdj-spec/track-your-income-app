@@ -53,3 +53,6 @@
 html{scroll-padding-top:104px}
 .legal-header{position:sticky;top:0;z-index:100;background:var(--bg);box-shadow:0 0 0 100vmax var(--bg),0 1px 0 100vmax var(--border-subtle);clip-path:inset(0 -100vmax -1px)}
 @media(max-width:767px){html{scroll-padding-top:92px}}
+/* Markengelb: geteilte Raute (oben gelb) und gelber Punkt */
+.nav-brand-icon{background:linear-gradient(#E8FF4A 50%,var(--text) 50%);-webkit-background-clip:text;background-clip:text;color:transparent}
+.nav-brand-text::after{content:'.';color:#E8FF4A}

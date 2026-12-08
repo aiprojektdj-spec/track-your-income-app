@@ -1349,7 +1349,7 @@ const App = {
         document.getElementById('onboarding').innerHTML = `
             <div class="onboarding-overlay">
                 <div class="onboarding-card" style="text-align:center;max-width:420px;">
-                    <div style="font-size:36px;color:var(--accent);margin-bottom:16px;">◆</div>
+                    <div style="font-size:36px;background:linear-gradient(#E8FF4A 50%,var(--text,#eee) 50%);-webkit-background-clip:text;background-clip:text;color:transparent;margin-bottom:16px;">◆</div>
                     <h2 style="margin-bottom:8px;">${L.t('ob.lang.title')}</h2>
                     <p style="color:var(--text-muted);font-size:13px;margin-bottom:32px;">${L.t('ob.lang.subtitle')}</p>
                     <div style="display:flex;gap:16px;justify-content:center;">

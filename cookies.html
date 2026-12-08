@@ -29,7 +29,7 @@
 
     <h1>Cookie-Richtlinie</h1>
     <p class="subtitle">Informationen über den Einsatz von Cookies und lokaler Datenspeicherung</p>
-    <p class="update-date">Stand: Oktober 2026</p>
+    <p class="update-date">Stand: ⟦Datum Livegang⟧</p>
 
 <nav class="legal-toc" aria-label="Inhaltsverzeichnis"><h2>Inhalt</h2><ol><li><a href="#abschnitt-1">1. Was sind Cookies?</a></li><li><a href="#abschnitt-2">2. Welche Cookies nutzt Stackr?</a></li><li><a href="#abschnitt-3">3. Reichweitenmessung, kein Werbe-Tracking</a></li><li><a href="#abschnitt-4">4. Drittanbieter</a></li><li><a href="#abschnitt-5">5. Cookies verwalten und löschen</a></li><li><a href="#abschnitt-6">6. Kontakt</a></li></ol></nav>
 
@@ -178,21 +178,30 @@
                 </tr>
                 <tr>
                     <td>oyi_sync_enabled / oyi_sync_key_… / oyi_device_id / oyi_sync_anchored_… / oyi_sync_anchor_check_last / oyi_sync_code_remind_last / oyi_sync_hinweis_supabase</td>
-                    <td>Nur bei aktiviertem optionalen Cloud-Sync: Status, dein geheimer Verschlüsselungsschlüssel (bleibt ausschließlich auf dem Gerät), eine geräteinterne Kennung zur Zusammenführung sowie Merkposten, welche Protokolleinträge bereits extern abgesichert wurden, wann zuletzt geprüft bzw. an den Wiederherstellungscode erinnert wurde und ob der Hinweis zum neuen Speicherort schon angezeigt wurde</td>
-                    <td>Bis zur Deaktivierung des Cloud-Sync</td>
+                    <td>Nur bei aktiviertem früheren Cloud-Sync und nur noch für den Umzug bis zum Stichtag ⟦Datum⟧: Status, dein geheimer Verschlüsselungsschlüssel (bleibt ausschließlich auf dem Gerät), eine geräteinterne Kennung zur Zusammenführung sowie Merkposten, welche Protokolleinträge bereits extern abgesichert wurden, wann zuletzt geprüft bzw. an den Wiederherstellungscode erinnert wurde und ob der Hinweis zum neuen Speicherort schon angezeigt wurde</td>
+                    <td>Bis zur Deaktivierung des Cloud-Sync, spätestens bis zum Gerät-Zurücksetzen</td>
                     <td><span class="badge badge-required">Notwendig (opt-in)</span></td>
+                </tr>
+                <tr>
+                    <td>stackr_server_spiegel / stackr_server_fuehrt / stackr_server_pruefung / stackr_server_abweichungen / stackr_server_umzug</td>
+                    <td>Welche deiner Firmen bereits auf den Server umgezogen sind und dort geführt werden, das Ergebnis der letzten Abgleichsprüfung zwischen Offline-Kopie und Server sowie gefundene Abweichungen (höchstens 50) — keine Buchhaltungsinhalte</td>
+                    <td>Dauerhaft (bis zum Gerät-Zurücksetzen)</td>
+                    <td><span class="badge badge-required">Notwendig</span></td>
                 </tr>
             </tbody>
         </table></div>
 
         <h3>IndexedDB (lokale Datenbank)</h3>
         <p>
-            Für größere Datenmengen (z. B. umfangreiche Buchungshistorie) nutzt Stackr die
-            <strong style="color:var(--text);">IndexedDB</strong> des Browsers — eine strukturierte
-            lokale Datenbank, die ausschließlich auf deinem Gerät gespeichert wird und das Gerät
-            nicht verlässt — sofern du nicht den optionalen, Ende-zu-Ende-verschlüsselten Cloud-Sync
-            aktivierst. In diesem Fall wird ausschließlich unlesbares Chiffrat bei Upstash bzw. Supabase (jeweils Frankfurt, EU)
-            abgelegt; Details in der <a href="datenschutz.html">Datenschutzerklärung</a> (Ziffer 4).
+            Stackr nutzt die <strong style="color:var(--text);">IndexedDB</strong> des Browsers für eine
+            <strong style="color:var(--text);">Offline-Lesekopie</strong> deiner Buchhaltungsdaten und eine kurze
+            Warteschlange für Änderungen, damit die App bei kurzen Netzabbrüchen weiterläuft. Diese Daten sind
+            eine Kopie des Server-Stands bei Supabase (Frankfurt, EU). Sie bleiben nach dem Abmelden auf dem Gerät
+            (geschützt durch den Geräteschutz) und werden über <em>Konto → Gerät zurücksetzen</em> oder durch
+            Löschen der Websitedaten entfernt. Datenbanken: <code>oyi_maindata</code> (Offline-Kopie) und
+            <code>stackr_server_store</code> (Warteschlange); außerdem ggf. <code>oyi_autobackup</code> und
+            <code>oyi_fs_handles</code> für den Ordner-Backup-Modus. Details in der
+            <a href="datenschutz.html">Datenschutzerklärung</a> (Ziffern 2.3 und 4).
         </p>
         <p>Rechtsgrundlage für alle o. g. Technologien: § 25 Abs. 2 TDDDG (technisch notwendig).</p>
     </div>
@@ -268,8 +277,9 @@
             von unserem eigenen Server ausgeliefert. Beim Aufruf von Stackr entsteht dadurch
             <strong style="color:var(--text);">keine Verbindung zu Dritt-Servern</strong> —
             außer den an anderer Stelle genannten (Whop für Anmeldung und Zahlung, Vercel als
-            Hoster und für die Reichweitenmessung, bei aktiviertem Cloud-Sync Vercel Blob für
-            verschlüsselte Anhänge).
+            Hoster und für die Reichweitenmessung, Supabase für die Datenbank sowie je nach Betrieb
+            Upstash für Fehlerprotokolle und Alt-Sync/Sitzungs-Reste bzw. Vercel Blob für
+            Altanhänge).
         </p>
 
     </div>

@@ -26,8 +26,9 @@
     <h1>Allgemeine Geschäftsbedingungen</h1>
     <p class="subtitle">Nutzungsbedingungen für die Stackr-Buchhaltungssoftware</p>
     <p class="update-date">Stand: November 2026</p>
+    <!-- ⟦Am Livegang: Stand auf den Monat des Livegangs setzen UND AGB_STAND in js/utils.js gleichziehen (test/test-agb-zustimmung.js); das legt die AGB allen Nutzern erneut vor⟧ -->
 
-<nav class="legal-toc" aria-label="Inhaltsverzeichnis"><h2>Inhalt</h2><ol><li><a href="#abschnitt-1">§1 Geltungsbereich</a></li><li><a href="#abschnitt-2">§2 Leistungsbeschreibung</a></li><li><a href="#abschnitt-3">§3 Vertragsschluss &amp; Nutzerkonto</a></li><li><a href="#abschnitt-4">§4 Pro-Plan</a></li><li><a href="#abschnitt-5">§5 Zahlung</a></li><li><a href="#abschnitt-6">§6 Widerrufsrecht</a></li><li><a href="#abschnitt-7">§7 Datenspeicherung &amp; Kündigung</a></li><li><a href="#abschnitt-8">§8 Haftungsausschluss</a></li><li><a href="#abschnitt-9">§9 Änderungen der AGB</a></li><li><a href="#abschnitt-10">§10 Anwendbares Recht &amp; Gerichtsstand</a></li><li><a href="#empfehlungsprogramm">§11 Empfehlungsprogramm</a></li><li><a href="#academy-bonus">§12 Bonus für Käufer der Stackr Reseller Academy</a></li></ol></nav>
+<nav class="legal-toc" aria-label="Inhaltsverzeichnis"><h2>Inhalt</h2><ol><li><a href="#abschnitt-1">§1 Geltungsbereich</a></li><li><a href="#abschnitt-2">§2 Leistungsbeschreibung</a></li><li><a href="#abschnitt-3">§3 Vertragsschluss &amp; Nutzerkonto</a></li><li><a href="#abschnitt-4">§4 Pro-Plan</a></li><li><a href="#abschnitt-5">§5 Zahlung</a></li><li><a href="#abschnitt-6">§6 Widerrufsrecht</a></li><li><a href="#abschnitt-7">§7 Datenspeicherung, Export &amp; Kündigung</a></li><li><a href="#abschnitt-8">§8 Haftungsausschluss</a></li><li><a href="#abschnitt-9">§9 Änderungen der AGB</a></li><li><a href="#abschnitt-10">§10 Anwendbares Recht &amp; Gerichtsstand</a></li><li><a href="#empfehlungsprogramm">§11 Empfehlungsprogramm</a></li><li><a href="#academy-bonus">§12 Bonus für Käufer der Stackr Reseller Academy</a></li><li><a href="#anlage-avv">Anlage: Auftragsverarbeitung</a></li></ol></nav>
 
     <div class="highlight-box">
         <strong>Kurzfassung:</strong> Stackr ist eine Buchhaltungssoftware für Selbstständige und kleine Unternehmen.
@@ -63,10 +64,19 @@
             <li>Eigenbelege und Betriebsausgaben</li>
             <li>GbR-Verwaltung</li>
             <li>Akademie und Lern-Inhalte für Selbstständige</li>
+            <li>Speicherung der Daten auf Servern des Anbieters in Frankfurt am Main mit Zugriff von mehreren
+                Geräten und einer Offline-Lesekopie im Browser (§7)</li>
         </ul>
         <p>
             Der Anbieter behält sich vor, den Funktionsumfang jederzeit zu erweitern oder anzupassen.
-            Ein Rechtsanspruch auf bestimmte Features besteht nicht.
+            Ein Rechtsanspruch auf bestimmte Features besteht nicht. Wesentliche Änderungen der Leistung,
+            insbesondere des Speicherorts der Daten, teilt der Anbieter nach §9 mit.
+        </p>
+        <!-- ⟦Anwalt: §203 StGB – Variante A (Ausschluss, empfohlen) oder B (Verpflichtung in AVV Ziffer 13) waehlen⟧ -->
+        <p>
+            Stackr ist nicht dafür bestimmt, Daten zu verarbeiten, die einem Berufsgeheimnis nach § 203 StGB
+            unterliegen (z.&nbsp;B. Mandanten- oder Patientendaten von Steuerberatern, Rechtsanwälten oder
+            Ärzten). Der Nutzer erfasst solche Daten nicht in Stackr.
         </p>
         <p>
             <strong style="color:var(--text);">Wichtig:</strong> Stackr ist kein Ersatz für Steuerberatung.
@@ -219,23 +229,29 @@
     </div>
 
     <div class="section">
-        <h2 id="abschnitt-7">§7 Datenspeicherung &amp; Kündigung</h2>
+        <h2 id="abschnitt-7">§7 Datenspeicherung, Export &amp; Kündigung</h2>
         <p>
-            Buchhaltungsdaten werden standardmäßig ausschließlich lokal im Browser (localStorage/IndexedDB) auf dem
-            Gerät des Nutzers gespeichert und nicht an Server des Anbieters oder Dritter übertragen.
+            (1) Buchhaltungsdaten speichert der Anbieter auf Servern in der EU (Frankfurt am Main) bei
+            Auftragsverarbeitern. Die Daten sind transportverschlüsselt und auf dem Datenträger verschlüsselt,
+            aber nicht Ende-zu-Ende-verschlüsselt. Einzelheiten regelt die
+            <a href="datenschutz.html">Datenschutzerklärung</a> (Ziffern 2.3, 4 und 7).
         </p>
         <p>
-            Optional steht Pro-Nutzern ein <strong>Ende-zu-Ende-verschlüsselter Cloud-Sync</strong> zur Verfügung,
-            der ausdrücklich aktiviert werden muss (Opt-in). Dabei werden ausschließlich für den Anbieter unlesbare,
-            verschlüsselte Daten bei einem Auftragsverarbeiter in der EU (Frankfurt) gespeichert; der
-            Verschlüsselungsschlüssel verbleibt allein beim Nutzer. Geht der Wiederherstellungscode samt aller
-            Geräte verloren, sind die Cloud-Daten unwiederbringlich; der Anbieter kann ihn nicht zurücksetzen.
-            Einzelheiten regelt die <a href="datenschutz.html">Datenschutzerklärung</a> (Ziffer 4).
+            (2) Der Nutzer kann seine Daten jederzeit vollständig exportieren (CSV/XLSX, Gesamt-Export).
         </p>
         <p>
-            Nach Kündigung des Pro-Abonnements verbleiben die lokal gespeicherten Daten auf dem Gerät
-            des Nutzers und können jederzeit manuell gelöscht werden. Der Nutzer hat das Recht, seine
-            Daten jederzeit zu exportieren (CSV/XLSX-Export in der App).
+            (3) Nach Vertragsende bleiben die Daten 30 Tage nur lesend zum Export verfügbar und werden danach
+            gelöscht. Der Anbieter weist vor der Löschung per E-Mail darauf hin.
+        </p>
+        <p>
+            (4) Gesetzliche Aufbewahrungspflichten (insbesondere § 147 AO, § 14b UStG) treffen den Nutzer, nicht
+            den Anbieter. Der Nutzer sorgt selbst dafür, seine Daten vor der Löschung zu exportieren und für die
+            Dauer der Aufbewahrungsfrist lesbar aufzubewahren.
+        </p>
+        <p>
+            (5) Soweit der Nutzer in Stackr personenbezogene Daten Dritter erfasst (z.&nbsp;B. seiner Kunden),
+            verarbeitet der Anbieter diese in seinem Auftrag nach dem
+            <a href="#anlage-avv">Vertrag zur Auftragsverarbeitung (Anlage)</a>.
         </p>
         <p>
             Weitere Informationen zur Datenverarbeitung findest du in der
@@ -250,8 +266,11 @@
             erstellten Unterlagen. Stackr ist ein Hilfsmittel, kein zertifiziertes Buchhaltungssystem.
         </p>
         <p>
-            Der Anbieter haftet nicht für Datenverluste durch fehlerhafte Browser-Konfigurationen,
-            gelöschte Browserdaten oder Ausfälle von Drittanbietern (z. B. Whop).
+            Der Anbieter sichert die Datenbank täglich (Datenschutzerklärung Ziffer 4.1); zwischen zwei Sicherungen
+            können Änderungen bis zu einem Tag verloren gehen. Belegdateien sind nicht Teil der automatischen
+            Datenbanksicherung; der Nutzer sichert sie über den Export zusätzlich selbst. Für Ausfälle von
+            Drittanbietern (z.&nbsp;B. Whop) haftet der Anbieter nicht.
+            <!-- ⟦Anwalt: Haftungsbegrenzung fuer Serverbetrieb pruefen (§ 309 Nr. 7 BGB)⟧ -->
         </p>
         <p>
             Die Haftung für Vorsatz und grobe Fahrlässigkeit sowie für Schäden aus der Verletzung
@@ -269,6 +288,14 @@
             Widerspricht der Nutzer den geänderten AGB nicht innerhalb von 30 Tagen nach Zugang der
             Mitteilung, gelten die geänderten AGB als akzeptiert. Auf dieses Recht wird in der
             Änderungsmitteilung ausdrücklich hingewiesen.
+        </p>
+        <!-- ⟦Anwalt: Zustimmungsfiktion fuer wesentliche Leistungsaenderungen (BGH XI ZR 26/20) – der Umzug wird deshalb
+             zusaetzlich im Umzugsdialog aktiv bestaetigt; reicht das, oder entfaellt die Fiktion fuer den Livegang?⟧ -->
+        <p>
+            Widerspricht der Nutzer, kann jede Partei den Vertrag zum Inkrafttreten der Änderung kündigen; für
+            bereits bezahlte Zeiträume danach erstattet der Anbieter das Entgelt anteilig. Änderungen, die den
+            Kern der Leistung oder das Verhältnis von Leistung und Preis betreffen, werden nur mit ausdrücklicher
+            Zustimmung des Nutzers wirksam.
         </p>
     </div>
 
@@ -388,6 +415,126 @@
             Im Übrigen gelten für die Nutzung von Stackr diese AGB. Die Bestellung läuft über Whop; Whop ist nicht
             Vertragspartner des Nutzers.
         </p>
+    </div>
+
+    <!-- ⟦ENTWURF – Anwalt-Freigabe ausstehend; Platzhalter ⟦…⟧ vor Livegang fuellen⟧ -->
+    <div class="section">
+        <h2 id="anlage-avv">Anlage: Vertrag zur Auftragsverarbeitung (Art. 28 DSGVO)</h2>
+        <p>
+            Diese Anlage gilt, soweit der Anbieter für den Nutzer personenbezogene Daten in dessen Auftrag
+            verarbeitet. Sie wird mit den AGB geschlossen (Textform, Art. 28 Abs. 9 DSGVO) und geht ihnen bei
+            Widersprüchen vor.
+        </p>
+        <p>
+            <strong>1. Gegenstand und Dauer.</strong> Der Anbieter (Jonathan Reck, Secondlife Vintage,
+            „Auftragsverarbeiter“) verarbeitet für den Nutzer („Verantwortlicher“) personenbezogene Daten, die der
+            Nutzer in Stackr erfasst oder über Importe (z.&nbsp;B. Shopify) einspielt. Die Dauer entspricht der
+            Laufzeit des Nutzungsvertrags; Ziffer 9 regelt die Zeit danach.
+        </p>
+        <p>
+            <strong>2. Art und Zweck.</strong> Speichern, Abrufen, Berechnen, Ausgeben und Exportieren der
+            Buchhaltungsdaten des Nutzers, Bereitstellen der Importe und des vom Nutzer freigegebenen
+            Steuerberater-Lesezugriffs sowie Datensicherung, Fehlerbehebung und Support. Nicht erfasst sind
+            Webhooks, die der Nutzer selbst einrichtet: Sie senden direkt aus seinem Browser an das von ihm
+            gewählte Ziel.
+        </p>
+        <p>
+            <strong>3. Datenkategorien und Betroffene.</strong> Kunden, Lieferanten, Geschäftspartner und
+            Beschäftigte des Nutzers: Name, Firma, Anschrift, E-Mail, Steuernummer und
+            Umsatzsteuer-Identifikationsnummer, Rechnungs-, Leistungs- und Zahlungsangaben, Bankverbindung,
+            Bestellbezug (beim Shopify-Import nur Bestellnummer, Beträge, Artikel und Ländercode, keine
+            Käuferidentität) und Belege. Besondere Kategorien nach Art. 9 DSGVO erfasst der Nutzer nicht.
+        </p>
+        <p>
+            <strong>4. Weisungen.</strong> Der Auftragsverarbeiter verarbeitet die Daten nur auf dokumentierte
+            Weisung des Nutzers, auch bei einer Übermittlung in ein Drittland; die Bedienung der App und
+            Support-Anfragen in Textform gelten als Weisung. Ausgenommen sind gesetzliche Pflichten; diese teilt
+            der Auftragsverarbeiter vorher mit, soweit das Gesetz es nicht verbietet. Hält er eine Weisung für
+            rechtswidrig, weist er den Nutzer unverzüglich darauf hin (Art. 28 Abs. 3 Unterabs. 2 DSGVO).
+        </p>
+        <p>
+            <strong>5. Vertraulichkeit.</strong> Zur Verarbeitung befugte Personen sind zur Vertraulichkeit
+            verpflichtet oder unterliegen einer gesetzlichen Verschwiegenheitspflicht.
+        </p>
+        <p>
+            <strong>6. Sicherheit (Art. 32 DSGVO).</strong> TLS beim Transport; Verschlüsselung der Datenträger
+            beim Speicheranbieter (AES-256); Mandantentrennung mit zeilenbasierter Zugriffssteuerung; Zugriff auf
+            die Datenbank nur über die Server-Funktionen des Dienstes; zusätzliche Verschlüsselung von
+            Zugangs-Token; hash-verkettetes Änderungsprotokoll; Zugriff des Auftragsverarbeiters auf Inhalte nur
+            zur Fehlerbehebung oder auf Anfrage des Nutzers; tägliche Sicherung der Datenbank (Aufbewahrung
+            7 Tage, ohne gesonderte Belegsicherung); Löschfristen mit täglichem Lauf. Der Auftragsverarbeiter
+            passt die Maßnahmen dem Stand der Technik an, ohne das Schutzniveau zu senken.
+            <!-- ⟦P9: ein gesondertes Protokoll fuer DB-Admin-Zugriffe auf Inhalte gibt es noch nicht – bauen oder Satz anpassen⟧ -->
+        </p>
+        <p id="avv-unterauftrag">
+            <strong>7. Unterauftragsverarbeiter.</strong> Der Nutzer genehmigt die folgenden
+            Unterauftragsverarbeiter:
+        </p>
+        <div class="legal-table" role="region" aria-label="Unterauftragsverarbeiter" tabindex="0"><table class="cookie-table">
+            <thead>
+                <tr><th>Anbieter</th><th>Leistung</th><th>Ort der Verarbeitung</th><th>Drittlandgrundlage</th></tr>
+            </thead>
+            <tbody>
+                <tr><td>Supabase, Inc., USA</td><td>Datenbank, Datensicherung (Rechenzentrum von Amazon Web Services) sowie je nach Konfiguration verschlüsselter Alt-Anhangsspeicher (Bucket <code>attachments</code>)</td><td>Frankfurt am Main (EU)</td><td>EU-Standardvertragsklauseln</td></tr>
+                <tr><td>Vercel Inc., USA</td><td>Hosting und Server-Funktionen; verschlüsselte Altanhänge (Vercel Blob) bis zur Abschaltung des Alt-Syncs</td><td>Frankfurt am Main (EU)</td><td>EU-US Data Privacy Framework, hilfsweise Standardvertragsklauseln</td></tr>
+                <tr><td>Upstash, Inc., USA</td><td>Fehlerprotokolle (30 Tage), Rate-Limit-Zähler sowie bis zur Umstellung/Löschung verschlüsselte Alt-Sync-Daten</td><td>Frankfurt am Main (EU)</td><td>EU-US Data Privacy Framework, hilfsweise Standardvertragsklauseln</td></tr>
+                <tr><td>Celonis SE (Make.com), Deutschland</td><td>Versand von E-Mails und Betriebsmeldungen; Daten des Nutzers nur, soweit sie in einer Fehlermeldung enthalten sind</td><td>EU</td><td>⟦keine; Unterauftragsverarbeiter von Celonis prüfen⟧</td></tr>
+            </tbody>
+        </table></div>
+        <p>
+            Weitere Unterauftragsverarbeiter von Supabase nennt
+            <a href="https://supabase.com/legal/subprocessors" target="_blank" rel="noopener">supabase.com/legal/subprocessors</a>.
+            Der Auftragsverarbeiter legt jedem Unterauftragsverarbeiter vertraglich dieselben
+            Datenschutzpflichten auf wie in dieser Anlage und haftet für ihn (Art. 28 Abs. 4 DSGVO).
+            Keine Unterauftragsverarbeiter sind: Whop (eigenständig Verantwortlicher für Anmeldung und Zahlung,
+            erhält keine Buchhaltungsdaten), der Steuerberater, dem der Nutzer Zugriff gibt (Empfänger auf
+            Weisung des Nutzers), sowie Shopify und Webhook-Ziele des Nutzers.
+        </p>
+        <p>
+            <strong>Änderungen</strong> kündigt der Auftragsverarbeiter mindestens ⟦30⟧ Tage vorher per E-Mail
+            und durch Aktualisierung dieser Liste an. Der Nutzer kann binnen ⟦14⟧ Tagen nach Zugang aus
+            datenschutzrechtlichem Grund widersprechen. Einigen sich die Parteien nicht, kann der Nutzer den
+            Vertrag zum Zeitpunkt des Wechsels kündigen; bereits bezahltes Entgelt für die Zeit danach wird
+            anteilig erstattet.
+            <!-- ⟦Anwalt: Eilfall (Ausfall/Sicherheitsvorfall eines Anbieters) mit kuerzerer Frist zulassen?⟧ -->
+        </p>
+        <p>
+            <strong>8. Ort der Verarbeitung.</strong> Die Daten werden in der EU (Frankfurt am Main) gespeichert
+            und verarbeitet. Weil die Unterauftragsverarbeiter außer Celonis Gesellschaften mit Sitz in den USA
+            sind, ist ein Zugriff aus den USA nicht ausgeschlossen; er ist durch die in Ziffer 7 genannten
+            Garantien abgesichert (Art. 44 ff. DSGVO).
+        </p>
+        <p>
+            <strong>9. Löschung und Rückgabe.</strong> Während der Laufzeit und 30 Tage nach Vertragsende kann der
+            Nutzer seine Daten vollständig exportieren (Rückgabe); danach löscht der Auftragsverarbeiter sie,
+            nachdem er den Nutzer per E-Mail darauf hingewiesen hat. Sicherungen verfallen spätestens 7 Tage
+            später. Bestehen bleibt nur das inhaltsbereinigte Hash-Ketten-Gerüst des Änderungsprotokolls nach
+            Ziffer 6.1 der Datenschutzerklärung (Prüfwerte ohne Buchhaltungsinhalte), das dem Nachweis der
+            Unveränderbarkeit für den Nutzer dient, bis zum Ende der gesetzlichen Frist. Auf Anfrage bestätigt
+            der Auftragsverarbeiter die Löschung in Textform. Gesetzliche Aufbewahrungspflichten (§ 147 AO,
+            § 14b UStG) obliegen dem Nutzer.
+        </p>
+        <p>
+            <strong>10. Unterstützung.</strong> Der Auftragsverarbeiter unterstützt den Nutzer bei
+            Betroffenenanfragen (Art. 15–22 DSGVO) und leitet an ihn gerichtete Anfragen weiter, ohne sie selbst
+            zu beantworten. Verletzungen des Schutzes personenbezogener Daten meldet er dem Nutzer ohne
+            unangemessene Verzögerung, spätestens innerhalb von 48 Stunden nach Kenntnis, mit den Angaben nach
+            Art. 33 Abs. 3 DSGVO, soweit bekannt. Er unterstützt außerdem bei Datenschutz-Folgenabschätzungen,
+            vorherigen Konsultationen (Art. 35, 36 DSGVO) und Anfragen von Aufsichtsbehörden.
+        </p>
+        <p>
+            <strong>11. Nachweise und Kontrolle.</strong> Der Auftragsverarbeiter stellt dem Nutzer auf Anfrage
+            die Informationen zur Verfügung, die zum Nachweis der Pflichten aus Art. 28 DSGVO nötig sind,
+            insbesondere eine aktuelle Beschreibung der Maßnahmen nach Ziffer 6. Prüfungen, auch durch einen vom
+            Nutzer beauftragten, zur Verschwiegenheit verpflichteten Prüfer, sind ⟦nach Voranmeldung von
+            mindestens 14 Tagen, höchstens einmal jährlich, während der Geschäftszeiten⟧ möglich; bei
+            Unterauftragsverarbeitern genügen deren Prüfberichte.
+        </p>
+        <p>
+            <strong>12. Haftung.</strong> Für die Haftung gilt Art. 82 DSGVO; im Übrigen §8 der AGB.
+            <!-- ⟦Anwalt: Haftungsbegrenzung im AVV zulaessig bzw. gewuenscht?⟧ -->
+        </p>
+        <!-- ⟦13. Berufsgeheimnis: nur falls Anwalt Variante B (statt §2-Ausschluss) waehlt⟧ -->
     </div>
 
 </main>

@@ -6,7 +6,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; script-src 'none'; style-src 'self' 'unsafe-inline'; style-src-elem 'self'; style-src-attr 'unsafe-inline'; font-src 'self'; img-src 'self'; connect-src 'none'; frame-src 'none';">
 <link rel="icon" href="assets/stackr-concepts/raute-facette.svg" type="image/svg+xml">
 <title>Datenschutzerklärung – stackr</title>
-<meta name="description" content="Datenschutzerklärung von stackr: welche Daten verarbeitet werden, lokale Speicherung, verschlüsselter Cloud-Sync, Whop-Login und deine Rechte.">
+<meta name="description" content="Datenschutzerklärung von stackr: welche Daten verarbeitet werden, Speicherung in Frankfurt, Auftragsverarbeitung, Whop-Login und deine Rechte.">
 <link rel="canonical" href="https://getstackr.de/datenschutz.html">
 <link rel="stylesheet" href="css/legal.css">
 </head>
@@ -25,14 +25,15 @@
 
     <h1>Datenschutzerklärung</h1>
     <p class="subtitle">Informationen zum Umgang mit deinen personenbezogenen Daten</p>
-    <p class="update-date">Stand: Oktober 2026</p>
+    <p class="update-date">Stand: ⟦Datum Livegang⟧</p>
 
-<nav class="legal-toc" aria-label="Inhaltsverzeichnis"><h2>Inhalt</h2><ol><li><a href="#abschnitt-1">1. Verantwortlicher</a></li><li><a href="#abschnitt-2">2. Welche Daten wir erheben</a></li><li><a href="#abschnitt-3">3. Cookies &amp; lokale Speicherung</a></li><li><a href="#abschnitt-4">4. Datenspeicherung &amp; optionaler Cloud-Sync</a></li><li><a href="#abschnitt-5">5. Login &amp; Zahlungsabwicklung (Whop)</a></li><li><a href="#abschnitt-6">6. Deine Rechte</a></li><li><a href="#abschnitt-7">6.1 Was bei einer Löschung bestehen bleibt</a></li><li><a href="#abschnitt-8">7. Auftragsverarbeitung (AVV)</a></li><li><a href="#abschnitt-9">8. Speicherdauer &amp; Löschung</a></li><li><a href="#abschnitt-10">9. Änderungen dieser Erklärung</a></li></ol></nav>
+<nav class="legal-toc" aria-label="Inhaltsverzeichnis"><h2>Inhalt</h2><ol><li><a href="#abschnitt-1">1. Verantwortlicher</a></li><li><a href="#abschnitt-2">2. Welche Daten wir erheben</a></li><li><a href="#abschnitt-3">3. Cookies &amp; lokale Speicherung</a></li><li><a href="#abschnitt-4">4. Datenspeicherung auf unseren Servern</a></li><li><a href="#abschnitt-5">5. Login &amp; Zahlungsabwicklung (Whop)</a></li><li><a href="#abschnitt-6">6. Deine Rechte</a></li><li><a href="#abschnitt-7">6.1 Was bei einer Löschung bestehen bleibt</a></li><li><a href="#abschnitt-8">7. Auftragsverarbeitung (AVV)</a></li><li><a href="#abschnitt-9">8. Speicherdauer &amp; Löschung</a></li><li><a href="#abschnitt-10">9. Änderungen dieser Erklärung</a></li></ol></nav>
 
     <div class="highlight-box">
         <strong>Kurz zusammengefasst:</strong> Wir speichern nur was nötig ist.
-        Deine Buchhaltungsdaten bleiben lokal auf deinem Gerät (Browser-Speicher) und werden nicht
-        an uns übertragen. Für Login und Zahlung nutzen wir Whop. Wir tracken dich nicht.
+        Deine Buchhaltungsdaten speichern wir auf unseren Servern in Frankfurt am Main (EU); sie sind
+        transport- und datenträgerverschlüsselt, aber nicht Ende-zu-Ende-verschlüsselt. Für Login und
+        Zahlung nutzen wir Whop. Wir tracken dich nicht.
     </div>
 
     <!-- ── 1. Verantwortlicher ── -->
@@ -80,9 +81,8 @@
             jeweils abgeleitet aus dem Seitenaufruf. <strong>Nach Angaben des Anbieters arbeitet der
             Dienst ohne Cookies</strong> und legt keine dauerhafte Kennung auf deinem Gerät ab; es
             wird kein geräteübergreifendes Nutzungsprofil gebildet, und es findet keine Werbung oder
-            Weitergabe zu Werbezwecken statt. Deine Buchhaltungsdaten sind davon nicht berührt — sie
-            verlassen dein Gerät nur bei aktiviertem Cloud-Sync und dann ausschließlich verschlüsselt
-            (Ziffer 4).
+            Weitergabe zu Werbezwecken statt. Deine Buchhaltungsdaten sind davon nicht berührt
+            (Ziffer 2.3).
         </p>
         <p>
             Rechtsgrundlage: <strong>Art. 6 Abs. 1 lit. a DSGVO</strong> (Einwilligung), für den
@@ -107,20 +107,22 @@
 
         <h3>2.3 Buchhaltungsdaten</h3>
         <p>
-            Deine eingegebenen Buchhaltungsdaten (Einnahmen, Ausgaben, Rechnungen etc.)
-            werden standardmäßig ausschließlich lokal auf deinem Gerät gespeichert (localStorage/IndexedDB des
-            Browsers). Sie verlassen dein Gerät nicht und sind nur für dich zugänglich. Eine
-            Übermittlung an Server des Anbieters oder Dritter findet nicht statt — <strong>es sei denn, du
-            aktivierst ausdrücklich den optionalen Cloud-Sync</strong> (siehe Ziffer 4). In diesem Fall werden
-            ausschließlich Ende-zu-Ende-verschlüsselte, für uns und den Anbieter unlesbare Daten übertragen.
+            Deine Buchhaltungsdaten (Einnahmen, Ausgaben, Rechnungen, Belege, Lager, Protokoll)
+            speichern wir auf unseren Servern bei <strong>Supabase</strong> (Supabase, Inc.) in Frankfurt
+            am Main (EU), damit du von mehreren Geräten darauf zugreifen, Integrationen nutzen und deinem
+            Steuerberater Zugriff geben kannst. Die Daten sind dort transportverschlüsselt (TLS) und auf
+            dem Datenträger verschlüsselt gespeichert<!-- AES-256 at rest laut supabase.com/security, geprueft 2026-10-29 -->,
+            aber <strong>nicht Ende-zu-Ende-verschlüsselt</strong>: Wir können sie technisch einsehen. Wir
+            tun das nur, soweit es für Betrieb, Fehlerbehebung oder auf deine Anfrage (Support) nötig ist.
+            Eine Kopie bleibt als Offline-Lesekopie in deinem Browser (Ziffer 3).
         </p>
         <p>
             Zu den Buchhaltungsdaten zählen auch die von dir hinterlegten <strong>Daten deiner eigenen
             Kunden</strong> (z.B. Firma, Ansprechpartner, Anschrift, USt-IdNr.) — soweit du Rechnungen,
-            Eigenbelege oder das OSS-Modul nutzt. Diese unterliegen denselben Regeln: lokale Speicherung,
-            Übertragung nur bei aktiviertem Cloud-Sync und dann ebenfalls Ende-zu-Ende-verschlüsselt.
-            Als Nutzer bist du für diese Daten deiner Kunden gegenüber selbst datenschutzrechtlich
-            verantwortlich (Art. 4 Nr. 7 DSGVO); Stackr fungiert insoweit lediglich als technisches Werkzeug.
+            Eigenbelege oder das OSS-Modul nutzt. Für diese Daten bist du gegenüber deinen Kunden
+            datenschutzrechtlich verantwortlich (Art. 4 Nr. 7 DSGVO); wir verarbeiten sie <strong>in deinem
+            Auftrag</strong> (Art. 28 DSGVO). Der Auftragsverarbeitungsvertrag ist Bestandteil der
+            <a href="agb.html#anlage-avv">AGB (Anlage)</a>.
         </p>
         <p>Rechtsgrundlage: Art. 6 Abs. 1 lit. b DSGVO.</p>
         <h3>2.4 Fehlerprotokolle</h3>
@@ -185,15 +187,13 @@
         </ul>
         <p>
             Darüber hinaus nutzt die App <strong>IndexedDB</strong> und <strong>localStorage</strong>
-            des Browsers zur lokalen Speicherung deiner Buchhaltungsdaten.
-            Diese Daten verlassen deinen Browser nicht, sofern du den optionalen Cloud-Sync
-            (Ziffer 4) nicht aktivierst.
-        </p>
-        <p>
-            Aktivierst du den Cloud-Sync, werden zusätzlich folgende Schlüssel lokal gespeichert:
-            <strong>oyi_sync_enabled</strong> (Status), <strong>oyi_sync_key_…</strong> (dein geheimer
-            Verschlüsselungsschlüssel — bleibt ausschließlich auf deinem Gerät) und
-            <strong>oyi_device_id</strong> (geräteinterne Kennung für die Zusammenführung).
+            des Browsers für eine <strong>Offline-Lesekopie</strong> deiner Buchhaltungsdaten (Datenbank
+            <code>oyi_maindata</code>) und eine Warteschlange für Änderungen (Datenbank
+            <code>stackr_server_store</code>), damit die App bei kurzen Netzabbrüchen weiterläuft. Diese
+            Daten sind eine Kopie des Server-Stands (Ziffer 2.3). Sie bleiben nach dem Abmelden auf dem Gerät,
+            geschützt durch den Geräteschutz (oben), und werden über <em>Konto → Gerät zurücksetzen</em> oder
+            durch Löschen der Websitedaten im Browser entfernt. Die Schlüsselnamen nennt die
+            <a href="cookies.html">Cookie-Richtlinie</a>.
         </p>
         <p>
             Zusätzlich speichert die App bei technischen Fehlern automatisch ein
@@ -211,61 +211,48 @@
         <p>Wir setzen <strong>keine</strong> Tracking-, Analyse- oder Werbe-Cookies ein.</p>
     </div>
 
-    <!-- ── 4. Lokale Datenspeicherung ── -->
+    <!-- ── 4. Datenspeicherung auf unseren Servern ── -->
     <div class="section">
-        <h2 id="abschnitt-4">4. Datenspeicherung &amp; optionaler Cloud-Sync</h2>
-        <p>
-            Stackr ist eine Local-First-Anwendung. Deine Buchhaltungsdaten werden standardmäßig ausschließlich
-            im Speicher deines Browsers (localStorage und IndexedDB) auf deinem eigenen Gerät
-            abgelegt und nicht an Server des Anbieters oder Dritter übertragen.
-        </p>
-        <p>
-            Für die Sicherung deiner Daten bist du selbst verantwortlich (Export/Backup in der App).
-            Beim Löschen der Browserdaten gehen lokal gespeicherte Daten verloren.
-        </p>
+        <h2 id="abschnitt-4">4. Datenspeicherung auf unseren Servern</h2>
 
-        <h3>4.1 Optionaler Cloud-Sync (Ende-zu-Ende-verschlüsselt)</h3>
-        <p>
-            Als Pro-Funktion kannst du einen <strong>optionalen Cloud-Sync</strong> aktivieren, der deine Daten
-            zwischen mehreren Geräten abgleicht. Dieser ist <strong>standardmäßig deaktiviert</strong> und wird
-            nur nach deiner ausdrücklichen Aktivierung (Opt-in) wirksam. Solange du ihn nicht aktivierst, bleiben
-            alle Aussagen zur rein lokalen Speicherung unverändert gültig.
-        </p>
+        <h3>4.1 Speicherort, Zugriff und Sicherung</h3>
         <ul>
             <li>
-                <strong>Echte Ende-zu-Ende-Verschlüsselung:</strong> Beim Aktivieren erzeugt Stackr auf deinem Gerät
-                einen geheimen 256-Bit-Schlüssel (AES-GCM). Dieser Schlüssel bleibt <strong>ausschließlich auf deinen
-                Geräten</strong> und wird niemals hochgeladen. Hochgeladen wird nur das damit verschlüsselte Chiffrat.
-            </li>
-            <li>
-                <strong>Was gespeichert wird:</strong> Auf dem Sync-Server liegt ausschließlich unlesbares Chiffrat
-                nebst technischen Metadaten (Versionsnummer, Zeitstempel, Geräte-Kennung). Weder wir noch der Anbieter
-                können diese Daten entschlüsseln oder einsehen.
-            </li>
-            <li>
-                <strong>Wo gespeichert wird:</strong> Die verschlüsselten Daten werden in der Region
-                <strong>Frankfurt am Main (EU, eu-central-1)</strong> gespeichert. Wir ziehen den Speicher derzeit
-                von <strong>Upstash</strong> (Upstash, Inc.) zu <strong>Supabase</strong> (Supabase, Inc.) um; während
-                des Umzugs liegt dasselbe Chiffrat bei beiden Anbietern, jeweils in Frankfurt. Nach Abschluss des
-                Umzugs werden die Daten bei Upstash gelöscht. Der
-                Transport erfolgt ausschließlich über eine von uns betriebene, abgesicherte Serverless-Funktion
-                (Vercel) auf <a href="https://getstackr.de">getstackr.de</a> bzw. der bisherigen Adresse
+                <strong>Wo gespeichert wird:</strong> Deine Buchhaltungsdaten und Belegdaten liegen in einer
+                Datenbank bei <strong>Supabase</strong> (Supabase, Inc.) in der Region
+                <strong>Frankfurt am Main (EU, eu-central-1)</strong>, in einem Rechenzentrum von Amazon
+                Web Services. Sie erreichen die Datenbank über Server-Funktionen bei <strong>Vercel</strong>
+                (Vercel Inc.), die ebenfalls in Frankfurt am Main laufen, auf
+                <a href="https://getstackr.de">getstackr.de</a> bzw. der bisherigen Adresse
                 <a href="https://track-your-income-app.vercel.app">track-your-income-app.vercel.app</a>.
-                Große Anhänge (z.B. Belegfotos, Rechnungslogos) werden vor dem Hochladen ebenfalls auf deinem Gerät
-                verschlüsselt und als eigene Datei bei <strong>Vercel Blob</strong> (Vercel Inc.) in der Region
-                Frankfurt am Main (EU) abgelegt. Abrufbar
-                sind sie nur über einen nicht erratbaren Link; der Inhalt bleibt auch dort unlesbares Chiffrat. Beim
-                Abruf verbindet sich dein Browser direkt mit Vercel Blob, dabei wird deine IP-Adresse übermittelt.
+                Ausgelagerte verschlüsselte Altanhänge liegen je nach Betriebskonfiguration bei
+                <strong>Vercel Blob</strong> oder im privaten Speicher-Bucket <code>attachments</code> von Supabase
+                (jeweils Frankfurt).
             </li>
             <li>
-                <strong>Wiederherstellungscode:</strong> Der Schlüssel wird dir als Wiederherstellungscode angezeigt.
-                Er ist der einzige Weg, die verschlüsselten Cloud-Daten zu lesen. Geht er samt aller Geräte verloren,
-                sind die Cloud-Daten unwiederbringlich — wir können ihn weder einsehen noch zurücksetzen.
+                <strong>Wer zugreifen kann:</strong> Jede Firma ist in der Datenbank von allen anderen getrennt
+                (zeilenbasierte Zugriffssteuerung). Lesen und ändern kannst du; dein Steuerberater nur, wenn du
+                ihn freigibst (Ziffer 4.3). Wir als Betreiber sehen Inhalte nur, soweit es für Betrieb,
+                Fehlerbehebung oder auf deine Anfrage nötig ist. <!-- ⟦P9: gesondertes Zugriffsprotokoll für DB-Admin-Zugriffe noch offen⟧ -->
+            </li>
+            <li>
+                <strong>Datensicherung:</strong> Wir sichern die Datenbank täglich; Sicherungen werden nach
+                7 Tagen überschrieben. Eine Sicherung zu einem beliebigen Zeitpunkt dazwischen gibt es nicht, im
+                Ernstfall können daher Änderungen bis zu einem Tag verloren gehen. Ausgelagerte Belegdateien in
+                externen Objektspeichern sind nicht Teil dieser Datenbanksicherung. Zusätzlich kannst du deine Daten
+                jederzeit vollständig exportieren.
+            </li>
+            <li>
+                <strong>Bisheriger Cloud-Sync:</strong> Hattest du den früheren, Ende-zu-Ende-verschlüsselten
+                Cloud-Sync aktiviert, löschen wir den alten verschlüsselten Stand bei <strong>Upstash</strong>
+                (Upstash, Inc.) und Supabase 30 Tage nach deinem Umzug auf serverführende Haltung, ebenso
+                verschlüsselte Altanhänge. Ziehst du nicht um, löschen wir ihn zum Stichtag ⟦Datum, 6 Monate nach Livegang⟧;
+                vier Wochen vorher erinnern wir dich per E-Mail.
             </li>
         </ul>
         <p>
-            Rechtsgrundlage: Art. 6 Abs. 1 lit. b DSGVO (Vertragserfüllung) bzw. Art. 6 Abs. 1 lit. a DSGVO
-            (deine Einwilligung durch Aktivierung). Zur Auftragsverarbeitung siehe Ziffer 7.
+            Rechtsgrundlage: Art. 6 Abs. 1 lit. b DSGVO (Vertragserfüllung). Zur Auftragsverarbeitung siehe
+            Ziffer 7.
         </p>
 
         <h3>4.2 Optionale Webhooks (z.B. Make.com)</h3>
@@ -274,25 +261,26 @@
             Ereignissen (neue Einnahme, neue Rechnung, neuer Eigenbeleg) automatisch die betroffenen Daten sendet
             — inklusive personenbezogener Angaben, die darin enthalten sind (z.B. Kundenname, Betrag, Rechnungsdaten).
             Diese Funktion ist <strong>standardmäßig deaktiviert</strong> und wird nur aktiv, wenn du selbst eine
-            URL hinterlegst. Anders als beim Cloud-Sync (Ziffer 4.1) wird der Inhalt hierbei <strong>unverschlüsselt
-            im Klartext</strong> direkt aus deinem Browser an die von dir eingetragene URL übertragen — Stackr
-            selbst sieht diese Übertragung nicht und kann sie nicht protokollieren oder absichern. Trägst du eine
-            URL bei einem Drittanbieter außerhalb der EU/des EWR ein, kann darin ein Drittlandtransfer liegen, für
-            den <strong>du selbst als datenschutzrechtlich Verantwortlicher</strong> gegenüber deinen Kunden
-            verantwortlich bist (z.B. für eine eigene Auftragsverarbeitungsvereinbarung mit dem Webhook-Anbieter).
-            Nutze diese Funktion nur mit vertrauenswürdigen, von dir selbst geprüften Zielen.
+            URL hinterlegst. Der Inhalt wird hierbei <strong>im Klartext</strong> direkt aus deinem Browser an die
+            von dir eingetragene URL übertragen — Stackr selbst sieht diese Übertragung nicht und kann sie nicht
+            protokollieren oder absichern. Trägst du eine URL bei einem Drittanbieter außerhalb der EU/des EWR ein,
+            kann darin ein Drittlandtransfer liegen, für den <strong>du selbst als datenschutzrechtlich Verantwortlicher</strong>
+            gegenüber deinen Kunden verantwortlich bist (z.B. für eine eigene Auftragsverarbeitungsvereinbarung mit
+            dem Webhook-Anbieter). Nutze diese Funktion nur mit vertrauenswürdigen, von dir selbst geprüften Zielen.
         </p>
 
         <h3>4.3 Steuerberater-Freigabe (optional)</h3>
         <p>
-            Wenn du einem Steuerberater Lesezugriff auf deine Daten gewährst, werden dazu dein öffentlicher
-            Schlüssel (Public Key) und der Freigabe-Status (Grant) serverseitig bei Upstash und Supabase
-            (jeweils Frankfurt, siehe Ziffer 4.1) gespeichert sowie — bei jeder API-Anfrage zum Schutz vor
-            Missbrauch — deine IP-Adresse kurzzeitig (Rate-Limit-Zähler, 60 Sekunden) bei Upstash
-            verarbeitet. Der Steuerberater erhält ausschließlich Lesezugriff auf einen mit seinem eigenen
-            Schlüssel entschlüsselbaren Datenauszug; ohne aktive Freigabe hat er keinen Zugriff.
-            Rechtsgrundlage: Art. 6 Abs. 1 lit. a DSGVO (Einwilligung durch Aktivierung) bzw. lit. f (berechtigtes
-            Interesse an Missbrauchsschutz bei der IP-Verarbeitung).
+            Wenn du einem Steuerberater Zugang gibst, speichern wir bei Supabase (Frankfurt, Ziffer 4.1), wem du
+            ihn über einen Einladungscode gegeben hast und seit wann (einschließlich Widerrufshistorie). Der
+            Steuerberater kann deine Buchhaltungsdaten und das Prüfprotokoll dann <strong>im Klartext lesen</strong>,
+            aber nicht ändern; widerrufst du die Freigabe, endet sein Zugriff sofort. Was er mit den gelesenen Daten
+            tut, verantwortet er selbst (eigener Verantwortlicher, Art. 4 Nr. 7 DSGVO).
+            <!-- ⟦Anwalt: Rolle StB als eigener Verantwortlicher bestaetigen⟧ -->
+            Zum Schutz vor Missbrauch begrenzen wir außerdem die Einlöseversuche und Anfragen je Nutzer und IP-Adresse
+            (kurzzeitiger Rate-Limit-Zähler, nach 60 Sekunden bzw. 10 Minuten automatisch gelöscht).
+            Rechtsgrundlage: Art. 6 Abs. 1 lit. b DSGVO (die Freigabe ist Teil der von dir gewählten Leistung)
+            bzw. lit. f (berechtigtes Interesse an Missbrauchsschutz bei der IP-Verarbeitung).
         </p>
 
         <h3>4.4 Belegerkennung („Beleg auslesen“)</h3>
@@ -315,6 +303,25 @@
             übernommen wird nur, was du selbst anklickst. Eine Verarbeitung personenbezogener Daten
             durch uns findet dabei nicht statt.
         </p>
+
+        <h3>4.5 Shopify-Anbindung (optional)</h3>
+        <p>
+            Verbindest du deinen Shopify-Shop, erhalten wir nach deiner Freigabe in Shopify ein Zugriffsrecht,
+            um Bestellungen und Auszahlungen zu lesen (<code>read_orders</code>,
+            <code>read_shopify_payments_payouts</code>). Wir speichern je Bestellung nur Bestellnummer, Datum,
+            Beträge, Artikel, Zahlungsart und das Land der Liefer- bzw. Rechnungsadresse, <strong>nicht</strong>
+            Namen, E-Mail-Adressen oder Anschriften deiner Käufer. Shopify übermittelt uns bei neuen Bestellungen
+            eine Benachrichtigung, die solche Angaben enthält; wir werten sie nur zur Prüfung der Echtheit aus und
+            speichern sie nicht. Das Zugriffsrecht speichern wir verschlüsselt bei Supabase (Frankfurt).
+            Hinsichtlich der Käuferdaten handeln wir in deinem Auftrag (Ziffer 7).
+        </p>
+        <p>
+            Deinstallierst du die App, löschen wir das Zugriffsrecht sofort. Die übernommenen Bestelldaten
+            löschen wir, sobald Shopify uns die Löschung des Shops meldet (laut Shopify 48 Stunden nach der
+            Deinstallation); bereits verbuchte Bestellungen löschen wir 90 Tage nach der Verbuchung aus dem
+            Eingang, die Buchung selbst bleibt Teil deiner Buchhaltung.
+            Rechtsgrundlage: Art. 6 Abs. 1 lit. b DSGVO.
+        </p>
     </div>
 
     <!-- ── 5. Login & Zahlung (Whop) ── -->
@@ -325,7 +332,7 @@
             Zahlungsabwicklung erfolgen über <strong>Whop</strong> (Whop Inc., USA).
             Beim Login über Whop (OAuth 2.1) werden deine E-Mail-Adresse und Profildaten verarbeitet.
             Whop wickelt die Zahlung ab; Zahlungsdaten (z. B. Kreditkarte) werden
-            direkt an Whop übermittelt. Wir haben keinen Zugriff auf deine Zahlungsdaten.
+            direkt an Whop übermittelt. Vollständige Karten- oder Kontodaten erhalten wir nicht.
         </p>
         <p>
             Whop entscheidet eigenständig über Zwecke und Mittel der bei Anmeldung und Zahlung
@@ -344,15 +351,31 @@
             <a href="https://whop.com/privacy/" target="_blank" rel="noopener">whop.com/privacy</a>
         </p>
         <p>Rechtsgrundlage: Art. 6 Abs. 1 lit. b DSGVO.</p>
+        <p id="kundenverwaltung">
+            <strong>Kundenverwaltung:</strong> Für die Betreuung unserer Kundinnen und Kunden übernehmen wir
+            von Whop deine Whop-Kennung, E-Mail-Adresse, deinen Namen und Benutzernamen, Tarif, Status und
+            Beginn deiner Mitgliedschaft sowie zu deinen Zahlungen Betrag, Währung, Status, Erstattungen,
+            Kartenmarke, die letzten vier Ziffern der Karte und bei gescheiterten Abbuchungen die
+            Fehlermeldung (Tabellen <code>admin_members</code>, <code>admin_payments</code>, <code>admin_notes</code>,
+            <code>admin_member_tags</code>, <code>admin_audit_log</code>). Wir speichern diese Angaben bei
+            <strong>Supabase</strong> (Frankfurt am Main, EU) in einer internen Verwaltung, die nur der Betreiber
+            nach Anmeldung mit zweitem Faktor nutzt; Änderungen und Exporte werden protokolliert. Deine
+            Buchhaltungsdaten sind dort nicht einsehbar. Nach Ablauf der 30-Tage-Frist nach Vertragsende werden
+            Namen, E-Mail-Adressen, Notizen, Tags und Zahlungsbezüge anonymisiert (nur Sperrmarker und steuerliche
+            Zahlungsbeträge/-daten verbleiben ohne Nutzerzuordnung; ⟦Anwalt: steuerliche Aufbewahrungsfrist § 147 AO
+            für anonymisierte Zahlungsdaten bestätigen⟧).
+            Rechtsgrundlage: Art. 6 Abs. 1 lit. b DSGVO (Vertragsdurchführung) und lit. f DSGVO (berechtigtes
+            Interesse an Missbrauchsschutz).
+        </p>
         <p>
             <strong>Login-Sitzung und Missbrauchsschutz:</strong> Damit du dich nicht stündlich neu anmelden
             musst, legen wir nach dem Login eine zufällige Sitzungskennung zusammen mit den von Whop
             ausgegebenen Anmelde-Token (Zugangs- und Erneuerungstoken) serverseitig bei <strong>Upstash</strong>
-            (Upstash, Inc.) und — zusätzlich verschlüsselt — bei <strong>Supabase</strong> (Supabase, Inc.) ab,
-            jeweils in der Region Frankfurt am Main (EU). Der Eintrag verfällt automatisch 30 Tage
-            nach der letzten Erneuerung. Bei jeder Anmeldung, Zugangsprüfung und Sitzungserneuerung verarbeiten
-            wir außerdem deine IP-Adresse in einem Zähler, der die Anfragen pro Minute begrenzt; dieser Zähler
-            liegt ebenfalls bei Upstash und wird nach 60 Sekunden automatisch gelöscht.
+            (Upstash, Inc.) und verschlüsselt bei <strong>Supabase</strong> (Supabase, Inc.) ab (je nach Betrieb
+            primär bzw. gespiegelt), jeweils in der Region Frankfurt am Main (EU). Der Eintrag verfällt automatisch
+            30 Tage nach der letzten Erneuerung. Bei jeder Anmeldung, Zugangsprüfung und Sitzungserneuerung
+            verarbeiten wir außerdem deine IP-Adresse in einem Rate-Limit-Zähler, der Anfragen je Minute begrenzt
+            und nach 60 Sekunden automatisch gelöscht wird (derzeit bei Upstash bzw. Supabase).
             Rechtsgrundlage: Art. 6 Abs. 1 lit. b DSGVO (Bereitstellung des Logins) bzw. lit. f DSGVO
             (berechtigtes Interesse an Missbrauchsschutz).
         </p>
@@ -409,12 +432,17 @@
             <li><strong>Löschung</strong> (Art. 17 DSGVO) — Löschung deines Kontos und deiner Daten
                 (zur gesetzlich vorgeschriebenen Ausnahme siehe Abschnitt 6.1)</li>
             <li><strong>Einschränkung</strong> (Art. 18 DSGVO) — Einschränkung der Verarbeitung</li>
-            <li><strong>Datenübertragbarkeit</strong> (Art. 20 DSGVO) — Export deiner Daten</li>
+            <li><strong>Datenübertragbarkeit</strong> (Art. 20 DSGVO) — Export als JSON / CSV / XLSX jederzeit in der App sowie im 30-Tage-Nachlaufexport nach Vertragsende</li>
             <li><strong>Widerspruch</strong> (Art. 21 DSGVO) — Widerspruch gegen die Verarbeitung</li>
         </ul>
         <p>
             Zur Ausübung deiner Rechte wende dich an:
             <a href="mailto:secondlife.vintage07@gmail.com">secondlife.vintage07@gmail.com</a>
+        </p>
+        <p>
+            Bist du <strong>Kundin oder Kunde eines Stackr-Nutzers</strong> und stehen deine Daten in dessen
+            Buchhaltung, ist dieser Nutzer für sie verantwortlich; wende dich mit deinen Rechten bitte an ihn.
+            Erreicht uns deine Anfrage, leiten wir sie an ihn weiter (Art. 28 Abs. 3 lit. e DSGVO).
         </p>
         <p>
             Du hast außerdem das Recht, dich bei einer Datenschutz-Aufsichtsbehörde zu beschweren.
@@ -431,12 +459,14 @@
     <div class="section">
         <h2 id="abschnitt-7">6.1 Was bei einer Löschung bestehen bleibt</h2>
         <p>
-            Löschst du deinen verschlüsselten Cloud-Stand, wird dieser vollständig und bestätigt entfernt —
-            einschließlich ausgelagerter Anhänge. Ein technischer Rest bleibt jedoch bewusst erhalten:
-            eine <strong>Prüfliste („Anker")</strong>, die je Buchung ausschließlich einen
-            <strong>Prüfwert (Hash), eine interne Kennung und einen Zeitstempel</strong> enthält.
-            Buchhaltungsinhalte, Beträge, Namen oder Belege sind darin nicht enthalten. Die Prüfliste liegt
-            wie der Cloud-Stand bei Upstash und Supabase in Frankfurt (Ziffer 4.1).
+            Werden deine Buchhaltungsdaten nach Vertragsende (Ziffer 8) gelöscht, entfernen wir alle
+            Datensätze (<code>records</code>), Einstellungen, Nummernkreise, Perioden, Anhänge,
+            Steuerberater-Zugänge, Shopify-Integrationen sowie Firmennamen vollständig. Bewusst erhalten bleibt
+            jedoch das <strong>inhaltsbereinigte Hash-Ketten-Gerüst</strong> des Änderungsprotokolls: Wir leeren
+            alle Inhalte (<code>alt</code>, <code>neu</code>, <code>details</code>), behalten aber die
+            Prüfwerte (<code>prev_hash</code>/<code>hash</code>), Zeitstempel, Vorgangsart sowie interne
+            Firmen- und Nutzerkennung (und ggf. ältere Cloud-Sync-Prüfanker) als technischen Unveränderbarkeitsnachweis
+            (GoBD Rz. 64). Buchungsinhalte, Beträge, Namen oder Belege sind darin nicht enthalten.
         </p>
         <p>
             Diese Prüfliste ist der Nachweis, dass nachträglich keine Buchung unbemerkt verändert wurde
@@ -452,8 +482,8 @@
             gleichwohl deinem Konto zugeordnet und werden von uns als personenbezogene Daten behandelt.
         </p>
         <p>
-            Nach Ablauf der gesetzlichen Aufbewahrungsfrist wird auch die Prüfliste entfernt. Deine lokal
-            auf dem Gerät gespeicherten Daten sind davon nicht betroffen — die löschst du jederzeit selbst.
+            Nach Ablauf der gesetzlichen Aufbewahrungsfrist wird auch dieses Prüfgerüst entfernt. Die
+            Offline-Lesekopie in deinem Browser entfernst du jederzeit selbst (Ziffer 3).
         </p>
     </div>
 
@@ -461,44 +491,47 @@
     <div class="section">
         <h2 id="abschnitt-8">7. Auftragsverarbeitung (AVV)</h2>
         <p>
-            Solange der optionale Cloud-Sync nicht aktiviert ist, werden Buchhaltungsdaten ausschließlich lokal
-            auf deinem Gerät verarbeitet; eine Auftragsverarbeitung dieser Daten durch Dritte findet nicht statt.
-        </p>
-        <p>
             Folgende Anbieter sind als <strong>Auftragsverarbeiter</strong> nach Art. 28 DSGVO für uns tätig:
         </p>
         <ul>
             <li>
-                <strong>Upstash, Inc.</strong> — bei aktiviertem Cloud-Sync (Ziffer 4) Speicherung der
-                verschlüsselten Daten; unabhängig davon Login-Sitzungen und Missbrauchszähler (Ziffer 5) sowie
-                Fehlerprotokolle (Ziffer 2.4). Region Frankfurt (EU).
-            </li>
-            <li>
-                <strong>Supabase, Inc.</strong> — derzeit parallel zu Upstash Speicherung der verschlüsselten
-                Cloud-Sync-Daten, der Prüfliste und der Steuerberater-Freigaben (Ziffern 4.1, 4.3, 6.1), der
-                verschlüsselten Login-Sitzungen (Ziffer 5) sowie der Kündigungsnachweise (Ziffer 5). Region
-                Frankfurt (EU); die Daten liegen in einem Rechenzentrum von Amazon Web Services in Frankfurt,
+                <strong>Supabase, Inc.</strong> — Speicherung deiner Buchhaltungsdaten, des Prüfprotokolls,
+                der Steuerberater-Freigaben, der Shopify-Anbindung, der verschlüsselten Login-Sitzungen, der
+                Kündigungsnachweise, der Kundenverwaltung sowie (je nach Konfiguration im Bucket
+                <code>attachments</code>) von Altanhängen (Ziffern 2.3, 4, 5, 6.1). Region Frankfurt (EU, AWS);
                 weitere Unterauftragsverarbeiter nennt Supabase unter
                 <a href="https://supabase.com/legal/subprocessors" target="_blank" rel="noopener">supabase.com/legal/subprocessors</a>.
             </li>
             <li>
-                <strong>Vercel Inc.</strong> — Betrieb der Website und der Transport-Funktion sowie Speicherung
-                verschlüsselter Anhänge (Vercel Blob, Region Frankfurt).
+                <strong>Vercel Inc.</strong> — Betrieb der Website und der Server-Funktionen, über die deine Daten
+                laufen (Region Frankfurt, EU), sowie Betriebsprotokolle und ggf. verschlüsselte Altanhänge
+                (Vercel Blob, Frankfurt).
+            </li>
+            <li>
+                <strong>Upstash, Inc.</strong> — Fehlerprotokolle (Ziffer 2.4), Rate-Limit-Zähler sowie bis zur
+                Umstellung/Löschung Login-Sitzungen (sofern Redis aktiv) und die verschlüsselten Daten des
+                früheren Cloud-Sync (Ziffern 4.1, 5). Region Frankfurt (EU).
             </li>
             <li>
                 <strong>Make.com</strong> (Celonis SE, München) — Versand der Kündigungsbestätigung, Weiterleitung
-                des Kontaktformulars und interner Betriebsmeldungen (Ziffern 2.4 und 5). Region EU.
+                des Kontaktformulars und interner Betriebsmeldungen (Ziffern 2.4 und 5). Region EU (Zone eu1).
             </li>
         </ul>
         <p>
-            Mit allen vier Anbietern besteht ein Auftragsverarbeitungsvertrag (Data Processing Agreement), der
-            Bestandteil der jeweiligen Vertragsbedingungen ist. Da Upstash, Supabase und Vercel US-Gesellschaften
-            sind, ist ein Zugriff aus einem Drittland nicht ausgeschlossen, auch wenn die Daten in Frankfurt liegen.
-            Upstash und Vercel sind unter dem EU-US Data Privacy Framework zertifiziert (Art. 45 DSGVO),
-            hilfsweise gelten die EU-Standardvertragsklauseln (Art. 46 Abs. 2 lit. c DSGVO). Für Supabase
-            stützen wir eine mögliche Übermittlung auf die EU-Standardvertragsklauseln (Art. 46 Abs. 2 lit. c
-            DSGVO). Die Daten des Cloud-Sync sind Ende-zu-Ende-verschlüsseltes, für die Anbieter unlesbares
-            Chiffrat; das Risiko ist entsprechend minimiert.
+            Mit allen Anbietern besteht ein Auftragsverarbeitungsvertrag (Data Processing Agreement), der
+            Bestandteil der jeweiligen Vertragsbedingungen ist. Da es sich bei Supabase, Vercel und Upstash um
+            US-Gesellschaften handelt, ist ein Zugriff aus einem Drittland nicht ausgeschlossen, auch wenn die
+            Daten in Frankfurt liegen. Vercel und Upstash sind unter dem EU-US Data Privacy Framework zertifiziert
+            (Art. 45 DSGVO), hilfsweise gelten die EU-Standardvertragsklauseln (Art. 46 Abs. 2 lit. c DSGVO). Für
+            Supabase stützen wir eine mögliche Übermittlung auf die EU-Standardvertragsklauseln (Art. 46 Abs. 2
+            lit. c DSGVO); wir haben sie in einer Transfer-Folgenabschätzung bewertet. Deine Buchhaltungsdaten
+            sind <strong>nicht Ende-zu-Ende-verschlüsselt</strong>, sondern transport- und datenträgerverschlüsselt.
+        </p>
+        <p>
+            Soweit du in Stackr Daten deiner eigenen Kunden erfasst, handeln wir umgekehrt <strong>in deinem
+            Auftrag</strong>; der Vertrag dazu ist <a href="agb.html#anlage-avv">Anlage der AGB</a>. Die oben
+            genannten Anbieter sind insoweit unsere Unterauftragsverarbeiter; die verbindliche Liste steht in
+            <a href="agb.html#avv-unterauftrag">Ziffer 7 der Anlage</a>.
         </p>
         <p>
             Whop (Whop Inc., USA) wird nicht als Auftragsverarbeiter für uns tätig, sondern ist
@@ -516,12 +549,17 @@
             gesetzlichen Aufbewahrungspflichten entgegenstehen.
         </p>
         <ul>
-            <li>Session-Daten: automatisch nach Ablauf der Session</li>
-            <li>Account-Daten: auf Anfrage oder bei Kontolöschung sofort</li>
+            <li>Session-Daten: automatisch nach Ablauf der Session bzw. spätestens 30 Tage nach der letzten Erneuerung</li>
+            <li>Account-Daten &amp; Kundenverwaltung (Ziffer 5): Anonymisierung 30 Tage nach Vertragsende zusammen mit der Buchhaltungslöschung (steuerliche Zahlungsbeträge ohne Personenbezug nach § 147 AO)</li>
             <li>Fehlerprotokolle (Ziffer 2.4): automatisch nach 30 Tagen</li>
-            <li>Buchhaltungsdaten: auf Anfrage — beachte die steuerlichen Aufbewahrungsfristen nach § 147 AO:
-                Rechnungen und sonstige Buchungsbelege grundsätzlich 8 Jahre, Bücher, Aufzeichnungen und
-                Jahresabschlüsse 10 Jahre (jeweils ab Schluss des Kalenderjahres, in dem der Beleg entstanden, die Rechnung ausgestellt bzw. die letzte Eintragung in das Buch gemacht wurde, § 147 Abs. 4 AO, § 14b UStG)</li>
+            <li>Buchhaltungsdaten: solange dein Vertrag läuft; nach Vertragsende noch 30 Tage lesend zum Export,
+                danach automatische Löschung nach vorheriger Erinnerung per E-Mail. Datensicherungen verfallen nach
+                7 Tagen. <strong>Die steuerlichen Aufbewahrungsfristen treffen dich, nicht uns</strong> —
+                exportiere deine Daten vor der Löschung: Rechnungen und sonstige Buchungsbelege grundsätzlich
+                8 Jahre, Bücher, Aufzeichnungen und Jahresabschlüsse 10 Jahre (jeweils ab Schluss des
+                Kalenderjahres, in dem der Beleg entstanden, die Rechnung ausgestellt bzw. die letzte Eintragung
+                in das Buch gemacht wurde, § 147 Abs. 4 AO, § 14b UStG). Das inhaltsbereinigte Prüfgerüst (Ziffer 6.1)
+                bleibt bis zum Ende der gesetzlichen Frist.</li>
         </ul>
     </div>
 

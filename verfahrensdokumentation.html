@@ -25,7 +25,7 @@
 
     <h1>Verfahrensdokumentation</h1>
     <p class="subtitle">Technische Beschreibung der GoBD-relevanten Verfahren in Stackr (BMF-Schreiben vom 28.11.2019)</p>
-    <p class="update-date">Stand: Oktober 2026</p>
+    <p class="update-date">Stand: ⟦Datum Livegang⟧</p>
 
 <nav class="legal-toc" aria-label="Inhaltsverzeichnis"><h2>Inhalt</h2><ol><li><a href="#abschnitt-1">1. Systemüberblick</a></li><li><a href="#abschnitt-2">2. Erfassung (GoBD Rz. 45 ff. — Zeitgerechtigkeit)</a></li><li><a href="#abschnitt-3">3. Unveränderbarkeit (GoBD Rz. 58 ff.)</a></li><li><a href="#abschnitt-4">4. Nachvollziehbarkeit — Änderungsprotokoll (GoBD Rz. 47, 130 ff.)</a></li><li><a href="#abschnitt-5">5. Datenspeicherung &amp; -sicherheit (GoBD Rz. 103 ff.)</a></li><li><a href="#abschnitt-6">6. Aufbewahrung (§147 AO)</a></li><li><a href="#abschnitt-7">7. Maschinelle Auswertbarkeit &amp; Export (GoBD Rz. 138 ff.)</a></li><li><a href="#abschnitt-8">8. Verantwortlichkeiten</a></li><li><a href="#abschnitt-9">9. Änderungshistorie dieses Dokuments</a></li></ol></nav>
 
@@ -40,13 +40,14 @@
     <div class="section">
         <h2 id="abschnitt-1">1. Systemüberblick</h2>
         <p>
-            Stackr ist eine browserbasierte, <strong>Local-First</strong>-Anwendung für Einnahmen-Überschuss-Rechnung
-            (EÜR), Rechnungsstellung, Lagerverwaltung, Eigenbelege und Fahrtenbuch. Es gibt keine zentrale
-            Anbieter-Datenbank: alle Buchungsdaten liegen im Browser-Speicher (localStorage/IndexedDB) auf dem
-            Gerät des Nutzers, company-präfixiert bei Mehrfirmen-Nutzung. Ein serverseitiger Cloud-Sync ist
-            optional (Opt-in) und überträgt ausschließlich Ende-zu-Ende-verschlüsseltes Chiffrat — der Server
-            (Vercel Serverless; Speicher bei Upstash Redis und Supabase, beide EU/Frankfurt, während eines
-            Anbieterwechsels parallel) kann die Buchungsdaten zu keinem Zeitpunkt einsehen.
+            Stackr ist eine browserbasierte, <strong>serverführende</strong> Anwendung für
+            Einnahmen-Überschuss-Rechnung (EÜR), Rechnungsstellung, Lagerverwaltung, Eigenbelege und Fahrtenbuch.
+            Führender Datenbestand ist eine zentrale Datenbank bei Supabase (PostgreSQL, Frankfurt/EU), je Firma
+            getrennt durch zeilenbasierte Zugriffssteuerung (Row Level Security). Zugriffe laufen über
+            Serverless-Funktionen bei Vercel (Region Frankfurt). Der Browser hält eine Offline-Lesekopie und eine
+            Warteschlange für Änderungen, die beim nächsten Verbindungsaufbau an den Server übertragen werden.
+            Die Daten sind transport- und datenträgerverschlüsselt, nicht Ende-zu-Ende-verschlüsselt; der
+            Anbieter kann sie technisch einsehen.
         </p>
         <p>
             Erfasste Belegarten: Einkäufe, Verkäufe/Rechnungen (inkl. E-Rechnungs-Import und -Export),
@@ -100,41 +101,52 @@
             Klartext-Hinweis.
         </p>
         <p>
-            Die Einträge sind zusätzlich über eine <strong>Hash-Kette</strong> verknüpft: jeder Eintrag enthält
-            eine Prüfsumme über seinen eigenen Inhalt sowie eine Referenz (<code>prevHash</code>) auf die
-            Prüfsumme des vorherigen Eintrags — beginnend bei einem definierten Startwert („GENESIS“). Diese
-            Kette erkennt zuverlässig unbeabsichtigte Datenkorruption sowie Inkonsistenzen beim Zusammenführen
-            mehrerer Geräte und lässt sich jederzeit mit einer internen Prüffunktion verifizieren
-            (Protokoll-Modul, Schaltfläche „Integrität prüfen“). Da Prüfformel und Daten auf demselben Gerät
-            liegen, bietet die Kette für sich genommen keinen Schutz gegen einen Nutzer, der mit Kenntnis der
-            Berechnungsformel gezielt sowohl einen Eintrag als auch die nachfolgende Kette manipuliert.
+            Das Protokoll führt der Server. Jeder Eintrag erhält dort Serverzeit, Nutzerkennung und eine fortlaufende
+            Nummer je Firma und wird über eine <strong>Hash-Kette</strong> verknüpft: Die Datenbank berechnet beim
+            Einfügen eine SHA-256-Prüfsumme über den vorherigen Hash, Firma, Nummer, Zeitpunkt, Nutzer, Aktion und
+            Inhalt; der erste Eintrag beginnt bei einem festen Startwert. Änderungen und Löschungen von
+            Protokolleinträgen lehnt die Datenbank ab (auch das Leeren der Tabelle), ebenso Änderungen und
+            Löschungen festgeschriebener Buchungen. Der Nutzer hat keinen direkten Zugriff auf die Datenbank;
+            die Kette schützt deshalb auch gegen gezielte Änderungen über das Endgerät. Das Protokoll ist im
+            Protokoll-Modul sowie über den Z3-Export auch auf Zweitgeräten und in der Steuerberater-Ansicht
+            abrufbar.
         </p>
         <p>
-            Geräteunabhängige Nachweisbarkeit liefert der optionale <strong>Cloud-Anker</strong>: Ist Cloud-Sync
-            aktiviert, wird für jeden neuen Audit-Eintrag ein kryptografischer SHA-256-Inhalts-Hash (keine
-            Klardaten) an eine reine Anhänge-Liste auf dem Sync-Server übermittelt, die vom Endgerät aus nicht
-            nachträglich verändert werden kann. Die Integritätsprüfung gleicht den lokal neu berechneten
-            Inhalts-Hash jedes Eintrags gegen diesen externen Stand ab; eine Abweichung wird als
-            Manipulationsverdacht gemeldet. Diese externe Absicherung gilt ausschließlich für Einträge, die
-            bereits mindestens einmal synchronisiert wurden — bei deaktiviertem Cloud-Sync sowie für noch nicht
-            synchronisierte Einträge besteht nur der oben beschriebene, geräteinterne Schutz.
+            Protokolleinträge aus der Zeit vor dem Umzug auf den Server übernimmt der Server unverändert mit ihren
+            bisherigen Prüfsummen und vermerkt die Übernahme (Anzahl, SHA-256 des übernommenen Bestands) als
+            eigenen Protokolleintrag; ab dann kettet der Server weiter. Lag für die Firma ein früherer
+            Cloud-Anker vor, wird der Abgleich im Übernahme-Protokoll vermerkt.
+        </p>
+        <p>
+            Grenze: Der Anbieter verwaltet die Datenbank und könnte die Schutzmechanismen mit
+            Administratorrechten technisch abschalten. Eine Absicherung der Kette außerhalb der Datenbank
+            ⟦täglicher Anker je Firma in getrennter Ablage – noch nicht gebaut; bis dahin Satz so lassen⟧ besteht
+            derzeit nicht.
         </p>
     </div>
 
     <div class="section">
         <h2 id="abschnitt-5">5. Datenspeicherung &amp; -sicherheit (GoBD Rz. 103 ff.)</h2>
         <p>
-            Primärspeicher ist der Browser des Nutzers (localStorage/IndexedDB), company-präfixiert bei
-            mehreren Firmen. Es gibt standardmäßig keine Übertragung an Server des Anbieters. Aktiviert der
-            Nutzer den optionalen Cloud-Sync, wird ein lokal erzeugter, nie übertragener AES-256-GCM-Schlüssel
-            zur Ende-zu-Ende-Verschlüsselung verwendet; der Sync-Server (EU) speichert ausschließlich Chiffrat.
+            Primärspeicher ist die Datenbank bei Supabase (Frankfurt/EU); Belegdaten liegen dort in den
+            Buchungsdatensätzen (Altanhänge ggf. in einem nicht öffentlichen Speicher-Bucket bzw. Vercel Blob).
+            Der Transport ist TLS-verschlüsselt, die Datenträger sind beim Anbieter verschlüsselt. Die
+            Offline-Lesekopie im Browser ist kein Primärspeicher.
         </p>
         <p>
-            <strong>Backup-Verantwortung liegt beim Nutzer.</strong> Die Software bietet manuellen und
-            optionalen automatischen Dateisystem-Export (JSON, verschlüsselt möglich über
-            <code>js/backup-crypto.js</code>) sowie CSV/XLSX-Export je Modul. Beim Löschen der Browserdaten
-            ohne vorheriges Backup gehen lokal gespeicherte Daten verloren — hierauf wird in der App und in
-            den AGB (§7) hingewiesen.
+            <strong>Zugriff:</strong> Nutzer erreichen ihre Daten nur über die Server-Funktionen mit gültiger
+            Anmeldung; jede Firma ist durch zeilenbasierte Zugriffssteuerung getrennt. Ein Steuerberater erhält
+            nur nach Freigabe durch den Nutzer Lesezugriff. Der Anbieter greift auf Inhalte nur zur
+            Fehlerbehebung oder auf Anfrage des Nutzers zu; er handelt dabei als Auftragsverarbeiter
+            (AGB, Anlage Auftragsverarbeitung).
+        </p>
+        <p>
+            <strong>Datensicherung:</strong> Der Anbieter sichert die Datenbank täglich, Aufbewahrung
+            7 Tage, ohne zeitpunktgenaue Wiederherstellung (kein Point-in-Time-Recovery, bewusste Entscheidung des
+            Anbieters); im Fehlerfall können Änderungen bis zu einem Tag verloren gehen. Gesonderte Belegdateien in
+            externen Buckets sind nicht Teil der Datenbanksicherung. Löschungen wirken auf Sicherungen erst mit deren
+            Ablauf. Zusätzlich bietet die Software manuellen Gesamt-Export (JSON), Z3-Export (GDPdU-ZIP inkl.
+            Audit-Log) sowie CSV/XLSX-Export je Modul.
         </p>
     </div>
 
@@ -144,8 +156,11 @@
             Bücher, Aufzeichnungen und Jahresabschlüsse sind zehn Jahre, Buchungsbelege und Rechnungen
             acht Jahre aufzubewahren (§147 Abs. 3 AO, §14b Abs. 1 UStG); die Frist beginnt mit dem Schluss
             des Kalenderjahres der letzten Eintragung bzw. der Entstehung des Belegs (§147 Abs. 4 AO).
-            Die Software löscht keine Daten automatisch nach Fristablauf — Aufbewahrung und Archivierung
-            liegen in der Verantwortung des Nutzers (lokale Speicherung bzw. eigenes Backup-Regime).
+            Aufbewahrung und Archivierung liegen in der Verantwortung des Nutzers. Während der Vertragslaufzeit
+            hält der Anbieter die Daten vor; nach Vertragsende bleiben sie 30 Tage zum Export verfügbar und
+            werden danach gelöscht, nach vorheriger Erinnerung per E-Mail (AGB §7). Für die restliche
+            Aufbewahrungsfrist muss der Nutzer die Daten vorher vollständig und maschinell auswertbar
+            exportieren (Datenzugriff der Finanzverwaltung nach §147 Abs. 6 AO über den Export).
         </p>
     </div>
 
@@ -157,7 +172,7 @@
             <li><strong>DATEV-Export</strong> — Buchungssätze inkl. Erlöskonten-Zuordnung nach Steuersatz (Modul „DATEV“)</li>
             <li><strong>CSV/XLSX-Export</strong> — je Modul (Einkäufe, Verkäufe, Ausgaben, EÜR, Fahrtenbuch etc.)</li>
             <li><strong>E-Rechnung</strong> — Export als <strong>XRechnung 3.0</strong> (EN 16931, UN/CEFACT CII, XML-Datei); Import zusätzlich von <strong>ZUGFeRD/Factur-X</strong> einschließlich der aus dem PDF/A-3 extrahierten XML (Modul „Rechnungen“, §14 UStG i.V.m. Wachstumschancengesetz). Eine eigene ZUGFeRD-<em>Ausgabe</em> als PDF/A-3 erzeugt Stackr nicht.</li>
-            <li><strong>Verschlüsseltes Voll-Backup</strong> (JSON) — vollständiger Datenexport inkl. Audit-Log, zur Übergabe an Betriebsprüfung oder Steuerberater</li>
+            <li><strong>Voll-Export &amp; Z3-Archiv</strong> — vollständiger unverschlüsselter Datenexport (JSON inkl. Belege im 30-Tage-Nachlaufexport) sowie Datenträgerüberlassung (GDPdU/IDEA mit <code>index.xml</code> und CSV-Tabellen inkl. Audit-Log) zur Übergabe an Betriebsprüfung oder Steuerberater</li>
         </ul>
     </div>
 
@@ -180,6 +195,9 @@
                 optionaler Cloud-Anker (externer SHA-256-Inhalts-Hash je Audit-Eintrag) ergänzt</li>
             <li>14.10.2026 — Speicher des Cloud-Sync (Chiffrat, Anker) zusätzlich bei Supabase (Frankfurt)
                 gespiegelt, Umzug von Upstash Redis auf Supabase begonnen (Abschnitt 1)</li>
+            <li>⟦Datum Livegang⟧ — Umstellung auf serverführende Speicherung im Klartext bei Supabase
+                (Abschnitte 1, 4, 5, 6, 7); Ende-zu-Ende-Verschlüsselung, lokaler Primärspeicher und Cloud-Anker
+                entfallen, das Änderungsprotokoll führt der Server</li>
         </ul>
     </div>
 

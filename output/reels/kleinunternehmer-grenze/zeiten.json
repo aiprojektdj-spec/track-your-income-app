@@ -1,0 +1,98 @@
+[
+  {
+    "szene": 1,
+    "text": "Welche **Grenze** bemerken viele Kleinunternehmer erst, wenn es zu spät ist?",
+    "tts": "Welche Grenze bemerken viele Kleinunternehmer erst, wenn es zu spät ist?",
+    "start": 0.0,
+    "ende": 5.09,
+    "dauer": 5.09
+  },
+  {
+    "szene": 2,
+    "text": "Nicht die beim Gewinn. Sondern die beim **Gesamtumsatz** nach § 19 UStG.",
+    "tts": "Nicht die beim Gewinn. Sondern die beim Gesamtumsatz nach Paragraph 19 U-St-G.",
+    "start": 5.17,
+    "ende": 10.7,
+    "dauer": 5.53
+  },
+  {
+    "szene": 3,
+    "text": "Seit 2025 gelten zwei klare Werte: **25.000 Euro** im Vorjahr.",
+    "tts": "Seit 2025 gelten zwei klare Werte: 25.000 Euro im Vorjahr.",
+    "start": 10.78,
+    "ende": 15.43,
+    "dauer": 4.65
+  },
+  {
+    "szene": 4,
+    "text": "Und **100.000 Euro** im laufenden Kalenderjahr.",
+    "tts": "Und 100.000 Euro im laufenden Kalenderjahr.",
+    "start": 15.51,
+    "ende": 18.4,
+    "dauer": 2.89
+  },
+  {
+    "szene": 5,
+    "text": "Jetzt denkst du: Ich habe doch nur **12.000 Euro** verdient.",
+    "tts": "Jetzt denkst du: Ich habe doch nur 12.000 Euro verdient.",
+    "start": 18.48,
+    "ende": 23.13,
+    "dauer": 4.65
+  },
+  {
+    "szene": 6,
+    "text": "Aber Achtung: Wareneinkauf, Versand und Gebühren darfst du für die Grenze **nicht** abziehen.",
+    "tts": "Aber Achtung: Wareneinkauf, Versand und Gebühren darfst du für die Grenze nicht abziehen.",
+    "start": 23.21,
+    "ende": 29.18,
+    "dauer": 5.97
+  },
+  {
+    "szene": 7,
+    "text": "Bei 40.000 Euro Verkaufspreis zählst du als **40.000 Euro** Umsatz – Beispiel hin oder her.",
+    "tts": "Bei 40.000 Euro Verkaufspreis zählst du als 40.000 Euro Umsatz – Beispiel hin oder her.",
+    "start": 29.26,
+    "ende": 36.11,
+    "dauer": 6.85
+  },
+  {
+    "szene": 8,
+    "text": "Überschreitest du im Vorjahr die 25.000 Euro, gilt die Regelung im **Folgejahr** nicht mehr.",
+    "tts": "Überschreitest du im Vorjahr die 25.000 Euro, gilt die Regelung im Folgejahr nicht mehr.",
+    "start": 36.19,
+    "ende": 42.6,
+    "dauer": 6.41
+  },
+  {
+    "szene": 9,
+    "text": "Und überschreitest du im laufenden Jahr 100.000 Euro, endet sie **sofort** mit diesem Umsatz.",
+    "tts": "Und überschreitest du im laufenden Jahr 100.000 Euro, endet sie sofort mit diesem Umsatz.",
+    "start": 42.68,
+    "ende": 49.09,
+    "dauer": 6.41
+  },
+  {
+    "szene": 10,
+    "text": "Prüfe deshalb deinen **laufenden** Umsatz jeden Monat – über alle Plattformen zusammen.",
+    "tts": "Prüfe deshalb deinen laufenden Umsatz jeden Monat – über alle Plattformen zusammen.",
+    "start": 49.17,
+    "ende": 54.7,
+    "dauer": 5.53
+  },
+  {
+    "szene": 11,
+    "text": "stackr führt Rechnungen, Belege und deine EÜR an **einem Ort** – 7 Tage gratis.",
+    "tts": "Stäcker führt Rechnungen, Belege und deine E-Ü-Er an einem Ort – 7 Tage gratis.",
+    "start": 54.78,
+    "ende": 61.19,
+    "dauer": 6.41
+  },
+  {
+    "szene": 12,
+    "text": "Der Gewinn beruhigt dich. Der **Umsatz** entscheidet deinen Status.",
+    "tts": "Der Gewinn beruhigt dich. Der Umsatz entscheidet deinen Status.",
+    "start": 61.27,
+    "ende": 65.48,
+    "dauer": 4.21
+  }
+]

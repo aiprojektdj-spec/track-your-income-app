@@ -294,7 +294,7 @@ const ServerStore = {
     },
 
     // P2-Konflikt: die lokale Änderung, die der Server-Stand verdrängt, als Entwurf sichern
-    // (Schlüssel 'verworfene_aenderungen' hat kein Firmenpräfix, wird nie gesendet).
+    // (Schlüssel ist in ServerAbbild.AUSGENOMMEN — wird nie zum Server gesendet).
     _verwerfenSichern(op) {
         if (!op || !op.data || !op.data.id) return;
         const liste = Store.get('verworfene_aenderungen') || [];

@@ -123,6 +123,8 @@ const ok = (m) => { pass++; console.log('✓ ' + m); };
     assert.strictEqual(S.rows.get('r/sales/s2').data.preis, 22);
     assert.ok(A.toasts.some((t) => /als Entwurf gesichert/.test(t)));
     assert.strictEqual(Object.keys(A.mem.out).length, 0);
+    assert.ok(!S.rows.has('s/verworfene_aenderungen'), 'verworfene_aenderungen wird nie zum Server gesendet');
+    assert.ok((await A.SS.pruefen('co_f')).gleich, 'verworfene_aenderungen verfaelscht Pruefsumme nicht');
     ok('Konflikt: Server-Stand gilt und wird lokal übernommen');
 
     // 4. Umsortieren und Löschen

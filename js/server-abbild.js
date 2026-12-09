@@ -14,7 +14,8 @@
 //   `records` (art = Name). Alles andere → eine Zeile in `settings` (key = Name).
 //   Doppelte id in einem Array: ab dem zweiten Vorkommen id + '#2', '#3' … (data bleibt
 //   unverändert) — verlustfrei und auf beiden Seiten gleich.
-//   Ausgenommen: audit_log (geht über audit_uebernehmen), reselling_tombstones (entfällt).
+//   Ausgenommen: audit_log (geht über audit_uebernehmen), reselling_tombstones (entfällt),
+//   lokale Entwurfs-/Konfliktlisten (reselling_abgelehnte_entwuerfe, reselling_verworfene_aenderungen).
 //   Reihenfolge: Zeilen haben keine Position. Je Liste deshalb zusätzlich eine Einstellung
 //   ord__<art> = [ids in Browser-Reihenfolge] — auch für leere Listen (der Schlüssel existiert).
 //   R6 baut daraus die Arrays wieder auf.
@@ -28,7 +29,7 @@ const ServerAbbild = {
     FIRMA_RE: /^(co_[a-z0-9]{1,40})__(.+)$/,
     ART_RE:   /^[a-z0-9_]{1,40}$/,
     KEY_RE:   /^[a-z0-9_]{1,60}$/,
-    AUSGENOMMEN: ['audit_log', 'reselling_tombstones', 'reselling_abgelehnte_entwuerfe'],
+    AUSGENOMMEN: ['audit_log', 'reselling_tombstones', 'reselling_abgelehnte_entwuerfe', 'reselling_verworfene_aenderungen'],
     ORD: 'ord__',
 
     istOrd(key) { return String(key || '').indexOf(this.ORD) === 0; },

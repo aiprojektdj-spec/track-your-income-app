@@ -40,7 +40,7 @@ Domain: getstackr.de (die alte Domain führt noch, Daten hängen am Origin).
 | Hosting | Vercel, statisch + Serverless-Funktionen in `api/` |
 | Abhängigkeiten | genau eine produktive: `@vercel/blob`. **Keine neue ohne Rückfrage** |
 | Vendor | SheetJS 0.20.3 in `js/vendor/`, SHA-256 in `js/vendor/VERSIONS.md`. **Nie `npm install xlsx`** (CVEs) |
-| Tests | Node-Harnesses in `test/` (über 190; Stand 2026-12-08: 193 Testdateien + `_lade-module.js`), laufen in der CI (`.github/workflows/tests.yml`) |
+| Tests | Node-Harnesses in `test/` (über 190; Stand 2026-12-09: 196 Testdateien + `_lade-module.js`, `_mini-redis.js`), laufen in der CI (`.github/workflows/tests.yml`) |
 | CSP | in `vercel.json` **pro Route**, nie global |
 
 ### Ordner

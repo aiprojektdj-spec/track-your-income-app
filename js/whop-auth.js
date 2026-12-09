@@ -716,7 +716,7 @@ var AuthUI = (function () {
         overlay.style.cssText = 'position:fixed;inset:0;background:var(--bg,#08080f);display:flex;align-items:center;justify-content:center;z-index:9999;padding:20px;';
         overlay.innerHTML = [
             '<div style="text-align:center;max-width:380px;width:100%;">',
-            '<div style="font-size:52px;color:var(--accent,#10b981);margin-bottom:16px;line-height:1;">◆</div>',
+            '<div style="font-size:52px;background:linear-gradient(#E8FF4A 50%,var(--text,#eee) 50%);-webkit-background-clip:text;background-clip:text;color:transparent;margin-bottom:16px;line-height:1;">◆</div>',
             '<h1 style="color:var(--text-primary,#fff);font-size:26px;font-weight:800;margin:0 0 8px;letter-spacing:-.5px;">Stackr</h1>',
             '<p style="color:var(--text-muted,#888);font-size:14px;margin:0 0 32px;line-height:1.6;">Dein Buchhaltungs-Tool für Selbstständige</p>',
             errorMsg ? '<div style="background:rgba(239,68,68,.1);border:1px solid rgba(239,68,68,.3);border-radius:8px;padding:10px 14px;margin-bottom:20px;font-size:13px;color:#f87171;text-align:left;">' + _esc(errorMsg) + '</div>' : '',
@@ -755,7 +755,7 @@ var AuthUI = (function () {
         overlay.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.92);display:flex;z-index:99999;padding:20px;overflow-y:auto;overscroll-behavior:contain;';
         overlay.innerHTML = [
             '<div style="background:var(--surface,#1e1e2e);border:1px solid var(--border,#2e2e42);border-radius:16px;padding:32px 28px;max-width:440px;width:100%;text-align:center;box-shadow:0 32px 80px rgba(0,0,0,.8);">',
-            '<div style="font-size:40px;color:var(--accent,#10b981);margin-bottom:12px;line-height:1;">◆</div>',
+            '<div style="font-size:40px;background:linear-gradient(#E8FF4A 50%,var(--text,#eee) 50%);-webkit-background-clip:text;background-clip:text;color:transparent;margin-bottom:12px;line-height:1;">◆</div>',
             '<h2 id="waNoMemberTitle" style="color:var(--text-primary,#fff);font-size:21px;margin:0 0 8px;font-weight:800;">Stackr Pro aktivieren</h2>',
             '<p style="color:var(--text-muted,#888);font-size:13.5px;margin:0 0 6px;line-height:1.6;">',
             // "du hast kein aktives Abo" las sich fuer Interessenten wie eine Rechnung statt wie

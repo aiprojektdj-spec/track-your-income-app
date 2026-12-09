@@ -102,7 +102,7 @@ var UserPlan = (function () {
             '<h2 style="color:var(--text-primary,#fff);font-size:20px;margin:0 0 10px;font-weight:800;">Abo abgelaufen</h2>',
             '<p style="color:var(--text-muted,#888);font-size:14px;margin:0 0 24px;line-height:1.6;">Dein Stackr Pro Abo ist nicht mehr aktiv.<br>Verlängere es direkt über Whop.</p>',
             '<a href="' + WHOP_URL_YEARLY + '" target="_blank" rel="noopener" ',
-            'style="display:block;width:100%;padding:13px;background:linear-gradient(135deg,#10b981,#059669);color:#fff;border-radius:8px;font-size:15px;font-weight:700;text-decoration:none;box-sizing:border-box;">',
+            'style="display:block;width:100%;padding:13px;background:var(--primary-bg);color:var(--primary-text);border-radius:8px;font-size:15px;font-weight:700;text-decoration:none;box-sizing:border-box;">',
             'Stackr Pro verlängern →',
             '</a>',
             '</div>'

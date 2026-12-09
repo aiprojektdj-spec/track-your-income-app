@@ -591,7 +591,7 @@ const Utils = {
                     duration: 3000,
                     position: { x: 'right', y: 'top' },
                     types: [
-                        { type: 'success', background: '#10b981', dismissible: false },
+                        { type: 'success', background: '#171717', dismissible: false },
                         { type: 'error',   background: '#ef4444', dismissible: true  },
                         { type: 'warning', background: '#f59e0b', dismissible: false },
                         { type: 'info',    background: '#3b82f6', dismissible: false }

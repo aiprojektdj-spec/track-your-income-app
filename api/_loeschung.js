@@ -39,6 +39,7 @@ var TAG          = 86400000;
 var FRIST_TAGE   = 30;
 var MAIL2_TAG    = 23;
 var VORLAUF_TAGE = 7;
+var STICHTAG_VORLAUF_TAGE = 28;
 var GUELTIG      = { active: 1, trialing: 1, past_due: 1 };
 var WHOP_API     = 'https://api.whop.com/api/v1';
 var whopEmails = require('./_whop-mitglieder.js').whopEmails;
@@ -246,5 +247,136 @@ async function laufen(now) {
     }
 }
 
+// Löscht nur die alten E2E-Cloud-Sync-Reste eines Nutzers (Account-Scope, Grants, Pubkey).
+// Server-Tabellen (records/settings/audit_log) und Prüfliste (sync_anchors) bleiben unberührt.
+async function loescheAltSyncRest(u, d, now) {
+    await d.store.del(u, '__account');
+    await d.storage.sweep('stackr/attachments/' + u + '/__account/', null, now);
+    await d.store.clearScopes(u);
+    var empfaenger = (await d.store.listGranteesBy(u)) || [];
+    for (var g = 0; g < empfaenger.length; g++) {
+        if (empfaenger[g] && empfaenger[g].id) await d.store.revokeGrant(u, empfaenger[g].id);
+    }
+    var selbstEmpfaenger = ((await d.store.listGrantsFor(u)) || []).length > 0;
+    if (!selbstEmpfaenger) await d.store.delPubkey(u);
+}
+
+// Löscht den gesamten alten E2E-Cloud-Sync-Stand eines Nutzers (nach 6-Monats-Stichtag).
+// Server-Tabellen und Prüfliste (sync_anchors) bleiben unberührt.
+async function loescheAltSyncNutzer(u, d, now) {
+    var scopes = await d.store.listScopesAlle(u);
+    if (scopes.indexOf('__account') === -1) scopes.push('__account');
+    for (var i = 0; i < scopes.length; i++) await d.store.del(u, scopes[i]);
+    await d.store.clearScopes(u);
+    await d.storage.sweep('stackr/attachments/' + u + '/', null, now);
+    await d.storage.sweep('stackr/tmp/' + u + '/', null, now);
+    var empfaenger = (await d.store.listGranteesBy(u)) || [];
+    for (var g = 0; g < empfaenger.length; g++) {
+        if (empfaenger[g] && empfaenger[g].id) await d.store.revokeGrant(u, empfaenger[g].id);
+    }
+    var selbstEmpfaenger = ((await d.store.listGrantsFor(u)) || []).length > 0;
+    if (!selbstEmpfaenger) await d.store.delPubkey(u);
+}
+
+// 30-Tage-Löschung des alten E2E-Cloud-Sync-Stands nach Server-Umzug + 6-Monats-Stichtag (I6 §6.3 / J5).
+// Probelauf ist Standard: ohne ALT_SYNC_LOESCHUNG=aktiv wird nur gezählt und gemeldet.
+async function altSyncTageslauf(d) {
+    var env = d.env, now = d.now;
+    var scharf = env.ALT_SYNC_LOESCHUNG === 'aktiv';
+    if (!d.db.isConfigured() || d.store.configProblem()) return { status: 'aus' };
+
+    var umzuege = (await d.db.rpc('sync_umgezogene_firmen', {})) || [];
+    var bericht = {
+        umzugGeloescht: 0, umzugFaellig: [],
+        stichtagVorwarnung: 0, stichtagGeloescht: 0, stichtagFaellig: [], fehler: 0
+    };
+    var scopesByUser = {};
+
+    for (var i = 0; i < umzuege.length; i++) {
+        var r = umzuege[i];
+        if (!r || !r.company_id || !r.user_id || !r.umgezogen_am) continue;
+        var seit = new Date(r.umgezogen_am).getTime();
+        if (!isFinite(seit) || (now - seit) < FRIST_TAGE * TAG) continue;
+        var u = r.user_id, c = r.company_id;
+        try {
+            if (!(u in scopesByUser)) scopesByUser[u] = (await d.store.listScopesAlle(u)) || [];
+            if (scopesByUser[u].indexOf(c) === -1) {
+                if (scharf) await d.db.rpc('sync_alt_sync_erledigt', { p_company: c });
+                continue;
+            }
+            if (!scharf) { bericht.umzugFaellig.push(c); continue; }
+            await d.store.del(u, c);
+            if (d.store.releaseScope) await d.store.releaseScope(u, c);
+            await d.storage.sweep('stackr/attachments/' + u + '/' + c + '/', null, now);
+            scopesByUser[u] = scopesByUser[u].filter(function (x) { return x !== c; });
+            var hatWeitereFirmen = scopesByUser[u].some(function (x) { return x !== '__account'; });
+            if (!hatWeitereFirmen) {
+                await loescheAltSyncRest(u, d, now);
+                scopesByUser[u] = [];
+            }
+            await d.db.rpc('sync_alt_sync_erledigt', { p_company: c });
+            bericht.umzugGeloescht++;
+        } catch (e) {
+            bericht.fehler++;
+            await d.melden('alt-sync', 'umzug-fehler', c + ': ' + (e && e.message));
+        }
+    }
+
+    if (env.ALT_SYNC_STICHTAG) {
+        var stichtagMs = Date.parse(env.ALT_SYNC_STICHTAG);
+        if (!isFinite(stichtagMs)) {
+            await d.melden('alt-sync', 'stichtag-ungueltig', String(env.ALT_SYNC_STICHTAG));
+        } else if (now >= stichtagMs - STICHTAG_VORLAUF_TAGE * TAG && now < stichtagMs) {
+            var vorwarnNutzer = (await d.store.listUsers()) || [];
+            bericht.stichtagVorwarnung = vorwarnNutzer.length;
+        } else if (now >= stichtagMs) {
+            var restNutzer = (await d.store.listUsers()) || [];
+            for (var j = 0; j < restNutzer.length; j++) {
+                var ru = restNutzer[j];
+                try {
+                    if (!scharf) { bericht.stichtagFaellig.push(ru); continue; }
+                    await loescheAltSyncNutzer(ru, d, now);
+                    bericht.stichtagGeloescht++;
+                } catch (e) {
+                    bericht.fehler++;
+                    await d.melden('alt-sync', 'stichtag-fehler', ru + ': ' + (e && e.message));
+                }
+            }
+        }
+    }
+
+    if (bericht.umzugGeloescht || bericht.umzugFaellig.length || bericht.stichtagVorwarnung ||
+        bericht.stichtagGeloescht || bericht.stichtagFaellig.length) {
+        await d.melden('alt-sync', scharf ? 'tagesbericht' : 'probelauf',
+            (scharf ? '' : 'PROBELAUF (ALT_SYNC_LOESCHUNG nicht aktiv) — ') +
+            'Umzug geloescht ' + bericht.umzugGeloescht +
+            (bericht.umzugFaellig.length ? ', Umzug wuerde loeschen ' + bericht.umzugFaellig.length + ' (' + bericht.umzugFaellig.slice(0, 5).join(', ') + ')' : '') +
+            (bericht.stichtagVorwarnung ? ', Stichtag 4-Wochen-Vorwarnung fuer ' + bericht.stichtagVorwarnung + ' Nutzer' : '') +
+            (bericht.stichtagGeloescht ? ', Stichtag geloescht ' + bericht.stichtagGeloescht : '') +
+            (bericht.stichtagFaellig.length ? ', Stichtag wuerde loeschen ' + bericht.stichtagFaellig.length + ' (' + bericht.stichtagFaellig.slice(0, 5).join(', ') + ')' : ''));
+    }
+    return { status: scharf ? 'aktiv' : 'probelauf', bericht: bericht };
+}
+
+// Aufruf aus api/blob-cleanup.js mit den echten Modulen. Wirft nie.
+async function altSyncLaufen(now) {
+    var alertOps = require('./_alert.js').alertOps;
+    try {
+        return await altSyncTageslauf({
+            store:   require('./_sync-store.js'),
+            storage: require('./_storage.js'),
+            db:      require('./_db.js'),
+            env:     process.env,
+            now:     now,
+            melden:  alertOps
+        });
+    } catch (e) {
+        await alertOps('alt-sync', 'lauf-fehler', e && e.message);
+        return { status: 'fehler' };
+    }
+}
+
 module.exports = { laufen: laufen, tageslauf: tageslauf, mailText: mailText,
-                   _intern: { whopMitglieder: whopMitglieder, loescheNutzer: loescheNutzer, mailSenden: mailSenden } };
+                   altSyncLaufen: altSyncLaufen, altSyncTageslauf: altSyncTageslauf,
+                   _intern: { whopMitglieder: whopMitglieder, loescheNutzer: loescheNutzer,
+                              loescheAltSyncNutzer: loescheAltSyncNutzer, mailSenden: mailSenden } };

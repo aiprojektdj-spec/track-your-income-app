@@ -3182,7 +3182,12 @@ const Store = {
         if (this._isReadonlyCompany()) { this._refuseReadonly('saveRetoure'); return null; }
         const all = this.getRetouren();
         const neu = !r.id;
-        if (!r.id) { r.id = this.generateId(); r.createdAt = new Date().toISOString(); r.nummer = this.nextRetourenNumber(); }
+        // R7: „Server führt“ → die Nummer holt der Aufrufer vorab vom Server (ServerStore.nummer)
+        if (neu && !r.nummer && typeof ServerStore !== 'undefined' && ServerStore.vergibtNummer(this._companyId)) {
+            if (typeof Utils !== 'undefined' && Utils.showToast) Utils.showToast('Retoure nicht gespeichert: Nummer vom Server fehlt.', 'error');
+            return null;
+        }
+        if (!r.id) { r.id = this.generateId(); r.createdAt = new Date().toISOString(); r.nummer = r.nummer || this.nextRetourenNumber(); }
         const idx = all.findIndex(x => x.id === r.id);
         const alt = idx >= 0 ? Object.assign({}, all[idx]) : null;
         if (this._sperreGespeichert(alt, 'Retoure')) return null;

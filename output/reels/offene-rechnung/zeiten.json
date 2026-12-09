@@ -1,0 +1,98 @@
+[
+  {
+    "szene": 1,
+    "text": "Warum kannst du eine **Rechnung** schreiben – und trotzdem kein Geld haben?",
+    "tts": "Warum kannst du eine Rechnung schreiben – und trotzdem kein Geld haben?",
+    "start": 0.0,
+    "ende": 5.53,
+    "dauer": 5.53
+  },
+  {
+    "szene": 2,
+    "text": "Nicht weil der Auftrag schlecht war. Sondern weil Papier noch **kein Zahlungseingang** ist.",
+    "tts": "Nicht weil der Auftrag schlecht war. Sondern weil Papier noch kein Zahlungseingang ist.",
+    "start": 5.61,
+    "ende": 11.58,
+    "dauer": 5.97
+  },
+  {
+    "szene": 3,
+    "text": "Ein **Beispiel**: Du schreibst am 10. Oktober eine Rechnung über 2.500 Euro.",
+    "tts": "Ein Beispiel: Du schreibst am 10. Oktober eine Rechnung über 2.500 Euro.",
+    "start": 11.66,
+    "ende": 17.19,
+    "dauer": 5.53
+  },
+  {
+    "szene": 4,
+    "text": "Im Kopf ist der Monat schon **gerettet**.",
+    "tts": "Im Kopf ist der Monat schon gerettet.",
+    "start": 17.27,
+    "ende": 20.6,
+    "dauer": 3.33
+  },
+  {
+    "szene": 5,
+    "text": "Aber dein Kunde überweist erst nach **sechs Wochen** Ende November.",
+    "tts": "Aber dein Kunde überweist erst nach sechs Wochen Ende November.",
+    "start": 20.68,
+    "ende": 25.33,
+    "dauer": 4.65
+  },
+  {
+    "szene": 6,
+    "text": "Miete, Software und Wareneinkauf warten aber **nicht** bis November.",
+    "tts": "Miete, Software und Wareneinkauf warten aber nicht bis November.",
+    "start": 25.41,
+    "ende": 29.62,
+    "dauer": 4.21
+  },
+  {
+    "szene": 7,
+    "text": "Auch für deine **EÜR** nach § 11 EStG zählt grundsätzlich, wann das Geld wirklich zufließt.",
+    "tts": "Auch für deine E-Ü-Er nach Paragraph 11 E-St-G zählt grundsätzlich, wann das Geld wirklich zufließt.",
+    "start": 29.7,
+    "ende": 36.55,
+    "dauer": 6.85
+  },
+  {
+    "szene": 8,
+    "text": "Jetzt denkst du: Ich habe doch eine **Liste** im Kopf.",
+    "tts": "Jetzt denkst du: Ich habe doch eine Liste im Kopf.",
+    "start": 36.63,
+    "ende": 41.28,
+    "dauer": 4.65
+  },
+  {
+    "szene": 9,
+    "text": "Ab drei offenen Rechnungen verlierst du genau dort den **Überblick**.",
+    "tts": "Ab drei offenen Rechnungen verlierst du genau dort den Überblick.",
+    "start": 41.36,
+    "ende": 46.01,
+    "dauer": 4.65
+  },
+  {
+    "szene": 10,
+    "text": "Trenne deshalb immer **gestellte** Rechnungen von **bezahlten** Einnahmen.",
+    "tts": "Trenne deshalb immer gestellte Rechnungen von bezahlten Einnahmen.",
+    "start": 46.09,
+    "ende": 49.86,
+    "dauer": 3.77
+  },
+  {
+    "szene": 11,
+    "text": "stackr zeigt dir Rechnungen, Belege und deine EÜR **sauber getrennt** – 7 Tage gratis.",
+    "tts": "Stäcker zeigt dir Rechnungen, Belege und deine E-Ü-Er sauber getrennt – 7 Tage gratis.",
+    "start": 49.94,
+    "ende": 56.35,
+    "dauer": 6.41
+  },
+  {
+    "szene": 12,
+    "text": "Eine Rechnung ist ein **Versprechen**. Erst der Zahlungseingang ist dein Geld.",
+    "tts": "Eine Rechnung ist ein Versprechen. Erst der Zahlungseingang ist dein Geld.",
+    "start": 56.43,
+    "ende": 61.52,
+    "dauer": 5.09
+  }
+]

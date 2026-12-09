@@ -339,3 +339,12 @@ mit dem User abstimmen. Prod-Migrationen führt der User aus, nie eine Session.
 - `stackr_app` ohne BYPASSRLS ist in Supabase anlegbar und als Funktionseigentümer
   RLS-gebunden — erst in stackr-preview bestätigen.
 - Aufbewahrungsfristen 8/10 Jahre nach Stand BEG IV; Anwalt/StB bestätigen.
+
+## Deploy-Reihenfolge Löschautomatik (Stand 2026-12-03)
+
+Erst die Migrationen in Supabase, dann `api/` deployen:
+`20261022000002` bis `20261202000001` (Serverdatenmodell bis StB-Rolle), danach
+`20261203000001_loeschung_server.sql`. Admin-Migrationen (`20261102*`) müssen ebenfalls da sein.
+
+Fehlt die letzte Migration, bricht der ganze tägliche Löschlauf ab (auch für Cloud-Sync-Daten):
+Alarm `lauf-fehler`, nichts wird gelöscht. `SYNC_LOESCHUNG=aktiv` erst nach einem Probelauf setzen.

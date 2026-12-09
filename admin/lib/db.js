@@ -26,7 +26,9 @@ async function rpc(name, args, timeoutMs) {
     var r = await fetch(c.url + '/rest/v1/rpc/' + name, {
         method:  'POST',
         headers: {
-            'apikey': c.key, 'Authorization': 'Bearer ' + c.key,
+            'apikey': c.key,
+            // sb_secret_… nie als Bearer, nur der Legacy-JWT
+            ...(c.key.startsWith('sb_') ? {} : { 'Authorization': 'Bearer ' + c.key }),
             'Content-Type': 'application/json', 'Accept': 'application/json'
         },
         body:   JSON.stringify(args || {}),

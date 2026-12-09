@@ -20,7 +20,7 @@
          erben, und dann braeuchte es 'wasm-unsafe-eval' und worker-src blob:.
          Herleitung und Rueckfallweg: js/vendor/VERSIONS.md, Abschnitt "Zur CSP". -->
     <meta http-equiv="Content-Security-Policy" content="default-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; script-src 'self'; script-src-elem 'self'; script-src-attr 'none'; style-src 'self' 'unsafe-inline'; style-src-elem 'self'; style-src-attr 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; connect-src 'self' https://api.whop.com https://*.public.blob.vercel-storage.com https://*.make.com https://usrhhjwvoefjdgrwovkg.supabase.co https://nvtjzeffngwfsqjzdrdz.supabase.co; frame-src 'none';">
-    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='85' fill='%2310b981'>◆</text></svg>">
+    <link rel="icon" href="/assets/stackr-concepts/raute-facette.svg" type="image/svg+xml">
     <link rel="manifest" href="/manifest.json">
     <title>Stackr — Eigenbelege</title>
     <link rel="preload" href="../fonts/inter-var-latin.woff2" as="font" type="font/woff2" crossorigin>
@@ -49,7 +49,7 @@
     <!-- TOPNAV -->
     <div class="topnav">
         <div class="topnav-brand">
-            <svg width="16" height="26" viewBox="0 0 64 64" aria-hidden="true"><path d="M32 6 48 32 32 58 16 32Z" fill="currentColor"/></svg>
+            <svg width="16" height="26" viewBox="0 0 64 64" aria-hidden="true"><path d="M32 6 46 29H18Z" fill="#E8FF4A"/><path d="M18 35h28L32 58Z" fill="currentColor"/></svg>
             <div>stackr</div>
         </div>
         <div class="topnav-apps" id="topnavApps" data-active="eigenbelege"></div>
@@ -122,6 +122,7 @@
 <script defer src="../js/companies.js"></script>
 <script defer src="../js/stb-share.js"></script>
 <script defer src="../js/whop-auth.js"></script>
+<script defer src="../js/export-nachlauf.js"></script>
 <script defer src="../js/user-plan.js?v=3"></script>
 <script defer src="../js/blob-attachments.js"></script>
 <!-- Extraktionsheuristik der Belegerkennung (~5 KB, ohne Browser testbar) und der

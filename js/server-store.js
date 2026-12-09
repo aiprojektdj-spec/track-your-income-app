@@ -213,6 +213,7 @@ const ServerStore = {
                 }
                 const results = (r.json && r.json.results) || [];
                 const raus = [], neu = [], serverStand = [], fuehrt = this.fuehrt(company);
+                const abgelehnt = [];
                 let gesperrt = false;
                 stueck.forEach((e, i) => {
                     const x = results[i] || {}, ok = this._opKey(e.op);
@@ -227,6 +228,13 @@ const ServerStore = {
                         this._abweichung(ok + ': gesperrt' + (x.grund ? ' (' + x.grund + ')' : ''));
                         serverStand.push({ t: e.op.t, art: e.op.art, id: e.op.id, key: e.op.key, data: x.data, version: x.version, geloescht: !!x.geloescht });
                         gesperrt = true;
+                        raus.push(e);
+                    }
+                    else if (x.status === 'gesperrt' && fuehrt && e.op.t === 'r') {
+                        // R7: Neuanlage abgelehnt (kein Server-Stand) — lokal entfernen
+                        this._abweichung(ok + ': abgelehnt' + (x.grund ? ' (' + x.grund + ')' : ''));
+                        serverStand.push({ t: 'r', art: e.op.art, id: e.op.id, geloescht: true });
+                        abgelehnt.push({ art: e.op.art, grund: x.grund || '', data: e.op.data });
                         raus.push(e);
                     }
                     else if (x.status === 'konflikt' && e.versuche < 3) {
@@ -245,7 +253,19 @@ const ServerStore = {
                 await this._speicher.ersetzeOps(neu);
                 if (serverStand.length) {
                     const k = await this._uebernehme(company, serverStand, m);
-                    if (k.length && company === Store._companyId) this._neuZeichnen(false, gesperrt
+                    // Die Reihenfolge auf dem Server nennt die entfernte id noch: neu senden
+                    abgelehnt.forEach((a) => {
+                        this._vergiss(m, { t: 's', key: ServerAbbild.ORD + a.art });
+                        this._dirty.add(ServerAbbild.vollerSchluessel(company, a.art));
+                    });
+                    if (company === Store._companyId) abgelehnt.forEach((a) => { this._entwurfSichern(a); this._artikelZuruecksetzen(a); });
+                    if (abgelehnt.some((a) => a.art === 'sales' || a.art === 'retouren') && company === Store._companyId && typeof Bestandscheck !== 'undefined') Bestandscheck.hinweisZeigen();
+                    if (abgelehnt.length) this._spaeter();
+                    if (k.length && company === Store._companyId) this._neuZeichnen(false, abgelehnt.length
+                        ? 'Vom Server abgelehnt (' + abgelehnt.map((a) => a.grund).join(', ') + ').' +
+                          (abgelehnt.some((a) => a.art === 'sales' || a.art === 'retouren')
+                              ? ' Der Eintrag liegt als Entwurf unter Einstellungen → Bestandscheck, bitte Lagerstatus prüfen.' : '')
+                        : gesperrt
                         ? 'Gesperrt (GoBD): Der Server hat die Änderung abgelehnt — Server-Stand übernommen.'
                         : 'Ein anderes Gerät hat das zwischenzeitlich geändert — Server-Stand übernommen.');
                 }
@@ -253,6 +273,47 @@ const ServerStore = {
                 if (neu.length) this._spaeter();
             }
         }
+    },
+
+    // Abgelehnte Neuanlage nicht verlieren: der Datensatz bleibt als Entwurf lokal erhalten
+    // (Schlüssel ist in ServerAbbild.AUSGENOMMEN — wird nie zum Server gesendet).
+    _entwurfSichern(a) {
+        if (!a.data || !a.data.id) return;
+        const liste = Store.get('abgelehnte_entwuerfe') || [];
+        if (liste.some((x) => x.id === a.data.id)) return;
+        liste.push({ id: a.data.id, art: a.art, grund: a.grund, am: new Date().toISOString(), data: a.data });
+        Store.set('abgelehnte_entwuerfe', liste);
+    },
+
+    // Abgelehnte Neuanlage: der Artikelstatus wurde im selben Zug lokal (und per Push auch auf dem
+    // Server) geändert — ohne Rückbuchung bliebe der Artikel „verkauft“ ohne Verkauf bzw. „verfügbar“
+    // trotz Verkauf. Verkauf → verfügbar (wenn kein anderer aktiver Verkauf ihn hält);
+    // Retoure mit Rücknahme → wieder verkauft (wenn ihr Verkauf noch aktiv ist).
+    _artikelZuruecksetzen(a) {
+        if (a.art !== 'sales' && a.art !== 'retouren') return;
+        const d = a.data || {};
+        const aktiv = (s) => s && !s.storniert && !s.gegengebucht && !s._gegenbuchungZu;
+        const verkaeufe = Store.getAllSalesRaw();
+        const purchases = Store.getAllPurchasesRaw();
+        let ziel, ids;
+        if (a.art === 'sales') {
+            ids = d.purchaseIds || (d.purchaseId ? [d.purchaseId] : []);
+            ziel = 'verfuegbar';
+        } else {
+            const v = verkaeufe.find((s) => s.id === d.saleId);
+            if (!aktiv(v) || d.ware === 'keine') return;
+            ids = d.artikelIds || [];
+            ziel = 'verkauft';
+        }
+        let geaendert = false;
+        ids.forEach((pid) => {
+            const p = purchases.find((x) => x.id === pid);
+            if (!p || p.storniert) return;
+            const gehalten = verkaeufe.some((s) => aktiv(s) && s.id !== d.id && (s.purchaseId === pid || (s.purchaseIds || []).indexOf(pid) >= 0));
+            if (ziel === 'verfuegbar' ? (p.status !== 'verkauft' || gehalten) : p.status === 'verkauft') return;
+            p.status = ziel; Store._stampRecord(p); geaendert = true;
+        });
+        if (geaendert) Store.set('purchases', purchases);
     },
 
     _vergiss(m, op) {
@@ -373,19 +434,19 @@ const ServerStore = {
     // ── R7: Rechnungsnummer vom Server ──────────────────────────────────────
     vergibtNummer(company) { return !!company && this.aktiv(company) && this.fuehrt(company); },
 
-    // typ: rechnung | angebot | gutschrift | stornorechnung → 'RE-2026-001' …; wirft ohne Antwort
+    // typ: rechnung | angebot | gutschrift | stornorechnung | retoure → 'RE-2026-001' …; wirft ohne Antwort
     async nummer(company, typ) {
         const fehler = (text) => {
             if (typeof Utils !== 'undefined' && Utils.showToast) Utils.showToast(text, 'error', 8000);
             return new Error(text);
         };
         if (typeof navigator !== 'undefined' && navigator.onLine === false)
-            throw fehler('Offline — Rechnungsnummern vergibt der Server. Bitte speichern, sobald die Verbindung zurück ist.');
+            throw fehler('Offline — ' + (typ === 'retoure' ? 'Retourennummern' : 'Rechnungsnummern') + ' vergibt der Server. Bitte speichern, sobald die Verbindung zurück ist.');
         let r;
         try { r = await this._api({ action: 'nummer', company, typ }); } catch (e) { r = { status: 0, json: {} }; }
         const nr = r && r.json && r.json.nummer;
         if (r.status !== 200 || typeof nr !== 'string' || !nr)
-            throw fehler('Rechnungsnummer vom Server nicht erhalten (HTTP ' + r.status + '). Nichts gespeichert — bitte erneut versuchen.');
+            throw fehler((typ === 'retoure' ? 'Retourennummer' : 'Rechnungsnummer') + ' vom Server nicht erhalten (HTTP ' + r.status + '). Nichts gespeichert — bitte erneut versuchen.');
         this._zaehlerNachziehen(company, nr);
         return nr;
     },
@@ -524,6 +585,87 @@ const ServerStore = {
         const egal = [];
         keys.forEach((k) => { const s = ServerAbbild.schluessel(k); if (s) this._diff(m, k, s.name, egal); this._dirty.delete(k); });
         return keys;
+    },
+
+    // ── StB-Read-Only: fremde serverführende Firma lesend laden (kein Spiegel/Outbox) ──
+    async foreignLoad(companyObj) {
+        const id = companyObj && companyObj.id;
+        if (!/^co_[a-z0-9]{1,40}$/.test(String(id || ''))) throw new Error('Firmen-ID ungültig');
+        // Kollisionsschutz: eigene Nicht-Readonly-Firma nie überschreiben
+        let mine = [];
+        try { mine = JSON.parse(localStorage.getItem('oyi_companies') || '[]'); } catch (e) {}
+        if (mine.some((c) => c && c.id === id && !c._readonly)) {
+            throw new Error('ID-Kollision mit eigener Firma');
+        }
+        const rows = [];
+        let seq = 0;
+        for (let runde = 0; runde < 10000; runde++) {
+            const r = await this._api({ action: 'pull', company: id, seq, limit: 1000 });
+            if (r.status === 403) throw new Error('Kein Zugriff auf diese Firma');
+            if (r.status !== 200) throw new Error('Abruf fehlgeschlagen (' + r.status + ')');
+            (r.json.rows || []).forEach((z) => rows.push(z));
+            seq = r.json.bis || seq;
+            if (!r.json.mehr) break;
+        }
+        const jeArt = Object.create(null), sets = Object.create(null);
+        rows.forEach((z) => {
+            if (z.t === 's') sets[z.key] = z; else (jeArt[z.art] = jeArt[z.art] || []).push(z);
+        });
+        // Vorherigen Server-Mandanten erst jetzt (Abruf ist gelungen) samt Daten entfernen,
+        // sonst bleiben sie ohne Listeneintrag im Browser liegen.
+        this.foreignUnload();
+        try { mine = JSON.parse(localStorage.getItem('oyi_companies') || '[]'); } catch (e) { mine = []; }
+        const neu = {};
+        Object.keys(jeArt).forEach((art) => {
+            const voll = ServerAbbild.vollerSchluessel(id, art);
+            const daten = new Map(), reihe = [];
+            (jeArt[art] || []).forEach((row) => {
+                if (row.geloescht) return;
+                if (!daten.has(row.id)) reihe.push(row.id);
+                daten.set(row.id, row.data);
+            });
+            const ord = sets[ServerAbbild.ORD + art];
+            const ids = (ord && Array.isArray(ord.data)) ? ord.data.concat(reihe) : reihe;
+            const gesehen = new Set(), liste = [];
+            ids.forEach((rid) => { if (daten.has(rid) && !gesehen.has(rid)) { gesehen.add(rid); liste.push(daten.get(rid)); } });
+            neu[voll] = JSON.stringify(liste);
+        });
+        Object.keys(sets).forEach((k) => {
+            if (ServerAbbild.istOrd(k)) return;
+            neu[ServerAbbild.vollerSchluessel(id, k)] = JSON.stringify(sets[k].data);
+        });
+        if (Object.keys(neu).length && typeof Store !== 'undefined' && Store.syncApplyKeys) {
+            Store.syncApplyKeys(neu);
+        }
+        const safeCo = Object.assign({}, companyObj, { _readonly: true, _source: 'server' });
+        if (!/^#[0-9a-fA-F]{6}$/.test(safeCo.farbe || '')) safeCo.farbe = '#10b981';
+        const byId = Object.create(null);
+        mine.forEach((c) => { if (c && c.id) byId[c.id] = c; });
+        byId[id] = safeCo;
+        localStorage.setItem('oyi_companies', JSON.stringify(Object.keys(byId).map((k) => byId[k])));
+        return safeCo;
+    },
+
+    foreignUnload() {
+        let mine = [];
+        try { mine = JSON.parse(localStorage.getItem('oyi_companies') || '[]'); } catch (e) {}
+        const keep = [], drop = [];
+        mine.forEach((c) => {
+            if (c && c._readonly && c._source === 'server') drop.push(c.id);
+            else keep.push(c);
+        });
+        drop.forEach((id) => {
+            const pre = id + '__';
+            if (typeof Store !== 'undefined' && Store._cache) {
+                Object.keys(Store._cache).forEach((k) => {
+                    if (k.indexOf(pre) === 0) {
+                        delete Store._cache[k];
+                        if (Store._idbDelete) { try { Store._idbDelete(k); } catch (e) {} }
+                    }
+                });
+            }
+        });
+        if (drop.length) localStorage.setItem('oyi_companies', JSON.stringify(keep));
     },
 
     // ── Hilfen ──────────────────────────────────────────────────────────────

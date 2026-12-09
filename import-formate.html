@@ -60,7 +60,7 @@
     <section class="section" id="einzeilen">
         <h2>Einzeilen-Format für Lager und Verkauf</h2>
         <p>Ein Artikel je Zeile, der Verkauf optional in derselben Zeile. Importiert wird im Lager über den Dialog „Excel-Import“. Die Spalten, genau in dieser Schreibweise und Reihenfolge (so erkennt Stackr sie ohne Zuordnung):</p>
-        <p><code>Artikelnummer; Kaufdatum; Marke; Beschreibung; Artikeltyp; Größe; Anzahl; Einkaufspreis; Einkaufsquelle; Lagerbereich; Lagerregal; Lagerfach; Warenkategorie; Tags; Notizen; Verkaufsdatum; Verkaufspreis; Plattform; Gebühr EUR; Versand Käufer; Versand Verkäufer; Käufer</code></p>
+        <p><code>Artikelnummer; Kaufdatum; Marke; Beschreibung; Artikeltyp; Größe; Anzahl; Einkaufspreis; Einkaufsquelle; Lagerbereich; Lagerregal; Lagerfach; Warenkategorie; Tags; Notizen; Verkaufsdatum; Verkaufspreis; Plattform; Gebühr EUR; Versand Käufer; Versand Verkäufer; Käufer; USt-Satz</code></p>
         <div class="highlight-box">
             <strong>CSV-Vorlage:</strong> dieselbe Datei, die Stackr im Dialog „Excel-Import“ anbietet. Sie enthält zwei erfundene Beispielzeilen; lösche sie vor dem Import.<br>
             <a class="action" href="vorlagen/stackr-lager-vorlage.csv" download>Vorlage herunterladen (CSV)</a>
@@ -73,6 +73,7 @@
             <li><strong>Tags</strong> kommagetrennt in einer Zelle (<code>Vintage, Nike</code>).</li>
             <li><strong>Verkauf in derselben Zeile:</strong> Ist ein Verkaufspreis größer 0 da, gilt der Artikel als verkauft und der Verkauf wird mit angelegt. Verkaufsdatum leer = Kaufdatum, gefüllt aber ungültig = Zeile übersprungen. Plattform leer = „Sonstiges“.</li>
             <li><strong>Gebühr EUR</strong> wird in Prozent von (Verkaufspreis + Versand Käufer) umgerechnet und auf 2 Nachkommastellen gerundet gespeichert. Im Rückweg kann deshalb ±1 Cent Abweichung entstehen.</li>
+            <li><strong>USt-Satz</strong> der Einkaufsrechnung: <code>19</code>, <code>7</code> oder <code>0</code> (<code>0</code> = ohne Vorsteuer, z. B. Privatkauf). Fehlt er oder ist er ungültig, wird die Zeile trotzdem importiert, aber als „unklar“ ohne Vorsteuer. Bei Regelbesteuerung nennen Vorschau und Ergebnisfenster jede solche Zeile.</li>
             <li><strong>Noch nicht importierbar:</strong> Zustand und Einkaufsnebenkosten (dafür gibt es kein Feld am Artikel).</li>
         </ul>
         <p>Lager → Export → „Einzeilen-Format (.csv)“ schreibt die gefilterten Artikel in genau diese Spalten. Die Datei lässt sich unverändert wieder einlesen; im selben Bestand sind dann alle Zeilen Dubletten.</p>
@@ -91,9 +92,10 @@
     <section class="section" id="einkauf">
         <h2>Einkaufs-CSV</h2>
         <p>Buchungen → „CSV Import“. Die Vorlage gibt es im Dialog („Einkauf-Template.csv“). Spalten:</p>
-        <p><code>Datum; Marke; Artikeltyp; Größe; Beschreibung; Einkaufspreis; Anzahl; Einkaufsquelle; Notizen</code></p>
+        <p><code>Datum; Marke; Artikeltyp; Größe; Beschreibung; Einkaufspreis; Anzahl; Einkaufsquelle; Notizen; USt-Satz</code></p>
         <ul>
             <li><strong>Pflicht:</strong> <code>Datum</code> (es gibt hier kein Standarddatum), <code>Einkaufspreis</code> (≥ 0) und <code>Marke</code> oder <code>Beschreibung</code>.</li>
+            <li><strong>USt-Satz</strong> wie im Einzeilen-Format: <code>19</code>, <code>7</code> oder <code>0</code>; fehlt er oder ist er ungültig, gilt „unklar“ ohne Vorsteuer.</li>
             <li><strong>Anzahl</strong> wird als Feld gespeichert, nicht vervielfacht: eine Zeile = ein Datensatz.</li>
             <li>Trenner Semikolon oder Komma, auch <code>.xlsx</code>/<code>.xls</code>. Wer Artikelnummern, Lagerort oder Verkaufsdaten braucht, nimmt das Einzeilen-Format.</li>
         </ul>

@@ -16,4 +16,5 @@
 .landing .todo{color:#ccc;border-bottom:1px dashed #888}
 @media(max-width:1000px){.landing .stages{gap:14px}.landing .stage{padding:22px}}
 @media(max-width:768px){.landing .stages{grid-template-columns:1fr}.landing .stages-section{padding:60px 0 40px}}
-@media(max-width:540px){.landing .navigation{flex-wrap:wrap;row-gap:6px;column-gap:16px}}
+@media(max-width:540px){.landing .navigation{flex-wrap:wrap;row-gap:6px;column-gap:10px;font-size:13px}}
+.landing .feature-copy p a,.landing .pricing-copy p a,.landing .plan p a{text-decoration:underline}

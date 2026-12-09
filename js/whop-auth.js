@@ -700,6 +700,11 @@ var AuthUI = (function () {
 
     // ── Login-Screen ──────────────────────────────────────────
     function _showLoginScreen(errorMsg) {
+        // Steht schon der Kaufbildschirm (angemeldet, aber kein Abo), kein Login darueber legen:
+        // _validateAndContinue zeigt ihn und meldet false, boot und der OAuth-Callback zeigten
+        // danach noch den Login. Dessen Fokusfalle setzte den Kaufbildschirm inert, er lag aber
+        // obenauf: nicht scrollbar, nicht klickbar (2026-12-07).
+        if (document.getElementById('whopNoMemberOverlay')) return;
         _removeGate('whopLoginOverlay');
         var revokeOffen = false;
         try { revokeOffen = !!localStorage.getItem(LS_REVOKE_PENDING); } catch (e) {}
@@ -711,7 +716,7 @@ var AuthUI = (function () {
         overlay.style.cssText = 'position:fixed;inset:0;background:var(--bg,#08080f);display:flex;align-items:center;justify-content:center;z-index:9999;padding:20px;';
         overlay.innerHTML = [
             '<div style="text-align:center;max-width:380px;width:100%;">',
-            '<div style="font-size:52px;color:var(--accent,#10b981);margin-bottom:16px;line-height:1;">◆</div>',
+            '<div style="font-size:52px;background:linear-gradient(#E8FF4A 50%,var(--text,#eee) 50%);-webkit-background-clip:text;background-clip:text;color:transparent;margin-bottom:16px;line-height:1;">◆</div>',
             '<h1 style="color:var(--text-primary,#fff);font-size:26px;font-weight:800;margin:0 0 8px;letter-spacing:-.5px;">Stackr</h1>',
             '<p style="color:var(--text-muted,#888);font-size:14px;margin:0 0 32px;line-height:1.6;">Dein Buchhaltungs-Tool für Selbstständige</p>',
             errorMsg ? '<div style="background:rgba(239,68,68,.1);border:1px solid rgba(239,68,68,.3);border-radius:8px;padding:10px 14px;margin-bottom:20px;font-size:13px;color:#f87171;text-align:left;">' + _esc(errorMsg) + '</div>' : '',
@@ -747,10 +752,10 @@ var AuthUI = (function () {
 
         var overlay = document.createElement('div');
         overlay.id = 'whopNoMemberOverlay';
-        overlay.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.92);display:flex;align-items:center;justify-content:center;z-index:99999;padding:20px;';
+        overlay.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.92);display:flex;z-index:99999;padding:20px;overflow-y:auto;overscroll-behavior:contain;';
         overlay.innerHTML = [
             '<div style="background:var(--surface,#1e1e2e);border:1px solid var(--border,#2e2e42);border-radius:16px;padding:32px 28px;max-width:440px;width:100%;text-align:center;box-shadow:0 32px 80px rgba(0,0,0,.8);">',
-            '<div style="font-size:40px;color:var(--accent,#10b981);margin-bottom:12px;line-height:1;">◆</div>',
+            '<div style="font-size:40px;background:linear-gradient(#E8FF4A 50%,var(--text,#eee) 50%);-webkit-background-clip:text;background-clip:text;color:transparent;margin-bottom:12px;line-height:1;">◆</div>',
             '<h2 id="waNoMemberTitle" style="color:var(--text-primary,#fff);font-size:21px;margin:0 0 8px;font-weight:800;">Stackr Pro aktivieren</h2>',
             '<p style="color:var(--text-muted,#888);font-size:13.5px;margin:0 0 6px;line-height:1.6;">',
             // "du hast kein aktives Abo" las sich fuer Interessenten wie eine Rechnung statt wie
@@ -795,10 +800,24 @@ var AuthUI = (function () {
             '<div style="flex:1;min-width:0;font-family:monospace;font-size:11px;word-break:break-all;background:var(--surface-2,rgba(255,255,255,.04));border:1px solid var(--border,#2e2e42);border-radius:8px;padding:8px 10px;color:var(--text-secondary,#ccc);text-align:left;">' + _esc(user && (user.id || user.sub) || '') + '</div>',
             '<button data-action="stb-copy-code" data-args="' + _esc(JSON.stringify([(user && (user.id || user.sub)) || ''])).replace(/"/g, '&quot;') + '" style="background:var(--surface-2,rgba(255,255,255,.04));border:1px solid var(--border,#2e2e42);color:var(--text-primary,#fff);font-size:12px;padding:0 12px;border-radius:8px;cursor:pointer;white-space:nowrap;">Kopieren</button>',
             '</div>',
+            // Einladungscode des Mandanten (R7): ohne Abo ist die App zu, deshalb hier einloesen.
+            // Ob der Code gilt, entscheidet allein der Server.
+            '<p style="color:var(--text-muted,#666);font-size:11.5px;margin:10px 0 8px;line-height:1.6;text-align:left;">Oder löse den Einladungscode deines Mandanten ein:</p>',
+            '<div style="display:flex;gap:8px;">',
+            '<input type="text" id="stbRedeemCode" aria-label="Einladungscode" placeholder="STB-XXXXXXXXXXXXXXXX" autocomplete="off" style="flex:1;min-width:0;font-family:monospace;font-size:12px;background:var(--surface-2,rgba(255,255,255,.04));border:1px solid var(--border,#2e2e42);border-radius:8px;padding:8px 10px;color:var(--text-primary,#fff);">',
+            '<button data-action="stb-redeem" style="background:var(--surface-2,rgba(255,255,255,.04));border:1px solid var(--border,#2e2e42);color:var(--text-primary,#fff);font-size:12px;padding:0 12px;border-radius:8px;cursor:pointer;white-space:nowrap;">Einlösen</button>',
+            '</div>',
+            '<div id="stbRedeemStatus" role="status" style="color:var(--text-secondary,#ccc);font-size:12px;margin-top:6px;text-align:left;"></div>',
             '</div>'
         ].join('');
         document.body.appendChild(overlay);
+        // Die ganze Flaeche scrollt, nicht nur die Karte: sonst reagiert das Mausrad neben der
+        // Karte nicht (2026-12-06). margin:auto zentriert, solange alles passt, und laesst den
+        // Kopf sonst oben stehen statt ihn wie align-items:center abzuschneiden.
+        overlay.firstElementChild.style.margin = 'auto';
         _trapFocus(overlay, { closable: false, labelledBy: 'waNoMemberTitle' });
+        // Gekündigt, aber noch in der Löschfrist: Export anbieten, wenn der Server ihn erlaubt
+        if (typeof ExportNachlauf !== 'undefined') ExportNachlauf.anbieten(overlay.firstElementChild);
 
         if (!_focusRecheckBound) {
             _focusRecheckBound = true;

@@ -54,6 +54,10 @@ function welt(o) {
             isConfigured: () => true,
             rpc: async function (name, a) {
                 w.ops.push(name);
+                if (name === 'sync_admin_nutzer') return w.adminNutzer || [];
+                if (name === 'sync_server_nutzer') return w.serverNutzer || [];
+                if (name === 'server_loeschen') { if (w.serverFail) throw new Error('db'); w.ops.push('server ' + a.p_user); return {}; }
+                if (name === 'sync_server_rest_loeschen') { w.ops.push('rest ' + a.p_user); return null; }
                 if (name === 'sync_loeschplan_liste') return Object.values(w.plan).map(r => Object.assign({}, r));
                 if (name === 'sync_loeschplan_vormerken') { a.p_users.forEach(u => { if (!w.plan[u]) w.plan[u] = { user_id: u, inaktiv_seit: new Date(w.d.now).toISOString(), mail1_am: null, mail2_am: null }; }); return a.p_users.length; }
                 if (name === 'sync_loeschplan_mail') { w.plan[a.p_user]['mail' + a.p_nr + '_am'] = new Date(w.d.now).toISOString(); return null; }
@@ -96,7 +100,7 @@ const geloescht = (w, u) => w.ops.some(x => x.indexOf('clearScopes ' + u) === 0)
     w = welt({ env: { SYNC_LOESCHUNG: 'aktiv' } });
     await L.tageslauf(w.d);
     check('2a Mail 1 sofort an B (E-Mail klein), nicht an D (keine Adresse)', w.mails.length === 1 && w.mails[0].email === 'b@x.de' && w.mails[0].nr === 1);
-    check('2b Mail 1 nennt Datum Tag 30 und Prüfliste', /1\. Dezember 2026/.test(w.mails[0].m.betreff) && /Prüfliste/.test(w.mails[0].m.text));
+    check('2b Mail 1 nennt Datum Tag 30 und Prüfliste', /1\. Dezember 2026/.test(w.mails[0].m.betreff) && /Prüfwerte/.test(w.mails[0].m.text));
     w.d.now = T0 + 10 * TAG; await L.tageslauf(w.d);
     check('2c Tag 10: keine weitere Mail', w.mails.length === 1);
     w.d.now = T0 + 23 * TAG; await L.tageslauf(w.d);
@@ -116,6 +120,39 @@ const geloescht = (w, u) => w.ops.some(x => x.indexOf('clearScopes ' + u) === 0)
     w2.plan.user_B = { user_id: 'user_B', inaktiv_seit: new Date(T0 - 40 * TAG).toISOString(), mail1_am: null, mail2_am: new Date(T0 - 8 * TAG).toISOString() };
     await L.tageslauf(w2.d);
     check('3f selbst Freigabe-Empfänger: Daten weg, Pubkey bleibt', geloescht(w2, 'user_B') && !hat(w2, 'delPubkey user_B'));
+
+    check('3g Supabase-Daten vor den Sync-Daten gelöscht',
+          w.ops.indexOf('server user_B') !== -1 && hat(w, 'rest user_B') && w.ops.indexOf('server user_B') < w.ops.indexOf('del user_B co_1') &&
+          w.ops.indexOf('rest user_B') > w.ops.indexOf('delPubkey user_B'));
+    let w4 = welt({ env: { SYNC_LOESCHUNG: 'aktiv' }, nutzer: ['user_A', 'user_E'] });
+    w4.serverNutzer = ['user_B'];
+    w4.plan.user_B = { user_id: 'user_B', inaktiv_seit: new Date(T0 - 40 * TAG).toISOString(), mail1_am: null, mail2_am: new Date(T0 - 8 * TAG).toISOString() };
+    w4.d.storage.sweep = async () => { throw new Error('storage'); };
+    await L.tageslauf(w4.d);
+    check('3j Abbruch beim Anhang-Loeschen: bleibt im Verzeichnis und im Plan', !hat(w4, 'rest user_B') && !!w4.plan.user_B);
+    let w3 = welt({ env: { SYNC_LOESCHUNG: 'aktiv' }, nutzer: ['user_A', 'user_E'] });
+    w3.serverNutzer = ['user_B', 'user_A'];
+    await L.tageslauf(w3.d);
+    check('3h Nutzer nur mit Serverdaten wird vorgemerkt', Object.keys(w3.plan).join() === 'user_B');
+    w3.plan.user_B = { user_id: 'user_B', inaktiv_seit: new Date(T0 - 40 * TAG).toISOString(), mail1_am: null, mail2_am: new Date(T0 - 8 * TAG).toISOString() };
+    w3.serverFail = true;
+    await L.tageslauf(w3.d);
+    check('3i DB-Fehler: Sync-Daten bleiben, Plan bleibt', !geloescht(w3, 'user_B') && !!w3.plan.user_B);
+
+    let w5 = welt({ env: { SYNC_LOESCHUNG: 'aktiv' }, nutzer: ['user_A', 'user_E'] });
+    w5.adminNutzer = ['user_A', 'user_B'];
+    await L.tageslauf(w5.d);
+    check('3k Mitglied ohne Daten wird vorgemerkt, ohne Mail', Object.keys(w5.plan).join() === 'user_B' && !w5.mails.length);
+    w5.d.now = T0 + 30 * TAG; await L.tageslauf(w5.d);
+    check('3l ... und an Tag 30 geloescht', hat(w5, 'rest user_B') && !w5.plan.user_B && !w5.mails.length);
+    let w6 = welt({ env: { SYNC_LOESCHUNG: 'aktiv' }, nutzer: ['user_A', 'user_E', 'user_B'] });
+    w6.adminNutzer = ['user_F', 'user_G', 'user_H', 'user_I'];
+    let r6 = await L.tageslauf(w6.d);
+    check('3m Mitglieder ohne Daten: keine Massen-Schwelle, alle vorgemerkt',
+          r6.status === 'aktiv' && Object.keys(w6.plan).sort().join() === 'user_B,user_F,user_G,user_H,user_I');
+    let w7 = welt({ env: { SYNC_LOESCHUNG: 'aktiv' }, nutzer: ['user_A', 'user_B', 'user_D', 'user_F', 'user_G', 'user_H'] });
+    w7.adminNutzer = Array.from({ length: 50 }, (_, i) => 'user_Z' + i);
+    check('3n viele Admin-Eintraege verwaessern den Daten-Schutz nicht', (await L.tageslauf(w7.d)).grund === 'massen');
 
     // 4 wieder aktiv
     w = welt({ env: { SYNC_LOESCHUNG: 'aktiv' } });
@@ -164,6 +201,35 @@ const geloescht = (w, u) => w.ops.some(x => x.indexOf('clearScopes ' + u) === 0)
     const lsrc = fs.readFileSync(path.join(ROOT, 'api/_loeschung.js'), 'utf8');
     check('8c whopMitglieder holt E-Mails ueber whopEmails ohne try/catch', /var mails = await whopEmails\(env, fetchFn\);/.test(lsrc));
 
+    // 9 Migration Serverdaten (statisch; gegen echte DB noch nicht geprüft)
+    const srv = fs.readFileSync(path.join(ROOT, 'supabase/migrations/20261203000001_loeschung_server.sql'), 'utf8').replace(/--[^\n]*/g, '');
+    check('9a Ausnahme verlangt Schalter, Owner und 30 Tage',
+          /current_setting\('stackr\.loeschung', true\) = p_company[\s\S]*?ist_owner\(p_company\)[\s\S]*?interval '30 days'/.test(srv));
+    check('9b audit_log: nur alt/neu/details leeren, kein delete/truncate',
+          /new\.alt is null and new\.neu is null and new\.details is null/.test(srv) &&
+          /grant update \(alt, neu, details\) on table audit_log to stackr_app/.test(srv) &&
+          !/delete from audit_log|grant[^;]*delete[^;]*audit_log/i.test(srv));
+    check('9c server_loeschen nur für service_role, definer, Eigentümer stackr_app',
+          /grant execute on function server_loeschen\(text\)\s+to service_role/.test(srv) &&
+          /alter function server_loeschen\(text\)\s+owner to stackr_app/.test(srv) &&
+          /returns jsonb language plpgsql security definer[\s\S]*?begin\s+perform set_config\('stackr\.user', p_user, true\);/.test(srv));
+    const koerper = (s) => s.replace(/\r/g, '').replace(/--[^\n]*/g, '').match(/function records_gobd_sperre\(\)[\s\S]*?end \$\$;/)[0].replace(/\s+/g, ' ');
+    const r7 = fs.readFileSync(path.join(ROOT, 'supabase/migrations/20261201000001_r7_rechnungen.sql'), 'utf8');
+    check('9d Sperr-Trigger = R7-Fassung plus genau der Lösch-Zweig',
+          koerper(srv).replace("if tg_op = 'DELETE' then if loeschung_erlaubt(old.company_id) then return old; end if; end if; ", '') === koerper(r7));
+
+    check('9e admin_members: Personendaten, Notizen, Tags weg; Abgleich schreibt sie nicht zurück',
+          /on conflict \(whop_user_id\) do update set email = '', name = '', username = ''/.test(srv) &&
+          /delete from admin_notes\s+where whop_user_id = p_user/.test(srv) &&
+          /delete from admin_member_tags\s+where whop_user_id = p_user/.test(srv) &&
+          /create trigger sync_admin_members_anonym before update on admin_members/.test(srv) &&
+          /new\.status is distinct from old\.status/.test(srv));
+    const zahl = srv.match(/update admin_payments set [\s\S]*?;/)[0];
+    check('9f admin_payments: genau die Personenfelder geleert, Beträge/Datum/Währung bleiben, Trigger bei insert und update',
+          ['whop_user_id', 'membership_id', 'card_brand', 'card_last4', 'failure_message'].every(f => zahl.indexOf(f + " = ''") !== -1) &&
+          !/(amount_cents|refunded_cents|currency|created_at|paid_at)\s*:?=[^=]|delete from admin_payments/.test(srv.replace(/new\.created_at (is null|<=)/g, '')) &&
+          /create trigger sync_admin_payments_anonym before insert or update on admin_payments/.test(srv));
+
     // 7 Migration und Verdrahtung
     const sql = fs.readFileSync(path.join(ROOT, 'supabase/migrations/20261026000002_loeschplan.sql'), 'utf8');
     const fns = ['sync_loeschplan_liste()', 'sync_loeschplan_vormerken(text[])', 'sync_loeschplan_mail(text, integer)',
@@ -175,6 +241,21 @@ const geloescht = (w, u) => w.ops.some(x => x.indexOf('clearScopes ' + u) === 0)
     check('7c blob-cleanup ruft loeschung.laufen(now)', /await loeschung\.laufen\(now\)/.test(bc));
     const ss = fs.readFileSync(path.join(ROOT, 'api/_sync-store.js'), 'utf8');
     check('7d Sync-Adapter: listUsers/delPubkey für Redis und Supabase', (ss.match(/listUsers:/g) || []).length === 3 && (ss.match(/delPubkey:/g) || []).length === 3);
+
+    // 10 Nachbesserung J2 (20261207000001_loeschung_nachbesserung.sql)
+    const nb = fs.readFileSync(path.join(ROOT, 'supabase/migrations/20261207000001_loeschung_nachbesserung.sql'), 'utf8').replace(/--[^\n]*/g, '');
+    const restFn = (nb.match(/create or replace function sync_server_rest_loeschen[\s\S]*?\$\$;/)[0] || '');
+    check('10a sync_server_rest_loeschen deckt alle admin_*-Tabellen mit whop_user_id ab',
+          ['admin_members', 'admin_notes', 'admin_member_tags', 'admin_payments', 'admin_abuse_flags', 'admin_bulk_items']
+              .every(t => restFn.indexOf(t) !== -1));
+    check('10b sync_server_rest_loeschen loescht auth_cache',
+          /delete from auth_cache\s+where user_id\s*=\s*p_user/.test(restFn));
+    check('10c server_loeschen verhindert doppelten daten_geloescht-Eintrag im audit_log',
+          /if not exists\s*\(\s*select 1 from audit_log a where a\.company_id = v_c and a\.aktion = 'daten_geloescht'\s*\)/i.test(nb));
+    check('10d Rechte & Eigentuemer in Nachbesserung vollstaendig',
+          /alter function server_loeschen\(text\)\s+owner to stackr_app/.test(nb) &&
+          /grant execute on function server_loeschen\(text\)\s+to service_role/.test(nb) &&
+          /grant execute on function sync_server_rest_loeschen\(text\)\s+to service_role/.test(nb));
 
     console.log('\n' + pass + '/' + total + ' bestanden');
     process.exit(pass === total ? 0 : 1);

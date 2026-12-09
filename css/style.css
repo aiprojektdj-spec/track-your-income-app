@@ -2907,6 +2907,45 @@ body.stb-readonly #dashNewOffer,
 body.stb-readonly #emptyNewInvoice,
 body.stb-readonly #emptyNewOffer { display: none !important; }
 
+/* Lager, Eigenbelege und Rechnungspositionen: dieselbe Luecke wie oben (Knoepfe ohne
+   passendes data-action-Suffix). Store bzw. Server weisen die Schreibvorgaenge ohnehin ab;
+   hier verschwinden nur die Knoepfe. Bewusst NICHT ausgeblendet: der Zonen-Knopf mit
+   Zonennamen (zeigt eine Information, wird nur unklickbar) und #layoutConfigGrid (Ansicht). */
+body.stb-readonly #neuArtikelBtn,
+body.stb-readonly #bulkEinkaufBtn,
+body.stb-readonly #lagerKategorienBtn,
+body.stb-readonly #lagerStatusBtn,
+body.stb-readonly #sidebarNeuArtikel,
+body.stb-readonly #sidebarBulkEinkauf,
+body.stb-readonly #sidebarExcelImport,
+body.stb-readonly #salesImportBtn,
+body.stb-readonly #lagerBulkStatus,
+body.stb-readonly #lagerBulkVerkauf,
+body.stb-readonly #layoutAddZone,
+body.stb-readonly #layoutEditToggle,
+body.stb-readonly #layoutEditStart,
+body.stb-readonly [data-sell],
+body.stb-readonly [data-edit-sale],
+body.stb-readonly [data-storno-lager],
+body.stb-readonly [data-status-modal],
+body.stb-readonly [data-edit-lager],
+body.stb-readonly [data-delete-lager],
+body.stb-readonly [data-upload-photo],
+body.stb-readonly [data-zone-pick][title="Zone zuordnen"],
+body.stb-readonly [data-action="eb-navigate"][data-page="neu"],
+body.stb-readonly [data-action="eb-import-csv"],
+body.stb-readonly [data-action="eb-confirm-beleg"],
+body.stb-readonly [data-action="eb-produkt-form"],
+body.stb-readonly [data-action="eb-edit-produkt"],
+body.stb-readonly [data-action="eb-delete-produkt"],
+body.stb-readonly #addPosition,
+body.stb-readonly #addFromLager,
+body.stb-readonly #npSave,
+body.stb-readonly .pos-new-prod,
+body.stb-readonly .pos-lager-btn,
+body.stb-readonly .pos-remove { display: none !important; }
+body.stb-readonly [data-zone-pick] { pointer-events: none; }
+
 /* ============================================
    Akademie — Merkkästen (js/akademie.js)
    ============================================ */

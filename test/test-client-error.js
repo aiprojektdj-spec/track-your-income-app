@@ -63,6 +63,7 @@ function sbExec(name, a) {
     }
     // Täglicher Fristen-Lauf aus api/blob-cleanup.js (test/test-aufraeumen.js prüft ihn)
     if (name === 'sync_aufraeumen') return { rate_limits: 0, clerr_counts: 0, clerr_types: 0 };
+    if (name === 'sync_umgezogene_firmen') return [];
     throw new Error('unbekannte rpc ' + name);
 }
 global.fetch = function (url, opts) {

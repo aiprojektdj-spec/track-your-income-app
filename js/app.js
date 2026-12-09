@@ -192,7 +192,10 @@ const App = {
                 setTimeout(() => this.showBackupModal && this.showBackupModal(), 300);
             }
             // Backup-Hinweis-Banner (verzögert damit Seite erst gerendert ist)
-            setTimeout(() => this._showBackupBanner(), 2000);
+            setTimeout(() => {
+                this._showBackupBanner();
+                if (typeof Bestandscheck !== 'undefined') Bestandscheck.hinweisZeigen(); // R7: abgelehnte Entwürfe
+            }, 2000);
         }
     },
 
@@ -1250,6 +1253,8 @@ const App = {
     },
 
     showOnboarding() {
+        // Steuerberater ohne eigenes Abo richtet keine Firma ein (js/stb-share.js)
+        if (typeof StbShare !== 'undefined' && StbShare.mandantenStattOnboarding && StbShare.mandantenStattOnboarding()) return;
         // Show language picker first if not already chosen explicitly
         const langChosen = localStorage.getItem('stackr_lang_chosen');
         if (!langChosen) {
@@ -1349,7 +1354,7 @@ const App = {
         document.getElementById('onboarding').innerHTML = `
             <div class="onboarding-overlay">
                 <div class="onboarding-card" style="text-align:center;max-width:420px;">
-                    <div style="font-size:36px;color:var(--accent);margin-bottom:16px;">◆</div>
+                    <div style="font-size:36px;background:linear-gradient(#E8FF4A 50%,var(--text,#eee) 50%);-webkit-background-clip:text;background-clip:text;color:transparent;margin-bottom:16px;">◆</div>
                     <h2 style="margin-bottom:8px;">${L.t('ob.lang.title')}</h2>
                     <p style="color:var(--text-muted);font-size:13px;margin-bottom:32px;">${L.t('ob.lang.subtitle')}</p>
                     <div style="display:flex;gap:16px;justify-content:center;">
@@ -2203,6 +2208,18 @@ const App = {
                 <input type="file" accept=".xlsx,.xls" id="xlsxImportFile" style="display:none;">
                 <div id="xlsxImportStatus" style="font-size:12px;color:var(--text-secondary);"></div>
             </div>
+            <div class="section" style="border:1px solid var(--border);border-radius:8px;padding:14px;">
+                <div class="section-title"><i class="ti ti-braces"></i> JSON-Automation-Import (v1)</div>
+                <p style="color:var(--text-secondary);font-size:12px;margin-bottom:10px;">
+                    Versionierte JSON-Datei (<code>schemaVersion: 1</code>) mit Einkäufen, Verkäufen und Ausgaben importieren — mit Vorschau, <code>ext_id</code>-Dublettenschutz und Periodenprüfung.<br>
+                    <em>Stackr sendet nie Daten an eine KI; was du in deine KI kopierst, entscheidest du.</em>
+                </p>
+                <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                    <button class="btn btn-small" id="jsonAutoTemplateBtn"><i class="ti ti-download"></i> JSON-Beispiel herunterladen</button>
+                    <button class="btn btn-small" id="jsonAutoExportBtn"><i class="ti ti-file-export"></i> Bestand als JSON exportieren</button>
+                    <button class="btn btn-small btn-primary" id="jsonAutoImportOpenBtn"><i class="ti ti-upload"></i> JSON-Datei importieren</button>
+                </div>
+            </div>
             <div class="section">
                 <div class="section-title"><i class="ti ti-stethoscope"></i> Diagnose für Support</div>
                 <p style="margin-bottom:10px;color:var(--text-secondary);font-size:12px;">Exportiert Fehlerprotokoll, App-Version und Speicherstatus als Textdatei — keine Buchhaltungsdaten enthalten. Zum Anhängen an eine Support-E-Mail.</p>
@@ -2841,6 +2858,32 @@ const App = {
             }).catch(err => {
                 if (statusEl) statusEl.innerHTML = `<span style="color:var(--danger);">${Utils.escapeHtml(Utils.errorText(err, 'Import fehlgeschlagen. Bitte erneut versuchen.'))}</span>`;
                 Utils.showToast(Utils.errorText(err, 'Import fehlgeschlagen. Bitte erneut versuchen.'), 'error');
+            });
+        });
+
+        document.getElementById('jsonAutoTemplateBtn')?.addEventListener('click', () => {
+            if (typeof JsonAutomationImport !== 'undefined') JsonAutomationImport.beispielHerunterladen();
+        });
+        document.getElementById('jsonAutoExportBtn')?.addEventListener('click', () => {
+            if (typeof JsonAutomationImport === 'undefined') return;
+            JsonAutomationImport.exportHerunterladen({
+                firma: this._importTargetLabel(),
+                purchases: Store.getAllPurchasesRaw(),
+                sales: Store.getAllSalesRaw(),
+                expenses: Store.getAllExpensesRaw()
+            });
+        });
+        document.getElementById('jsonAutoImportOpenBtn')?.addEventListener('click', () => {
+            if (typeof JsonAutomationImport === 'undefined') return;
+            JsonAutomationImport.oeffneDialog({
+                firma: this._importTargetLabel(),
+                heute: Utils.todayISO(),
+                gesperrt: d => Store.isPeriodLocked(d),
+                ustPflicht: d => EinkaufUst.pflicht(d),
+                kategorien: Ausgaben._kategorien,
+                normUstSatz: v => Ausgaben._normUstSatz(v),
+                store: Store,
+                nachImport: () => { this.refreshCurrentPage(); this.updateNavBadges(); }
             });
         });
 

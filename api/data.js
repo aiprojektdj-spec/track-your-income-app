@@ -5,6 +5,7 @@
 // 20261028000001_server_umzug.sql (RLS-Weg E-A: jede Funktion setzt stackr.user = Whop-ID).
 // Der Browser spricht nie direkt mit Supabase.
 //
+// Ohne Pro-Abo: pull/changes bleiben lesend offen, solange der Nutzer im loeschplan steht.
 // POST mit Whop-Bearer-Token (Pro, s. api/_auth.js), Body { action, company, … }:
 //   pull           ohne company: { firmen } (firmen_lesen)
 //                  mit company:  aenderungen_seit ab seq (Default 0 = Vollabzug), blätternd
@@ -58,6 +59,8 @@ var MAX_AUDIT   = 2000;                    // Einträge je migrate_commit
 var PARALLEL    = 4;                       // gleichzeitige RPCs je Request (DB serialisiert je Firma)
 var RATE_MAX    = 120;                     // je Nutzer und Minute — der Umzug schickt viele Stücke
 var IP_RATE_MAX = 120;                     // je IP und Minute, vor Whop
+var STB_EINLOESEN_MAX     = 10;            // Einlöse-Versuche je Nutzer bzw. IP …
+var STB_EINLOESEN_FENSTER = 600;           // … in 10 Minuten
 var MAX_ENTPACKT = 64 * 1024 * 1024;       // gzip-Body entpackt (Schutz gegen gzip-Bomben)
 var PRAEFIX     = { rechnung: 'RE', angebot: 'AN', gutschrift: 'GU', stornorechnung: 'SR' };   // wie Store
 
@@ -69,6 +72,16 @@ function rpcFehler(res, e, wo) {
     if (m && m[1] === '403') return res.status(403).json({ error: 'kein_zugriff' });
     _log.logError('data', wo, e);
     return res.status(502).json({ error: 'db_fehler' });
+}
+
+// Vercel nimmt auch als Antwort nur 4,5 MB. Ein einzelner Datensatz mit grossem Anhang kam
+// gzip-komprimiert herein (s. Kopf) und geht deshalb auch so wieder hinaus.
+function antworte(req, res, obj) {
+    var s = JSON.stringify(obj);
+    if (s.length <= 3.5 * 1024 * 1024 || !/\bgzip\b/.test(req.headers['accept-encoding'] || '')) return res.status(200).json(obj);
+    res.setHeader('Content-Encoding', 'gzip');
+    res.setHeader('Content-Type', 'application/json; charset=utf-8');
+    return res.status(200).send(zlib.gzipSync(s));
 }
 
 // Kleine Warteschlange: höchstens n Aufrufe gleichzeitig, Ergebnisse in Eingangsreihenfolge.
@@ -130,6 +143,40 @@ async function schreibeOp(userId, company, op, umzug) {
     return Object.assign({ t: 'r', art: op.art, id: op.id }, r);
 }
 
+// R7: Reihenfolge, in der die Verkaufs-Trigger richtig prüfen: erst alles Übrige und was Verkäufe
+// freigibt (Löschen, Storno), dann Retouren zu vorhandenen Verkäufen, dann Verkäufe, dann Retouren
+// zu Verkäufen aus demselben Paket. Ergebnisse in Eingangsreihenfolge.
+// Kette im selben Paket (Verkauf → Retoure → Wiederverkauf desselben Artikels): diese Retouren und
+// alle Verkäufe ihrer Artikel laufen zuletzt einzeln, nach Anlagezeit — sonst prüft der Trigger den
+// Wiederverkauf vor der Retoure, die den Artikel freigibt.
+async function schreibeGeordnet(userId, company, ops, umzug) {
+    var verkaeufe = {}, kettenArtikel = {};
+    function aktiv(op) { return !op.geloescht && !!op.data && !op.data.storniert && !op.data.gegengebucht && !op.data._gegenbuchungZu; }
+    function artikel(d) { return (d.purchaseIds || []).concat(d.purchaseId ? [d.purchaseId] : []); }
+    function istVerkauf(op) { return op.t === 'r' && op.art === 'sales' && aktiv(op); }
+    function istKettenRetoure(op) { return op.t === 'r' && op.art === 'retouren' && op.data && verkaeufe[op.data.saleId]; }
+    ops.forEach(function (op) { if (istVerkauf(op)) verkaeufe[op.id] = op; });
+    ops.forEach(function (op) { if (istKettenRetoure(op)) artikel(verkaeufe[op.data.saleId].data).forEach(function (p) { kettenArtikel[p] = true; }); });
+    var stufen = [[], [], [], []], out = new Array(ops.length);
+    ops.forEach(function (op, i) {
+        var s = 0;
+        if (istVerkauf(op)) s = artikel(op.data).some(function (p) { return kettenArtikel[p]; }) ? 3 : 2;
+        else if (op.t === 'r' && op.art === 'retouren') s = istKettenRetoure(op) ? 3 : 1;
+        stufen[s].push(i);
+    });
+    // Kette: nach createdAt (bei Gleichstand Verkauf vor Retoure), wenn alle eins haben (Store setzt
+    // es immer); sonst wie bisher erst Verkäufe, dann Retouren.
+    var mitZeit = stufen[3].every(function (i) { return ops[i].data.createdAt; });
+    stufen[3].sort(function (a, b) {
+        var z = mitZeit ? String(ops[a].data.createdAt).localeCompare(String(ops[b].data.createdAt)) : 0;
+        return z || ((ops[a].art === 'retouren') - (ops[b].art === 'retouren')) || a - b;
+    });
+    for (var n = 0; n < stufen.length; n++) {
+        await jeweils(stufen[n], n === 3 ? 1 : PARALLEL, async function (i) { out[i] = await schreibeOp(userId, company, ops[i], umzug); });
+    }
+    return out;
+}
+
 // Alle Zeilen der Firma vom Server (blätternd) → Prüfsumme wie im Browser.
 async function serverPruefsumme(userId, company) {
     var records = [], settings = [], seq = 0, runde = 0;
@@ -189,7 +236,6 @@ module.exports = async function handler(req, res) {
 
     var a = await auth.pruefe(req);
     if (!a.ok) return res.status(a.status).json({ error: a.error });
-    if (!a.pro) return res.status(403).json({ error: 'pro_required' });
     var userId = a.userId;
 
     if (rateOk) {
@@ -206,18 +252,47 @@ module.exports = async function handler(req, res) {
     body = body || {};
     var action = body.action;
     var company = String(body.company || '');
-    if (!(action === 'pull' && !body.company) && !COMPANY_RE.test(company))
+    var ohneCompany = (action === 'pull' && !body.company) || action === 'stb_einloesen';
+    if (!ohneCompany && !COMPANY_RE.test(company))
         return res.status(400).json({ error: 'bad_company' });
+
+    // StB-Zugang bleibt kostenlos (02-ENTSCHEIDUNGEN.md): stb_einloesen und lesendes
+    // pull/changes/status fuer Rolle stb_lesen brauchen kein Pro-Abo.
+    var stbFirmen = null;
+    // Gekuendigt, aber in der Loeschfrist (loeschplan, Entscheidung 2026-12-02): nur pull/changes.
+    var inFrist = false;
+    if (!a.pro && (action === 'pull' || action === 'changes')) {
+        try { inFrist = (await db.rpc('sync_loeschplan_eintrag', { p_user: userId })) === true; }
+        catch (e) { return rpcFehler(res, e, 'LOESCHPLAN'); }
+    }
+    if (!a.pro && !inFrist) {
+        var stbLesen = action === 'stb_einloesen';
+        if (!stbLesen && action === 'pull' && !body.company) {
+            try {
+                var fList = (await db.rpc('firmen_lesen', { p_user: userId })) || [];
+                if (fList.some(function (x) { return x.rolle === 'stb_lesen'; })) {
+                    stbFirmen = fList.filter(function (x) { return x.rolle === 'stb_lesen'; });
+                    stbLesen = true;
+                }
+            } catch (e) { return rpcFehler(res, e, 'FIRMEN_LESEN'); }
+        } else if (!stbLesen && (action === 'pull' || action === 'changes' || action === 'status')) {
+            try {
+                var rolle = await db.rpc('firma_rolle', { p_user: userId, p_company: company });
+                if (rolle === 'stb_lesen') stbLesen = true;
+            } catch (e) { return rpcFehler(res, e, 'FIRMA_ROLLE'); }
+        }
+        if (!stbLesen) return res.status(403).json({ error: 'pro_required' });
+    }
 
     try {
         if (action === 'pull' || action === 'changes') {
             if (action === 'pull' && !body.company) {
-                return res.status(200).json({ firmen: await db.rpc('firmen_lesen', { p_user: userId }) });
+                return res.status(200).json({ firmen: stbFirmen || await db.rpc('firmen_lesen', { p_user: userId }) });
             }
             var seq = body.seq == null ? (action === 'pull' ? 0 : NaN) : Number(body.seq);
             if (!Number.isInteger(seq) || seq < 0) return res.status(400).json({ error: 'bad_seq' });
             var lim = Math.min(Math.max(parseInt(body.limit, 10) || 500, 1), 1000);
-            return res.status(200).json(await db.rpc('aenderungen_seit', { p_user: userId, p_company: company, p_seq: seq, p_limit: lim }));
+            return antworte(req, res, await db.rpc('aenderungen_seit', { p_user: userId, p_company: company, p_seq: seq, p_limit: lim }));
         }
 
         if (action === 'push' || action === 'migrate') {
@@ -229,7 +304,7 @@ module.exports = async function handler(req, res) {
                 if (f) return res.status(400).json({ error: 'bad_op', index: i, feld: f });
             }
             var umzug = action === 'migrate';
-            var results = await jeweils(ops, PARALLEL, function (op) { return schreibeOp(userId, company, op, umzug); });
+            var results = await schreibeGeordnet(userId, company, ops, umzug);
             var konflikt = results.some(function (r) { return r.status === 'konflikt'; });
             return res.status(konflikt ? 409 : 200).json({ results: results });
         }
@@ -262,6 +337,9 @@ module.exports = async function handler(req, res) {
             var anzahl = body.anzahl === undefined ? 1 : body.anzahl;
             if (!Number.isInteger(anzahl) || anzahl < 1 || anzahl > 500) return res.status(400).json({ error: 'bad_anzahl' });
             return res.status(200).json(await db.rpc('eb_nummern_vergeben', { p_user: userId, p_company: company, p_anzahl: anzahl }));
+        }
+        if (action === 'nummer' && body.typ === 'retoure') {
+            return res.status(200).json(await db.rpc('retoure_nummer_vergeben', { p_user: userId, p_company: company }));
         }
         if (action === 'nummer') {
             var praefix = PRAEFIX[body.typ];
@@ -302,6 +380,51 @@ module.exports = async function handler(req, res) {
                 Object.assign(out, { status: ab && ab.status, server: srv, kette: kette, protokoll: text });
             }
             return res.status(200).json(out);
+        }
+
+        if (action === 'stb_einladen') {
+            var code = 'STB-' + crypto.randomBytes(8).toString('hex').toUpperCase();
+            var ttl  = Math.min(Math.max(parseInt(body.ttl_stunden, 10) || 72, 1), 168);
+            var ein  = await db.rpc('stb_einladung_erstellen', {
+                p_user: userId, p_company: company, p_code_hash: sha256(code), p_ttl_stunden: ttl
+            });
+            return res.status(200).json(Object.assign({ code: code }, ein));
+        }
+
+        if (action === 'stb_einloesen') {
+            var rohCode = String(body.code || '').trim().toUpperCase();
+            if (!/^STB-[0-9A-F]{16}$/.test(rohCode)) return res.status(400).json({ error: 'bad_code' });
+            // Eigener enger Deckel gegen Code-Raten, je Nutzer und je IP (best-effort wie oben).
+            if (rateOk) {
+                try {
+                    if (await store.rateHit('data:stb_einloesen:' + userId, STB_EINLOESEN_FENSTER) > STB_EINLOESEN_MAX
+                        || await store.rateHit('data:stb_einloesen_ip:' + ip, STB_EINLOESEN_FENSTER) > STB_EINLOESEN_MAX)
+                        return res.status(429).json({ error: 'rate_limited' });
+                } catch (e) { await alertOps('data', 'stb-einloesen-rate-limit-open', e && e.message); }
+            }
+            return res.status(200).json(await db.rpc('stb_einladung_einloesen', {
+                p_user: userId, p_code_hash: sha256(rohCode)
+            }));
+        }
+
+        if (action === 'stb_liste') {
+            return res.status(200).json(await db.rpc('stb_mitglieder_lesen', { p_user: userId, p_company: company }));
+        }
+
+        if (action === 'stb_einladungen_widerrufen') {
+            return res.status(200).json(await db.rpc('stb_einladungen_widerrufen', { p_user: userId, p_company: company }));
+        }
+
+        if (action === 'stb_widerrufen') {
+            var stbUser = String(body.stb_user || '').trim();
+            if (!stbUser || stbUser.length > 100) return res.status(400).json({ error: 'bad_stb_user' });
+            var weg = await db.rpc('stb_zugang_widerrufen', {
+                p_user: userId, p_company: company, p_stb_user: stbUser
+            });
+            // Auch eine alte E2E-Freigabe (api/sync.js grant) beenden, sonst signiert
+            // api/blob-upload.js diesem StB weiter Anhaenge. Gilt je Konto, nicht je Firma.
+            await store.revokeGrant(userId, stbUser);
+            return res.status(200).json(weg);
         }
     } catch (e) {
         return rpcFehler(res, e, 'RPC_' + String(action || '').toUpperCase());

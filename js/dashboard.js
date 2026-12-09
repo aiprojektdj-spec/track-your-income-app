@@ -618,6 +618,8 @@ const Dashboard = {
             ...base,
             series: [{ name: 'Einnahmen', data: einnahmen }, { name: 'Ausgaben', data: ausgaben }],
             stroke: { curve: 'smooth', width: 2 },
+            // Markengelb nur im Dunkelmodus (auf Weiss nicht lesbar)
+            colors: base.theme.mode === 'dark' ? ['#E8FF4A', ...base.colors.slice(1)] : base.colors,
             fill: { type: 'gradient', gradient: { shadeIntensity: 0, opacityFrom: 0.35, opacityTo: 0.02, stops: [0, 95] } },
             markers: { size: 0, hover: { size: 4 } },
             xaxis: { ...base.xaxis, labels: { ...base.xaxis.labels, formatter: value => value } }

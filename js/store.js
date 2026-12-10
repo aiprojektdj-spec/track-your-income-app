@@ -650,6 +650,7 @@ const Store = {
             // JSON-Inhalt innerhalb des ZIPs: gleicher Name, aber .json
             const innerName = `backup${coName}_${ts}${suffix}.json`;
 
+            const firmenId = this._companyId;   // vor dem await: Firmenwechsel moeglich
             const jsonData = this.exportAll();
             const zipData  = await this._createZip(innerName, jsonData);
 
@@ -658,8 +659,8 @@ const Store = {
             await writable.write(zipData.buffer);
             await writable.close();
 
-            localStorage.setItem('_fs_backup_last', new Date().toISOString());
-            localStorage.setItem('_fs_backup_last_file', filename);
+            BackupMerker.setzen('_fs_backup_last', new Date().toISOString(), firmenId);
+            BackupMerker.setzen('_fs_backup_last_file', filename, firmenId);
 
             // Alte Backups aufräumen — nur letzte 60 behalten
             await this._pruneFileSystemBackups(60);

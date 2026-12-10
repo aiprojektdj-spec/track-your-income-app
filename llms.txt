@@ -1,0 +1,51 @@
+# stackr (getstackr.de)
+
+> Buchhaltung, Rechnungen, EÜR, Lager und DATEV-Export für Selbstständige, Freelancer, Kleinunternehmer (§ 19 UStG), Reseller und GbRs in Deutschland.
+
+stackr ist eine webbasierte Buchhaltungssoftware für kleine Unternehmen und Einzelkämpfer. Alle Angaben auf dieser Seite entsprechen dem Stand des öffentlich zugänglichen Angebots auf `getstackr.de`.
+
+## Preise & Testphase
+
+- **Pro monatlich:** 15,00 € / Monat (Endpreis ohne Umsatzsteuer nach § 19 UStG)
+- **Pro jährlich:** 135,00 € / Jahr (Endpreis ohne Umsatzsteuer nach § 19 UStG)
+- **Testphase:** 7 Tage kostenlos testen für Neukunden (gültiges Zahlungsmittel erforderlich; ohne Kündigung vor Ablauf geht der Test in das gewählte Abo über; Kündigung jederzeit über Whop zum Ende des bezahlten Zeitraums).
+
+## Zielgruppen
+
+- **Reseller (Vinted, eBay, Kleinanzeigen):** Artikelbezogene Bestandsführung vom Einkauf bis zum Verkauf, Eigenbelege für Privatankäufe und Differenzbesteuerung (§ 25a UStG).
+- **Kleinunternehmer (§ 19 UStG):** Rechnungen ohne Umsatzsteuerausweis, Schutz vor versehentlichem Steuerausweis (§ 14c UStG) und Überwachung der Umsatzgrenzen (25.000 € Vorjahr / 100.000 € laufendes Jahr).
+- **Selbstständige & Freelancer:** Laufende Einnahmen- und Ausgabenerfassung, Belegverwaltung und EÜR-Auswertung.
+- **GbR & eGbR:** Gemeinsame Buchführung durch eine Person mit Gewinnverteilung auf die Gesellschafter und Einordnung zur Gewerbesteuer (Freibetrag 24.500 €).
+
+## Zentrale Funktionen & Abgrenzung
+
+- **E-Rechnung inklusive:** XRechnung 3.0 (UN/CEFACT CII) ausstellen sowie XRechnung- und ZUGFeRD-Eingangsrechnungen einlesen – im regulären Tarif ohne Aufpreis enthalten.
+- **§ 14c-UStG-Schutz:** Bei aktivierter Kleinunternehmerregelung wird kein Umsatzsteuerausweis erzeugt, um eine Steuerschuld nach § 14c UStG zu vermeiden.
+- **Lager + § 25a UStG + GbR:** Artikellager mit Einkaufspreis, Verkaufszuordnung, Eigenbelegen und wählbarer Differenzbesteuerung (§ 25a UStG) je Artikel sowie GbR-Gewinnverteilung.
+- **EÜR & DATEV-Export:** Auswertung als Orientierung für die Anlage EÜR sowie DATEV-Export (SKR 03 / SKR 04, optional mit Beleg-ZIP) und kostenloser Lesezugriff für den Steuerberater.
+- **Datenhaltung:** Buchhaltungsdaten werden lokal im Browser gespeichert; optional steht ein Ende-zu-Ende-verschlüsselter Cloud-Sync zur Verfügung.
+- **Abgrenzung:** stackr ersetzt keine Steuerberatung und übermittelt Steuererklärungen nicht direkt an ELSTER.
+
+## Vergleich & Ratgeber
+
+- [Buchhaltungssoftware für Reseller & Kleinunternehmer im Vergleich](https://getstackr.de/buchhaltungssoftware-reseller.html): Faktenbasierter Vergleich von stackr mit gängigen Alternativen (sevdesk, Lexware Office, FastBill, Papierkram, Accountable, BuchhaltungsButler).
+- [Buchhaltung für Vinted- & eBay-Verkäufer](https://getstackr.de/buchhaltung-reseller-vinted.html): Privatverkauf vs. Gewerbe, DAC7-Meldungen, § 25a UStG und Ein-/Verkäufe buchen.
+- [Lager & Bestandsführung für Reseller](https://getstackr.de/lager-bestandsfuehrung-reseller.html): Artikelbestand, Einkaufspreise, Eigenbelege und Verknüpfung mit der Buchhaltung.
+- [EÜR-Software für Kleinunternehmer](https://getstackr.de/euer-software.html): Funktionsweise der Einnahmenüberschussrechnung und Vorbereitung der Anlage EÜR.
+- [Rechnung schreiben als Kleinunternehmer & XRechnung](https://getstackr.de/rechnung-schreiben-kleinunternehmer.html): Pflichtangaben nach § 14 UStG, Hinweis auf § 19 UStG und E-Rechnung.
+- [Kleinunternehmergrenze 2026 & 2027](https://getstackr.de/kleinunternehmergrenze-2026-2027.html): Umsatzgrenzen (25.000 € / 100.000 €) und Wechsel zur Regelbesteuerung.
+- [DATEV-Export für Selbstständige](https://getstackr.de/datev-export-selbststaendige.html): Buchungsstapel (SKR 03 / SKR 04) und Beleg-ZIP für die Steuerberatung.
+- [Buchhaltung für die GbR](https://getstackr.de/buchhaltung-gbr.html): Gewinnverteilung auf Gesellschafter, Gewerbesteuer-Freibetrag und eGbR.
+
+## Rechtliches & Kontakt
+
+- [Startseite](https://getstackr.de/)
+- [Impressum](https://getstackr.de/impressum.html)
+- [Datenschutz](https://getstackr.de/datenschutz.html)
+- [AGB](https://getstackr.de/agb.html)
+- [Cookies](https://getstackr.de/cookies.html)
+- [Widerruf & Erstattung](https://getstackr.de/refund.html)
+- [Barrierefreiheit](https://getstackr.de/barrierefreiheit.html)
+- [Verfahrensdokumentation](https://getstackr.de/verfahrensdokumentation.html)
+- [Kontakt](https://getstackr.de/kontakt.html)
+- [Verträge kündigen](https://getstackr.de/kuendigen.html)

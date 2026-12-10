@@ -7,12 +7,14 @@
 //      fester Reihenfolge, Ergebnisse bleiben in Eingangsreihenfolge
 //   3. Browser: Retourennummer vom Server, abgelehnte Neuanlage wird lokal entfernt
 //
-// Gegen echte Datenbank (Preview-Branch) noch zu prüfen:
+// Gegen echte Datenbank (Preview-Branch) geprüft am 2026-12-08, alle bestanden, ein offener Befund
+// zur Erstattungsgrenze: plan/db-test-r7-verkauf-2026-12-08.md, Aufgabe 1.12 d in plan/01-AUFGABEN.md.
 //   a) retoure_nummer_vergeben: Start = höchste RT-JJJJ-Nummer + 1, Audit, Nicht-Owner 42501
 //   b) Doppelverkauf: zweiter Verkauf derselben purchaseId → 'gesperrt'; erlaubt nach Löschen,
 //      Storno, Gegenbuchung, Rechnungsstorno, Retoure 'zurueck'/'defekt'
 //   c) Erstattung: bis zum offenen Betrag ok, +0,01 → 'gesperrt'; Rechnung mit Teilzahlungen:
 //      Grenze über alle Zahlungsverkäufe
+//      Retoure auf stornierten/gegengebuchten Verkauf → 'gesperrt' (1.12 d); Betrag senken bleibt ok
 //   d) server_fuehrt = false (Umzug, Spiegel): nichts wird abgelehnt
 //   e) Shopify-Doppelimport meldet weiter 'doppelt' (Trigger läuft nach dem Unique-Index)
 // =============================================================================
@@ -38,6 +40,8 @@ assert.ok(/server_fuehrt/.test(MIG), 'nur bei „Server führt“');
 assert.ok(/\+ 0\.005/.test(MIG), 'Toleranz wie js/retouren.js');
 assert.ok(/v_rech <> '' and s\.data->>'_invoiceId' = v_rech\s+and r7_verkauf_aktiv\(s\.data\)/.test(MIG),
     'Erstattungsgrenze: Zahlungen der Rechnung nur, wenn aktiv (auch nicht gegengebucht)');
+assert.ok(/if v_sale is null then return null; end if;\s+if not r7_verkauf_aktiv\(v_sale\) then\s+raise exception using errcode = 'SR001'/.test(MIG),
+    '1.12 d: keine Retoure auf stornierten oder gegengebuchten Verkauf');
 assert.ok(/new\.art = 'retouren' and tg_op = 'UPDATE' and not old\.geloescht[\s\S]*?weiterverkauft/.test(MIG),
     'J1 Fund 5: Retoure nach Weiterverkauf gegen Loeschen/Aendern geschuetzt');
 assert.ok(/grant execute on function retoure_nummer_vergeben\(text, text\) to service_role;/.test(MIG));

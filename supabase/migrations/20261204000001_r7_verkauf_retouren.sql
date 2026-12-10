@@ -17,6 +17,7 @@
 --    (unbeschädigt oder beschädigt).
 --    Erstattung (F1): Verkaufspreis + Käuferversand − übrige Erstattungen, Toleranz 0,005 wie
 --    js/retouren.js. Rechnungsverkäufe: über alle Zahlungsverkäufe derselben Rechnung.
+--    Auf einen stornierten oder gegengebuchten Verkauf gibt es keine Retoure (2026-12-10).
 --    Annahme: Ist der Verkauf auf dem Server nicht vorhanden, wird die Retoure nicht geprüft.
 --    datensatz_schreiben sperrt vorab die Firmenzeile, parallele Schreibungen laufen also
 --    nacheinander; eigene Sperren braucht der Trigger nicht.
@@ -210,6 +211,9 @@ begin
     select s.data into v_sale from records s
      where s.company_id = new.company_id and s.art = 'sales' and s.id = v_sale_id and not s.geloescht;
     if v_sale is null then return null; end if;
+    if not r7_verkauf_aktiv(v_sale) then
+        raise exception using errcode = 'SR001', message = 'Verkauf ist storniert oder gegengebucht';
+    end if;
     v_rech := coalesce(v_sale->>'_invoiceId', '');
 
     select array_agg(s.id),

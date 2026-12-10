@@ -608,3 +608,4 @@ a.sr-settings-row:hover strong { text-decoration: underline; text-underline-offs
 }
 /* Markengelb 2026-12-08: gelber Punkt hinter dem Schriftzug */
 .stackr-shell .topnav-brand > div::after { content: '.'; color: var(--brand); }
+:root:not([data-theme="light"]) .dash-main-chart .dash-swatch:not(.dash-swatch-secondary) { background: var(--brand); }

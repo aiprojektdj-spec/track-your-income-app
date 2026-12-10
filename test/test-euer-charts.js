@@ -37,6 +37,7 @@ const ctx = {
         querySelectorAll: () => [],
         addEventListener: () => {}
     },
+    getComputedStyle: () => ({ getPropertyValue: () => '' }),
     addEventListener: () => {},
     console
 };

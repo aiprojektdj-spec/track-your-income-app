@@ -33,7 +33,8 @@ const Dashboard = {
             text: css.getPropertyValue('--text-primary').trim(),
             muted: css.getPropertyValue('--text-muted').trim(),
             border: css.getPropertyValue('--border').trim(),
-            secondary: css.getPropertyValue('--control').trim()
+            danger: css.getPropertyValue('--danger').trim(),
+            series: [1, 2, 3].map(n => css.getPropertyValue('--chart-' + n).trim())
         };
     },
 
@@ -51,7 +52,7 @@ const Dashboard = {
         return {
             chart: { type, height, parentHeightOffset: 0, background: 'transparent', toolbar: { show: false }, zoom: { enabled: false }, fontFamily: 'Inter, Arial, sans-serif', foreColor: palette.muted, animations: { enabled: false } },
             theme: { mode: isDark ? 'dark' : 'light' },
-            colors: [palette.text, palette.secondary, palette.muted],
+            colors: palette.series,
             plotOptions: { bar: { columnWidth: '42%', borderRadius: 2, borderRadiusApplication: 'end' } },
             fill: { opacity: 1 },
             stroke: { width: 0 },
@@ -511,7 +512,7 @@ const Dashboard = {
         this._chartGewinn = new ApexCharts(el, {
             ...this._chartOptions('area', 260, labels, [gewinne]),
             series: [{ name: (typeof I18n !== 'undefined' ? I18n.t('chart.profit') : 'Gewinn'), data: gewinne }],
-            colors: [palette.text],
+            colors: [palette.series[0]],
             stroke: { curve: 'straight', width: 2 },
             fill: { type: 'solid', opacity: 0.06 },
             markers: { size: 0, hover: { size: 4 } }
@@ -532,7 +533,8 @@ const Dashboard = {
                     { name: (typeof I18n !== 'undefined' ? I18n.t('chart.expenses') : 'Ausgaben'),  data: stats.map(s => parseFloat(s.ausgaben.toFixed(2)))  },
                     { name: (typeof I18n !== 'undefined' ? I18n.t('chart.profit')   : 'Gewinn'),    data: stats.map(s => parseFloat(s.gewinn.toFixed(2)))    }
                 ],
-                fill: { type: ['solid', 'solid', 'pattern'], pattern: { style: 'slantedLines', width: 5, height: 5, strokeWidth: 2 } }
+                // Verlustjahr: Gewinnbalken rot
+                colors: [palette.series[0], palette.series[1], ({ value }) => value < 0 ? palette.danger : palette.series[2]]
             });
             this._chartJahres.render();
         }
@@ -618,8 +620,6 @@ const Dashboard = {
             ...base,
             series: [{ name: 'Einnahmen', data: einnahmen }, { name: 'Ausgaben', data: ausgaben }],
             stroke: { curve: 'smooth', width: 2 },
-            // Markengelb nur im Dunkelmodus (auf Weiss nicht lesbar)
-            colors: base.theme.mode === 'dark' ? ['#E8FF4A', ...base.colors.slice(1)] : base.colors,
             fill: { type: 'gradient', gradient: { shadeIntensity: 0, opacityFrom: 0.35, opacityTo: 0.02, stops: [0, 95] } },
             markers: { size: 0, hover: { size: 4 } },
             xaxis: { ...base.xaxis, labels: { ...base.xaxis.labels, formatter: value => value } }

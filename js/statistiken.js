@@ -451,8 +451,6 @@ const Statistiken = {
                 datasets: [{
                     label: 'Gewinn',
                     data: brandLabels.length ? brandData : [0],
-                    backgroundColor: brandData.map(v => v >= 0 ? 'rgba(16,185,129,0.7)' : 'rgba(239,68,68,0.7)'),
-                    borderWidth: 1
                 }]
             },
             options: { ...this._defaultOptions(true), plugins: { legend: { display: false } } }
@@ -484,9 +482,6 @@ const Statistiken = {
                 datasets: [{
                     label: 'Gewinn',
                     data: platLabels.length ? platLabels.map(p => platProfit[p]) : [0],
-                    backgroundColor: 'rgba(16,185,129,0.7)',
-                    borderColor: '#10b981',
-                    borderWidth: 1
                 }]
             },
             options: { ...this._defaultOptions(false), plugins: { legend: { display: false } } }
@@ -499,7 +494,12 @@ const Statistiken = {
             typeCounts[t] = (typeCounts[t] || 0) + 1;
         });
         const typeLabels = Object.keys(typeCounts).sort((a, b) => typeCounts[b] - typeCounts[a]);
-        const colors = ['#10b981', '#3b82f6', '#8b93f8', '#f5a623', '#ef5350', '#14b8a6', '#0891b2', '#f97316'];
+        // Sechs Diagrammfarben: ab dem siebten Typ zusammenfassen, sonst wiederholen sie sich
+        if (typeLabels.length > 6) {
+            const rest = typeLabels.splice(5).reduce((sum, t) => sum + typeCounts[t], 0);
+            typeCounts['Übrige'] = rest;
+            typeLabels.push('Übrige');
+        }
 
         this._createChart('chartTypes', {
             type: 'doughnut',
@@ -507,7 +507,6 @@ const Statistiken = {
                 labels: typeLabels.length ? typeLabels : ['Keine Daten'],
                 datasets: [{
                     data: typeLabels.length ? typeLabels.map(t => typeCounts[t]) : [1],
-                    backgroundColor: typeLabels.length ? typeLabels.map((_, i) => colors[i % colors.length]) : ['#2d2d44']
                 }]
             },
             options: {
@@ -552,8 +551,6 @@ const Statistiken = {
                 datasets: [{
                     label: 'Gewinn',
                     data: monthLabels2.length ? monthKeys.map(k => monthProfit[k]) : [0],
-                    backgroundColor: monthKeys.map(k => monthProfit[k] >= 0 ? 'rgba(16,185,129,0.7)' : 'rgba(239,68,68,0.7)'),
-                    borderWidth: 1
                 }]
             },
             options: { ...this._defaultOptions(false), plugins: { legend: { display: false } } }
@@ -589,15 +586,13 @@ const Statistiken = {
                 datasets: [
                     {
                         label: 'Durchschn. EK',
+                        farbe: 2,
                         data: avgBrands.length ? avgBrands.map(b => brandEK[b] / brandCount[b]) : [0],
-                        backgroundColor: 'rgba(239,68,68,0.7)',
-                        borderWidth: 1
                     },
                     {
                         label: 'Durchschn. VK',
+                        farbe: 1,
                         data: avgBrands.length ? avgBrands.map(b => brandVK[b] / brandCount[b]) : [0],
-                        backgroundColor: 'rgba(16,185,129,0.7)',
-                        borderWidth: 1
                     }
                 ]
             },
@@ -639,8 +634,6 @@ const Statistiken = {
                 datasets: [{
                     label: 'ROI %',
                     data: roiTypes.length ? roiData : [0],
-                    backgroundColor: roiData.map(v => v >= 0 ? 'rgba(59,130,246,0.7)' : 'rgba(239,68,68,0.7)'),
-                    borderWidth: 1
                 }]
             },
             options: {

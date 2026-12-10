@@ -67,6 +67,69 @@ returns void language sql set search_path = public, pg_temp as $$
      where company_id = p_company
 $$;
 
+-- ── Vorwarnung zum Stichtag ─────────────────────────────────────────────────────
+create table if not exists alt_sync_vorwarnung (
+    user_id       text        primary key,
+    vorgemerkt_am timestamptz not null default now(),
+    mail_am       timestamptz
+);
+alter table alt_sync_vorwarnung enable row level security;
+
+create or replace function sync_alt_vorwarnung_liste()
+returns jsonb language sql stable set search_path = public, pg_temp as $$
+    select coalesce(jsonb_agg(to_jsonb(v)), '[]'::jsonb) from alt_sync_vorwarnung v
+$$;
+
+create or replace function sync_alt_vorwarnung_vormerken(p_users text[])
+returns void language sql set search_path = public, pg_temp as $$
+    insert into alt_sync_vorwarnung (user_id) select unnest(p_users) on conflict (user_id) do nothing
+$$;
+
+create or replace function sync_alt_vorwarnung_mail(p_user text)
+returns void language sql set search_path = public, pg_temp as $$
+    update alt_sync_vorwarnung set mail_am = now() where user_id = p_user
+$$;
+
+create or replace function sync_alt_vorwarnung_entfernen(p_user text)
+returns void language sql set search_path = public, pg_temp as $$
+    delete from alt_sync_vorwarnung where user_id = p_user
+$$;
+
+revoke all on alt_sync_vorwarnung from public, anon, authenticated;
+grant select, insert, update, delete on table alt_sync_vorwarnung to service_role;
+revoke all on function sync_alt_vorwarnung_liste()             from public, anon, authenticated;
+revoke all on function sync_alt_vorwarnung_vormerken(text[])   from public, anon, authenticated;
+revoke all on function sync_alt_vorwarnung_mail(text)          from public, anon, authenticated;
+revoke all on function sync_alt_vorwarnung_entfernen(text)     from public, anon, authenticated;
+grant execute on function sync_alt_vorwarnung_liste()          to service_role;
+grant execute on function sync_alt_vorwarnung_vormerken(text[]) to service_role;
+grant execute on function sync_alt_vorwarnung_mail(text)       to service_role;
+grant execute on function sync_alt_vorwarnung_entfernen(text)  to service_role;
+
+-- ── Kontoloeschung ──────────────────────────────────────────────────────────────
+-- Fassung aus 20261207000001 plus alt_sync_umzug (enthaelt user_id). create or replace
+-- behaelt die dort gesetzten Rechte. alt_sync_vorwarnung ebenso.
+create or replace function sync_server_rest_loeschen(p_user text)
+returns void language sql set search_path = public, pg_temp as $$
+    delete from integrations where user_id = p_user;
+    delete from server_nutzer where user_id = p_user;
+    -- Auch ohne vorhandene Zeile anlegen: sonst brächte der nächste Abgleich die Daten zurück
+    insert into admin_members (whop_user_id, anonymisiert_am) values (p_user, now())
+    on conflict (whop_user_id) do update set email = '', name = '', username = '',
+           -- status leeren: meldet Whop spaeter 'active', ist das ein Wechsel (Marke faellt)
+           suspended_reason = '', status = '', anonymisiert_am = now();
+    delete from admin_notes       where whop_user_id = p_user;
+    delete from admin_member_tags where whop_user_id = p_user;
+    delete from admin_abuse_flags where whop_user_id = p_user;
+    delete from admin_bulk_items  where whop_user_id = p_user;
+    delete from auth_cache        where user_id      = p_user;
+    delete from alt_sync_umzug    where user_id      = p_user;
+    delete from alt_sync_vorwarnung where user_id    = p_user;
+    update admin_payments set whop_user_id = '', membership_id = '', card_brand = '',
+           card_last4 = '', failure_message = '', anonymisiert_am = now()
+     where whop_user_id = p_user;
+$$;
+
 -- ── Rechte ──────────────────────────────────────────────────────────────────────
 revoke all on alt_sync_umzug from public, anon, authenticated;
 grant select, insert, update, delete on table alt_sync_umzug to service_role;

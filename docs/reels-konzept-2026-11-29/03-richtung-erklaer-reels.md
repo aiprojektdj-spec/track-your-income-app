@@ -75,7 +75,14 @@ Gleicher Text, gleiche Stimme, zwei Fassungen:
 
 Verglichen werden Haltequote und gespeichert pro Aufruf. Die bessere Fassung wird Standard.
 
-## Pilotfolge: „Umsatz ist nicht dein Geld“
+## Pilotfolge: „Umsatz ist nicht dein Geld“ (VERWORFEN, 2026-12-10)
+
+> **Nicht produzieren.** Totes Konzept, am 2026-12-05 durch „Die Umsatz-Falle“ ersetzt
+> (`output/reels/umsatz-falle/`). Das Skript unten bleibt nur zur Herkunft stehen.
+>
+> Achtung, gilt auch für „Die Umsatz-Falle“: 5.000 € bzw. 3.000 € im Monat liegen aufs Jahr über
+> der Kleinunternehmergrenze (§ 19 UStG, 25.000 € Vorjahresumsatz). Ohne den Status ginge noch
+> Umsatzsteuer ab. Vor dem Posten die Zahlen anpassen.
 
 | Sprechertext | Bild |
 |---|---|

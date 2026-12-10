@@ -85,12 +85,10 @@ Gegen den Code geprüft am 2026-12-06 (Stand `origin/master`).
 - **c) Shopify-Import, mit R10:** Retourennummer vom Server (`ServerStore.nummer`) vor
   `Retouren.buche` holen. Bis dahin lehnt `ShopifyImport.importiere` bei „Server führt“ mit
   `status: 'pruefen'` ab (`js/shopify-import.js`, Kommentar `R7`).
-- **d) Erstattung auf gegengebuchte oder stornierte Zahlung selbst (Entscheidung offen).** Beim
-  DB-Test am 2026-12-08 gefunden (`plan/db-test-r7-verkauf-2026-12-08.md`, Befund). Eine Retoure mit
-  `saleId` = gegengebuchte Teilzahlung zählt diese Zahlung in die Grenze ein: `s.id = v_sale_id` ohne
-  `r7_verkauf_aktiv`. Folge: Auf einer Rechnung lässt sich mehr erstatten, als aktiv bezahlt ist.
-  Nur über die API erreichbar. Der DB-Test selbst (Prüfliste a–e im Kopf des Tests) ist erledigt:
-  105/105.
+- **d) Erstattung auf gegengebuchte oder stornierte Zahlung selbst · ✅ erledigt 2026-12-10
+  (PR #115).** App und Trigger lehnen Retouren auf solche Verkäufe ab, DB-Test 49/49
+  (`plan/db-test-retoure-altsync-2026-12-10.md`). Die Migration `20261204000001` kommt erst mit
+  dem Livegang auf Prod. Der DB-Test R7 (Prüfliste a–e im Kopf des Tests) ist erledigt: 105/105.
 
 ### 1.11 Bestandscheck für Altdaten vor den Audit-Fixes · ✅ erledigt 2026-10-19 (PR #61, #63)
 

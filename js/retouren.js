@@ -22,6 +22,10 @@ const Retouren = {
     _saleBrutto(sale) {
         return (parseFloat(sale.verkaufspreis) || 0) + (parseFloat(sale.versandkostenKaeufer) || 0);
     },
+    // Wie r7_verkauf_aktiv auf dem Server: eine Gegenbuchung setzt `gegengebucht`, nicht `storniert`
+    _verkaufAktiv(s) {
+        return !s.storniert && !s.gegengebucht && !s._gegenbuchungZu;
+    },
     _bisherErstattet(saleId) {
         return Store.getRetouren().filter(r => r.saleId === saleId)
             .reduce((s, r) => s + (parseFloat(r.erstattungBetrag) || 0), 0);
@@ -55,7 +59,7 @@ const Retouren = {
         if (e.saleId) {
             sale = Store.getSales(true).find(s => s.id === e.saleId);
             if (!sale) return { ok: false, fehler: 'Verkauf nicht gefunden' };
-            if (sale.storniert) return { ok: false, fehler: 'Der Verkauf ist storniert' };
+            if (!this._verkaufAktiv(sale)) return { ok: false, fehler: 'Der Verkauf ist storniert' };
             const offen = this._saleBrutto(sale) - this._bisherErstattet(sale.id);
             if (erstattung > offen + 0.005) {
                 return { ok: false, fehler: 'Erstattung über dem noch nicht erstatteten Verkaufsbetrag (' + offen.toFixed(2).replace('.', ',') + ' €)' };
@@ -124,7 +128,7 @@ const Retouren = {
         // Sales), das Stornieren des Sale-Spiegels hätte also KEINE Wirkung auf die gemeldete USt.
         // Für Rechnungen ist eine Gutschrift (§17 UStG) der korrekte Weg, nicht eine Retoure.
         const recentSales = Store.getSales()
-            .filter(s => !s._invoiceId)
+            .filter(s => !s._invoiceId && this._verkaufAktiv(s))
             .sort((a, b) => (b.datum || '').localeCompare(a.datum || ''))
             .slice(0, 100);
         const salesOptions = recentSales.map(s => {

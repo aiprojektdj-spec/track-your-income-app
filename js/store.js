@@ -2476,7 +2476,7 @@ const Store = {
         const counter = this.getRechInvoiceCounter();
         const year = new Date().getFullYear();
         const n = (counter._year === year ? (counter['SR'] || 0) : 0) + 1;
-        return `SR-${year}-${String(n).padStart(4, '0')}`;
+        return typeof RechNummer !== 'undefined' ? RechNummer.nummer('stornorechnung', year, n) : `SR-${year}-${String(n).padStart(4, '0')}`;
     },
 
     async nextStornoNumber() {
@@ -2492,7 +2492,7 @@ const Store = {
             let nr;
             do {
                 counter['SR'] = (counter['SR'] || 0) + 1;
-                nr = `SR-${year}-${String(counter['SR']).padStart(4, '0')}`;
+                nr = typeof RechNummer !== 'undefined' ? RechNummer.nummer('stornorechnung', year, counter['SR']) : `SR-${year}-${String(counter['SR']).padStart(4, '0')}`;
             } while (vorhanden.has(nr));
             this._rechSet('invoice_counter', counter);
             return nr;
@@ -2613,7 +2613,7 @@ const Store = {
         const prefix = typ === 'rechnung' ? 'RE' : typ === 'angebot' ? 'AN' : 'GU';
         const year = new Date().getFullYear();
         const n = (counter._year === year ? (counter[prefix] || 0) : 0) + 1;
-        return `${prefix}-${year}-${String(n).padStart(3, '0')}`;
+        return typeof RechNummer !== 'undefined' ? RechNummer.nummer(typ, year, n) : `${prefix}-${year}-${String(n).padStart(3, '0')}`;
     },
 
     async nextRechInvoiceNumber(typ) {
@@ -2637,7 +2637,7 @@ const Store = {
             let candidate;
             do {
                 counter[prefix] = (counter[prefix] || 0) + 1;
-                candidate = `${prefix}-${year}-${String(counter[prefix]).padStart(3, '0')}`;
+                candidate = typeof RechNummer !== 'undefined' ? RechNummer.nummer(typ, year, counter[prefix]) : `${prefix}-${year}-${String(counter[prefix]).padStart(3, '0')}`;
             } while (existingNrs.has(candidate));
             // Synchron (this._cache) UND awaited async in IDB schreiben — der Lock darf erst
             // freigegeben werden, NACHDEM der neue Counter-Stand tatsächlich in IDB angekommen ist,

@@ -79,7 +79,7 @@ async function call(body) {
 function geraet(serverAntwort) {
     const ls = new Map(), mem = { meta: {}, out: {} }, toasts = [], nav = { onLine: true }, anfragen = [];
     const localStorage = { getItem: (k) => (ls.has(k) ? ls.get(k) : null), setItem: (k, v) => ls.set(k, String(v)), removeItem: (k) => ls.delete(k) };
-    const ctx = ladeModule(['js/store.js', 'js/server-abbild.js', 'js/server-store.js'], {
+    const ctx = ladeModule(['js/store.js', 'js/server-meldungen.js', 'js/server-abbild.js', 'js/server-store.js'], {
         localStorage,
         fetch: async (url, o) => {
             const b = JSON.parse(o.body); anfragen.push(b);
@@ -169,7 +169,7 @@ function geraet(serverAntwort) {
     G.SS.notiere('co_f__reselling_sales');
     await G.SS.verarbeite();
     assert.deepStrictEqual(JSON.parse(G.Store._cache['co_f__reselling_sales']).map(s => s.id), ['s1']);
-    assert.ok(G.toasts.some(t => /abgelehnt/.test(t) && /Entwurf/.test(t) && /Lagerstatus/.test(t) && /bereits verkauft/.test(t)), G.toasts.join('|'));
+    assert.ok(G.toasts.some(t => /Entwurf/.test(t) && /Lagerstatus/.test(t) && /bereits verkauft/.test(t)), G.toasts.join('|'));
     G.anfragen.length = 0;
     await G.SS.verarbeite();
     const ops = G.anfragen.flatMap(b => b.ops || []);

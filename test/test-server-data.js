@@ -349,5 +349,63 @@ async function call(body, token) {
     assert.strictEqual((await call({ action: 'pull', company: C })).code, 403, 'ohne Eintrag im Löschplan kein Zugriff');
     ok('data: gekündigt in der Frist nur pull/changes');
 
-    console.log('\n' + pass + '/8 Prüfungen bestanden ✅');
+    // ── 9. E2 (gelöschte settings) & E5 (audit_lesen) + Migration 20261208000001 ─
+    proFlag = true;
+    const e25 = ohneKommentare(fs.readFileSync(path.join(MIG, '20261208000001_r9_e2_e5.sql'), 'utf8'));
+    for (const [fnName, fnArgs] of [['einstellung_loeschen', 'text, text, text, integer'], ['audit_lesen', 'text, text, bigint, integer']]) {
+        const sig = fnName + '(' + fnArgs + ')';
+        const mFn = new RegExp('create or replace function ' + fnName + '\\(([^)]*)\\)([\\s\\S]*?)\\bas \\$\\$([\\s\\S]*?)\\$\\$').exec(e25);
+        assert.ok(mFn, sig + ' fehlt in 20261208000001');
+        assert.ok(/security definer/.test(mFn[2]) && /set search_path = public, pg_temp/.test(mFn[2]), sig + ': Sicherheit/search_path');
+        assert.ok(/^p_user text,/.test(mFn[1].trim()), sig + ': p_user zuerst');
+        const erste = mFn[3].replace(/^\s*declare[\s\S]*?\bbegin\b/, '').replace(/^\s*begin\b/, '').trim();
+        assert.ok(/^perform set_config\('stackr\.user', p_user, true\);/.test(erste), sig + ': set_config zuerst');
+        assert.ok(new RegExp('alter function ' + sig.replace(/[()]/g, '\\$&') + '\\s+owner to stackr_app').test(e25), sig + ': owner stackr_app');
+        assert.ok(new RegExp('revoke all on function ' + sig.replace(/[()]/g, '\\$&') + '\\s+from public, anon, authenticated;').test(e25), sig + ': revoke');
+        assert.ok(new RegExp('grant execute on function ' + sig.replace(/[()]/g, '\\$&') + '\\s+to service_role;').test(e25), sig + ': grant service_role');
+    }
+    assert.ok(/alter table settings add column if not exists geloescht boolean not null default false/.test(e25));
+    assert.ok(/when \(new\.key in \('closed_years', 'ust_perioden'\) and not new\.geloescht\)/.test(e25), 'Trigger schuetzt Perioden bei Loeschung');
+    assert.ok(/v_fuehrt and p_key in \('closed_years', 'ust_perioden'\)/.test(e25), 'GoBD-Schutz in einstellung_loeschen');
+
+    assert.strictEqual(Abbild.pruefzeilen([], [{ key: 'brands', data: ['Nike'], geloescht: true }]), '', 'gelöschte Einstellung zählt nicht');
+    rpcs = [];
+    antwort.einstellung_loeschen = { status: 'ok', version: 4, seq: 11 };
+    r = await call({ action: 'push', company: C, ops: [{ t: 's', key: 'brands', geloescht: true, version: 3 }] });
+    assert.strictEqual(r.code, 200);
+    assert.strictEqual(r.body.results[0].status, 'ok');
+    const elArgs = rpcs.find(x => x.name === 'einstellung_loeschen').args;
+    assert.deepStrictEqual(elArgs, { p_user: 'user_1', p_company: C, p_key: 'brands', p_version: 3 });
+
+    antwort.aenderungen_seit = {
+        rows: [
+            { t: 'r', art: 'sales', id: 's1', data: { b: 1, a: 2 }, geloescht: false },
+            { t: 's', key: 'brands', data: ['Nike'], geloescht: true },
+            { t: 's', key: 'settings', data: { ku: true }, geloescht: false }
+        ], mehr: false, bis: 4, seq: 4
+    };
+    const psE2 = await call({ action: 'pruefsumme', company: C });
+    assert.strictEqual(psE2.code, 200);
+    assert.strictEqual(psE2.body.settings, 1, 'geloeschtes setting nicht mitgezaehlt');
+
+    assert.strictEqual((await call({ action: 'audit', company: C, seq: -1 })).code, 400, 'audit bad_seq');
+    rpcs = [];
+    antwort.audit_lesen = { bis: 2, mehr: false, rows: [{ seq: 2, aktion: 'anlegen', art: 'sales', entity_id: 's1' }] };
+    r = await call({ action: 'audit', company: C, seq: 1, limit: 50 });
+    assert.strictEqual(r.code, 200);
+    assert.deepStrictEqual(rpcs.find(x => x.name === 'audit_lesen').args, { p_user: 'user_1', p_company: C, p_seq: 1, p_limit: 50 });
+    assert.strictEqual(r.body.rows.length, 1);
+
+    // audit lesen fuer StB (ohne Pro) und in Loeschfrist (ohne Pro)
+    proFlag = false;
+    antwort.sync_auth_cache_get = null;
+    antwort.sync_loeschplan_eintrag = false;
+    antwort.firma_rolle = 'stb_lesen';
+    assert.strictEqual((await call({ action: 'audit', company: C, seq: 0 })).code, 200, 'StB darf audit lesen');
+    antwort.firma_rolle = 'owner';
+    antwort.sync_loeschplan_eintrag = true;
+    assert.strictEqual((await call({ action: 'audit', company: C, seq: 0 })).code, 200, 'in Frist darf audit lesen');
+    ok('E2 (einstellung_loeschen + pruefsumme) & E5 (audit_lesen + StB/Frist + Migration)');
+
+    console.log('\n' + pass + '/9 Prüfungen bestanden ✅');
 })().catch((e) => { console.error(e); process.exit(1); });

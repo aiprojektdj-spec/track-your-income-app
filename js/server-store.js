@@ -89,7 +89,7 @@ const ServerStore = {
         const o = optionen || {};
         if (!o.versionen) {
             const co = (typeof Companies !== 'undefined' && Companies.getAll) ? Companies.getAll().find((c) => c.id === company) : null;
-            const r = await this._api({ action: 'firma_anlegen', company, name: co ? co.name : '', land: co ? co.land : 'DE' });
+            const r = await this._api({ action: 'firma_anlegen', company, name: co ? co.name : '', rechtsform: ServerAbbild.rechtsform(company), land: co ? co.land : 'DE' });
             if (r.status !== 200) throw new Error('Firma auf dem Server anlegen: HTTP ' + r.status);
         }
         const l = this.firmen();
@@ -146,7 +146,7 @@ const ServerStore = {
             }
             await this._sende();
         })();
-        try { await this._laeuft; } finally { this._laeuft = null; }
+        try { await this._laeuft; } finally { this._laeuft = null; this._banner(); }
     },
 
     _opKey(op) { return op.t === 's' ? 's/' + op.key : 'r/' + op.art + '/' + op.id; },
@@ -172,7 +172,9 @@ const ServerStore = {
             if (!neu || !neu.ids || !(id in neu.ids)) ops.push({ t: 'r', art: alt.art, id, geloescht: true });
         });
         if (z && z.art && (!alt || alt.oh !== neu.oh)) ops.push({ t: 's', key: ServerAbbild.ORD + z.art, data: z.records.map((r) => r.id) });
+        if (alt && alt.art && (!neu || !neu.art)) ops.push({ t: 's', key: ServerAbbild.ORD + alt.art, data: [] });
         if (z && z.key && (!alt || alt.h !== neu.h)) ops.push({ t: 's', key: z.key, data: z.data });
+        if (alt && alt.key && (!neu || !neu.key)) ops.push({ t: 's', key: alt.key, geloescht: true });
         if (neu) m.basis[name] = neu; else delete m.basis[name];
     },
 
@@ -194,14 +196,24 @@ const ServerStore = {
         alle.forEach((e) => { if (this.aktiv(e.company)) (jeFirma[e.company] = jeFirma[e.company] || []).push(e); });
         for (const company of Object.keys(jeFirma)) {
             const m = await this._ladeMeta(company);
-            for (const stueck of this._stuecke(jeFirma[company])) {
+            const wartend = this._stuecke(jeFirma[company]);
+            while (wartend.length) {
+                const stueck = wartend.shift();
                 const ops = stueck.map((e) => Object.assign({}, e.op, { version: m.versionen[this._opKey(e.op)] || null }));
                 let r;
                 try { r = await this._api({ action: 'push', company, ops }); }
                 catch (err) { return this._spaeter(); }
                 if (r.status === 413) {
-                    // auch komprimiert zu groß: melden und raus, sonst blockiert das Stück die Outbox
+                    if (stueck.length > 1) {
+                        const mitte = Math.ceil(stueck.length / 2);
+                        wartend.unshift(stueck.slice(0, mitte), stueck.slice(mitte));
+                        continue;
+                    }
+                    // einzelner Datensatz auch komprimiert zu groß: laut melden und raus, sonst blockiert er die Outbox
                     this._abweichung('zu groß, auch komprimiert: ' + stueck.map((e) => this._opKey(e.op)).join(', '));
+                    if (typeof Utils !== 'undefined' && Utils.showToast) {
+                        Utils.showToast('Ein Datensatz ist zu groß für den Server-Abgleich (über 4,5 MB) und konnte nicht gespeichert werden.', 'error', 10000);
+                    }
                     stueck.forEach((e) => this._vergiss(m, e.op));
                     await this._speicher.loescheOps(stueck);
                     await this._speicher.putMeta(company, m);
@@ -209,17 +221,20 @@ const ServerStore = {
                 }
                 if (r.status !== 200 && r.status !== 409) {
                     if (r.status === 400) this._abweichung('push abgelehnt: HTTP ' + r.status + ' ' + JSON.stringify(r.json || {}).slice(0, 200));
+                    if (r.status !== 400) this._meldeEinmal('push' + r.status, ServerMeldungen.http(r.status, r.json));
                     return this._spaeter();
                 }
                 const results = (r.json && r.json.results) || [];
                 const raus = [], neu = [], serverStand = [], fuehrt = this.fuehrt(company);
-                const abgelehnt = [];
-                let gesperrt = false;
+                const abgelehnt = [], konfliktNamen = [];
+                let gesperrt = false, gesperrtGrund = '';
                 stueck.forEach((e, i) => {
                     const x = results[i] || {}, ok = this._opKey(e.op);
                     if (x.status === 'ok' || x.status === 'vorhanden') { m.versionen[ok] = x.version; raus.push(e); }
                     else if (x.status === 'konflikt' && fuehrt && x.version) {
-                        // P2: der Server-Stand gilt
+                        // P2: der Server-Stand gilt; die verworfene lokale Änderung wird als Entwurf gesichert
+                        if (company === Store._companyId) this._verwerfenSichern(e.op);
+                        konfliktNamen.push(this._bezeichnung(e.op));
                         serverStand.push({ t: e.op.t, art: e.op.art, id: e.op.id, key: e.op.key, data: x.data, version: x.version, geloescht: false });
                         raus.push(e);
                     }
@@ -227,7 +242,7 @@ const ServerStore = {
                         // R7: der Server hat die Änderung abgelehnt — sein Stand gilt
                         this._abweichung(ok + ': gesperrt' + (x.grund ? ' (' + x.grund + ')' : ''));
                         serverStand.push({ t: e.op.t, art: e.op.art, id: e.op.id, key: e.op.key, data: x.data, version: x.version, geloescht: !!x.geloescht });
-                        gesperrt = true;
+                        gesperrt = true; gesperrtGrund = x.grund || '';
                         raus.push(e);
                     }
                     else if (x.status === 'gesperrt' && fuehrt && e.op.t === 'r') {
@@ -262,17 +277,43 @@ const ServerStore = {
                     if (abgelehnt.some((a) => a.art === 'sales' || a.art === 'retouren') && company === Store._companyId && typeof Bestandscheck !== 'undefined') Bestandscheck.hinweisZeigen();
                     if (abgelehnt.length) this._spaeter();
                     if (k.length && company === Store._companyId) this._neuZeichnen(false, abgelehnt.length
-                        ? 'Vom Server abgelehnt (' + abgelehnt.map((a) => a.grund).join(', ') + ').' +
+                        ? ServerMeldungen.ablehnung(abgelehnt[0].grund) +
+                          (abgelehnt.length > 1 ? ' (und ' + (abgelehnt.length - 1) + ' weitere)' : '') +
                           (abgelehnt.some((a) => a.art === 'sales' || a.art === 'retouren')
                               ? ' Der Eintrag liegt als Entwurf unter Einstellungen → Bestandscheck, bitte Lagerstatus prüfen.' : '')
                         : gesperrt
-                        ? 'Gesperrt (GoBD): Der Server hat die Änderung abgelehnt — Server-Stand übernommen.'
-                        : 'Ein anderes Gerät hat das zwischenzeitlich geändert — Server-Stand übernommen.');
+                        ? ServerMeldungen.ablehnung(gesperrtGrund)
+                        : konfliktNamen.length
+                        ? ServerMeldungen.konflikt(konfliktNamen[0])
+                        : 'Ein anderes Gerät hat etwas geändert. Die Version vom Server gilt jetzt.');
                 }
                 await this._speicher.putMeta(company, m);
                 if (neu.length) this._spaeter();
             }
         }
+    },
+
+    // P2-Konflikt: die lokale Änderung, die der Server-Stand verdrängt, als Entwurf sichern
+    // (Schlüssel ist in ServerAbbild.AUSGENOMMEN — wird nie zum Server gesendet).
+    _verwerfenSichern(op) {
+        if (!op || !op.data || !op.data.id) return;
+        const liste = Store.get('verworfene_aenderungen') || [];
+        liste.push({ id: op.data.id, art: op.art, am: new Date().toISOString(), bezeichnung: this._bezeichnung(op), data: op.data });
+        Store.set('verworfene_aenderungen', liste.slice(-100));
+    },
+
+    _bezeichnung(op) {
+        const d = (op && op.data) || {};
+        return String(d.name || d.nummer || d.beschreibung || d.titel || '').slice(0, 80);
+    },
+
+    // Gleiche Meldung nicht öfter als einmal je Minute (Wiederholungen laufen still weiter)
+    _meldeEinmal(schluessel, text) {
+        this._gemeldet = this._gemeldet || {};
+        const jetzt = Date.now();
+        if (this._gemeldet[schluessel] && jetzt - this._gemeldet[schluessel] < 60000) return;
+        this._gemeldet[schluessel] = jetzt;
+        if (typeof Utils !== 'undefined' && Utils.showToast) Utils.showToast(text, 'warning', 8000);
     },
 
     // Abgelehnte Neuanlage nicht verlieren: der Datensatz bleibt als Entwurf lokal erhalten
@@ -388,6 +429,7 @@ const ServerStore = {
         if (!firmen.length) return;
         let pr = {};
         try { pr = JSON.parse(localStorage.getItem(this.LS_PRUEFUNG) || '{}'); } catch (e) {}
+        this._ladend = true; this._banner();
         for (const c of firmen) {
             try {
                 const st = await this._api({ action: 'status', company: c });
@@ -397,7 +439,7 @@ const ServerStore = {
             if (this.fuehrt(c)) { try { await this.hole(c, true); } catch (e) {} }
             if (!pr[c] || Date.now() - pr[c].ts > this.PRUEF_ABSTAND) { try { await this.pruefen(c); } catch (e) {} }
         }
-        this._banner();
+        this._ladend = false; this._banner();
         if (typeof window !== 'undefined' && window.addEventListener) {
             window.addEventListener('online', () => { this._banner(); this.verarbeite().then(() => this._holeAlle()); });
             window.addEventListener('offline', () => this._banner());
@@ -446,7 +488,7 @@ const ServerStore = {
         try { r = await this._api({ action: 'nummer', company, typ }); } catch (e) { r = { status: 0, json: {} }; }
         const nr = r && r.json && r.json.nummer;
         if (r.status !== 200 || typeof nr !== 'string' || !nr)
-            throw fehler((typ === 'retoure' ? 'Retourennummer' : 'Rechnungsnummer') + ' vom Server nicht erhalten (HTTP ' + r.status + '). Nichts gespeichert — bitte erneut versuchen.');
+            throw fehler(ServerMeldungen.nummer(typ === 'retoure' ? 'Retourennummer' : 'Rechnungsnummer', r.status, r.json));
         this._zaehlerNachziehen(company, nr);
         return nr;
     },
@@ -463,7 +505,7 @@ const ServerStore = {
         try { r = await this._api({ action: 'nummer', company, typ: 'eigenbeleg', anzahl }); } catch (e) { r = { status: 0, json: {} }; }
         const l = r && r.json && r.json.nummern;
         if (r.status !== 200 || !Array.isArray(l) || l.length !== anzahl || l.some((n) => typeof n !== 'string' || !n))
-            throw fehler('Belegnummer vom Server nicht erhalten (HTTP ' + r.status + '). Nichts gespeichert — bitte erneut versuchen.');
+            throw fehler(ServerMeldungen.nummer('Belegnummer', r.status, r.json));
         return l;
     },
 
@@ -483,17 +525,28 @@ const ServerStore = {
         const c = (typeof Store !== 'undefined') && Store._companyId;
         return !!c && typeof navigator !== 'undefined' && navigator.onLine === false && this.fuehrt(c);
     },
-    _banner() {
+    // Statuszeile unten (Klassen in css/server-modus.css): offline nur lesen, ausstehende
+    // Änderungen (Outbox) oder Ladevorgang. Ohne Zustand wird sie entfernt.
+    async _banner() {
         if (typeof document === 'undefined' || !document.getElementById || !document.body) return;
-        let el = document.getElementById('serverNurLesen');
-        if (!this.nurLesen()) { if (el) el.remove(); return; }
-        if (el) return;
-        el = document.createElement('div');
-        el.id = 'serverNurLesen';
-        el.setAttribute('role', 'status');
-        el.style.cssText = 'position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:99999;padding:8px 14px;border-radius:8px;background:var(--bg-card,#1f2937);color:var(--warning,#f59e0b);border:1px solid var(--warning,#f59e0b);font-size:13px;';
-        el.textContent = 'Offline — nur lesen. Änderungen sind wieder möglich, sobald die Verbindung zurück ist.';
-        document.body.appendChild(el);
+        let el = document.getElementById('serverStatus');
+        let text = '', art = 'info';
+        if (this.nurLesen()) { text = 'Offline — nur lesen. Änderungen sind wieder möglich, sobald die Verbindung zurück ist.'; art = 'warn'; }
+        else if (this._ladend) { text = 'Stand vom Server wird geladen …'; }
+        else {
+            let n = 0;
+            try { n = (await this._speicher.alleOps()).filter((e) => this.aktiv(e.company)).length; } catch (e) {}
+            if (n) text = n + (n === 1 ? ' Änderung wartet' : ' Änderungen warten') + ' auf die Übertragung zum Server.';
+        }
+        if (!text) { if (el) el.remove(); return; }
+        if (!el) {
+            el = document.createElement('div');
+            el.id = 'serverStatus';
+            el.setAttribute('role', 'status');
+            document.body.appendChild(el);
+        }
+        el.className = 'server-status server-status--' + art;
+        el.textContent = text;
     },
 
     async _holeAlle() {
@@ -522,15 +575,12 @@ const ServerStore = {
         return { geaendert };
     },
 
+    // Kein harter Reload mehr (er riss offene Eingaben weg und flackerte): die Ansicht wird
+    // an Ort und Stelle neu gezeichnet, der Hinweis kommt als Toast.
     _neuZeichnen(start, text) {
         if (typeof window === 'undefined') return;
         const toast = (typeof Utils !== 'undefined' && Utils.showToast) ? Utils.showToast.bind(Utils) : null;
-        if (start) {
-            if (toast) toast('Server-Stand übernommen — lade neu…', 'info', 1800);
-            setTimeout(() => location.reload(), 1300);
-            return;
-        }
-        if (toast) toast(text, 'info', 4000);
+        if (toast) toast(start ? 'Neuer Stand vom Server übernommen.' : text, start ? 'info' : (text && /abgelehnt|gesperrt|Konflikt|geändert/.test(text) ? 'warning' : 'info'), start ? 2500 : 6000);
         if (typeof App !== 'undefined' && App.navigate && App.currentPage) App.navigate(App.currentPage);
     },
 
@@ -570,20 +620,32 @@ const ServerStore = {
             const str = JSON.stringify(liste);
             if (str !== Store._cache[voll] && !(Store._cache[voll] == null && !liste.length && !ord)) neu[voll] = str;
         });
+        const geloescht = [];
         Object.keys(sets).forEach((k) => {
             if (ServerAbbild.istOrd(k)) return;
             const voll = ServerAbbild.vollerSchluessel(company, k);
+            if (sets[k].geloescht) {
+                if (Store._cache[voll] !== undefined) geloescht.push({ voll, name: k });
+                else { delete m.basis[k]; this._dirty.delete(voll); }
+                return;
+            }
             let lokal;
             try { lokal = Store._cache[voll] != null ? JSON.parse(Store._cache[voll]) : undefined; } catch (e) {}
             if (lokal !== undefined && ServerAbbild.kanonisch(lokal) === ServerAbbild.kanonisch(sets[k].data)) return;
             neu[voll] = JSON.stringify(ServerAbbild.ordneWie(sets[k].data, lokal));
         });
-        const keys = Object.keys(neu);
+        const keys = Object.keys(neu).concat(geloescht.map((g) => g.voll));
         if (!keys.length) return keys;
-        Store.syncApplyKeys(neu);
+        if (Object.keys(neu).length) Store.syncApplyKeys(neu);
+        geloescht.forEach((g) => {
+            delete Store._cache[g.voll];
+            delete m.basis[g.name];
+            if (Store._idbDelete) { try { Store._idbDelete(g.voll); } catch (e) {} }
+        });
         // Basis sofort nachziehen, sonst schickte der Haken den Server-Stand zurück
         const egal = [];
-        keys.forEach((k) => { const s = ServerAbbild.schluessel(k); if (s) this._diff(m, k, s.name, egal); this._dirty.delete(k); });
+        Object.keys(neu).forEach((k) => { const s = ServerAbbild.schluessel(k); if (s) this._diff(m, k, s.name, egal); });
+        keys.forEach((k) => this._dirty.delete(k));
         return keys;
     },
 
@@ -631,7 +693,7 @@ const ServerStore = {
             neu[voll] = JSON.stringify(liste);
         });
         Object.keys(sets).forEach((k) => {
-            if (ServerAbbild.istOrd(k)) return;
+            if (ServerAbbild.istOrd(k) || sets[k].geloescht) return;
             neu[ServerAbbild.vollerSchluessel(id, k)] = JSON.stringify(sets[k].data);
         });
         if (Object.keys(neu).length && typeof Store !== 'undefined' && Store.syncApplyKeys) {
@@ -716,6 +778,130 @@ const ServerStore = {
         let json = {};
         try { json = await res.json(); } catch (e) {}
         return { status: res.status, json };
+    },
+
+    // ── E5: Serverseitiges Audit-Log lesen (Zweitgeräte, StB, Z3) ───────────
+    _auditCache: Object.create(null),
+    _auditLadend: Object.create(null),
+
+    _istForeignServer(company) {
+        if (!company) return false;
+        try {
+            const l = JSON.parse(localStorage.getItem('oyi_companies') || '[]');
+            return Array.isArray(l) && l.some((c) => c && c.id === company && c._readonly && c._source === 'server');
+        } catch (e) { return false; }
+    },
+
+    istServerAudit(company) {
+        return !!company && ((this.aktiv(company) && this.fuehrt(company)) || this._istForeignServer(company));
+    },
+
+    _mapAuditRow(row) {
+        if (!row) return null;
+        if (row.aktion === 'browser_audit') {
+            let orig = {};
+            if (typeof row.details === 'string' && row.details) {
+                try { orig = JSON.parse(row.details) || {}; } catch (e) {}
+            }
+            if ((!orig || !orig.id) && row.neu && typeof row.neu === 'object') orig = row.neu;
+            return {
+                id: orig.id || ('srv_' + row.seq),
+                timestamp: orig.timestamp || row.ts || '',
+                _dev: orig._dev || ('server:' + (row.user_id || '')),
+                action: orig.action || 'erstellt',
+                entityType: orig.entityType || row.art || 'system',
+                entityId: orig.entityId || row.entity_id || '',
+                oldValues: orig.oldValues || row.alt || null,
+                newValues: orig.newValues || row.neu || null,
+                details: orig.details || '',
+                prevHash: row.prev_hash || orig.prevHash || '',
+                checksum: row.hash || orig.checksum || '',
+                _clockBack: orig._clockBack || null,
+                _serverSeq: row.seq,
+                _source: 'server'
+            };
+        }
+        const actionMap = {
+            anlegen: 'erstellt', aendern: 'bearbeitet', loeschen: 'loeschung', sperren: 'storniert',
+            datenuebernahme: 'import', firma_anlegen: 'erstellt', modus: 'bearbeitet',
+            stb_einladung: 'erstellt', stb_zugang_widerrufen: 'loeschung', stb_einladung_widerrufen: 'loeschung'
+        };
+        const entityMap = {
+            sales: 'verkauf', purchases: 'einkauf', expenses: 'ausgabe', rech_dokumente: 'dokument',
+            rech_invoices: 'dokument', rech_kunden: 'kunde', rech_produkte: 'produkt',
+            eb_belege: 'eigenbeleg', company: 'system', company_members: 'system', settings: 'system'
+        };
+        const action = actionMap[row.aktion] || row.aktion || 'system';
+        const entityType = entityMap[row.art] || row.art || 'system';
+        const details = row.details
+            || ((entityType !== 'system' ? entityType + ' ' : '') + (row.entity_id || '') + ' (' + action + ')').trim();
+        return {
+            id: 'srv_' + row.seq,
+            timestamp: row.ts || '',
+            _dev: 'server:' + (row.user_id || ''),
+            action,
+            entityType,
+            entityId: row.entity_id || '',
+            oldValues: row.alt || null,
+            newValues: row.neu || null,
+            details,
+            prevHash: row.prev_hash || '',
+            checksum: row.hash || '',
+            _clockBack: null,
+            _serverSeq: row.seq,
+            _source: 'server'
+        };
+    },
+
+    getAuditLog(company) {
+        const c = company && this._auditCache[company];
+        return c ? c.mapped : null;
+    },
+
+    async auditLesen(company) {
+        if (!company || !/^co_[a-z0-9]{1,40}$/.test(String(company))) return { fehler: 400, mapped: [] };
+        if (this._auditLadend[company]) return this._auditLadend[company];
+        const lauf = (async () => {
+            const stand = this._auditCache[company] || { bis: 0, rows: [], mapped: [], gesehen: new Set() };
+            let seq = stand.bis || 0;
+            for (let runde = 0; runde < 10000; runde++) {
+                let r;
+                try { r = await this._api({ action: 'audit', company, seq, limit: 1000 }); }
+                catch (e) { return { fehler: 0, mapped: stand.mapped }; }
+                if (!r || r.status !== 200) return { fehler: (r && r.status) || 500, mapped: stand.mapped };
+                const zeilen = (r.json && r.json.rows) || [];
+                zeilen.forEach((z) => {
+                    if (!z || stand.gesehen.has(z.seq)) return;
+                    stand.gesehen.add(z.seq);
+                    stand.rows.push(z);
+                    stand.mapped.push(this._mapAuditRow(z));
+                });
+                const neuBis = Number(r.json && r.json.bis);
+                if (Number.isInteger(neuBis) && neuBis > seq) seq = neuBis;
+                stand.bis = Math.max(stand.bis || 0, seq);
+                this._auditCache[company] = stand;
+                if (!r.json || !r.json.mehr) break;
+            }
+            this._auditCache[company] = stand;
+            return { ok: true, rows: stand.rows, mapped: stand.mapped };
+        })();
+        this._auditLadend[company] = lauf;
+        try { return await lauf; } finally { delete this._auditLadend[company]; }
+    },
+
+    verifyServerAuditChain(company) {
+        const c = company && this._auditCache[company];
+        const rows = (c && c.rows) || [];
+        let broken = 0;
+        for (let i = 0; i < rows.length; i++) {
+            const r = rows[i];
+            const hashOk = typeof r.hash === 'string' && /^[0-9a-f]{64}$/.test(r.hash);
+            const prevOk = i === 0
+                ? (typeof r.prev_hash === 'string' && r.prev_hash.length === 64)
+                : r.prev_hash === rows[i - 1].hash;
+            if (!hashOk || !prevOk) broken++;
+        }
+        return { valid: broken === 0, broken, total: rows.length, clockBack: 0, source: 'server' };
     },
 
     // Outbox + Meta in IndexedDB. Tests ersetzen dieses Objekt durch einen Speicher im RAM.

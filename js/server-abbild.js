@@ -14,7 +14,8 @@
 //   `records` (art = Name). Alles andere → eine Zeile in `settings` (key = Name).
 //   Doppelte id in einem Array: ab dem zweiten Vorkommen id + '#2', '#3' … (data bleibt
 //   unverändert) — verlustfrei und auf beiden Seiten gleich.
-//   Ausgenommen: audit_log (geht über audit_uebernehmen), reselling_tombstones (entfällt).
+//   Ausgenommen: audit_log (geht über audit_uebernehmen), reselling_tombstones (entfällt),
+//   lokale Entwurfs-/Konfliktlisten (reselling_abgelehnte_entwuerfe, reselling_verworfene_aenderungen).
 //   Reihenfolge: Zeilen haben keine Position. Je Liste deshalb zusätzlich eine Einstellung
 //   ord__<art> = [ids in Browser-Reihenfolge] — auch für leere Listen (der Schlüssel existiert).
 //   R6 baut daraus die Arrays wieder auf.
@@ -28,7 +29,7 @@ const ServerAbbild = {
     FIRMA_RE: /^(co_[a-z0-9]{1,40})__(.+)$/,
     ART_RE:   /^[a-z0-9_]{1,40}$/,
     KEY_RE:   /^[a-z0-9_]{1,60}$/,
-    AUSGENOMMEN: ['audit_log', 'reselling_tombstones', 'reselling_abgelehnte_entwuerfe'],
+    AUSGENOMMEN: ['audit_log', 'reselling_tombstones', 'reselling_abgelehnte_entwuerfe', 'reselling_verworfene_aenderungen'],
     ORD: 'ord__',
 
     istOrd(key) { return String(key || '').indexOf(this.ORD) === 0; },
@@ -142,7 +143,7 @@ const ServerAbbild = {
         const z = [];
         (records || []).forEach((r) => { if (!r.geloescht) z.push('r\t' + r.art + '\t' + r.id + '\t' + this.kanonisch(r.data)); });
         (settings || []).forEach((s) => {
-            if (s.data === null || s.data === undefined) return;
+            if (s.geloescht || s.data === null || s.data === undefined) return;
             if (this.istOrd(s.key) && Array.isArray(s.data) && !s.data.length) return;
             z.push('s\t' + s.key + '\t' + this.kanonisch(s.data));
         });
@@ -190,6 +191,16 @@ const ServerAbbild = {
             vorige = e;
         });
         return { total: (texte || []).length, broken, clockBack, positionen };
+    },
+
+    rechtsform(company, cache) {
+        try {
+            const c = cache || ((typeof Store !== 'undefined' && Store._cache) ? Store._cache : null);
+            const raw = c ? c[company + '__gbr_einstellungen'] : null;
+            if (!raw) return '';
+            const e = JSON.parse(raw);
+            return (e && typeof e.firmenform === 'string') ? e.firmenform.trim().slice(0, 60) : '';
+        } catch (err) { return ''; }
     }
 };
 

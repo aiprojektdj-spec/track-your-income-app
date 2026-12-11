@@ -1,0 +1,94 @@
+/* Server-Modus (Supabase): Statuszeile, Umzugsdialog. Keine Inline-Styles in den JS-Modulen. */
+
+/* Statuszeile unten: offline nur lesen, ausstehende Änderungen, Ladevorgang */
+.server-status {
+    position: fixed;
+    left: 50%;
+    bottom: 16px;
+    transform: translateX(-50%);
+    z-index: 99999;
+    max-width: min(92vw, 560px);
+    padding: 8px 14px;
+    border-radius: 8px;
+    font-size: 13px;
+    line-height: 1.4;
+    background: var(--bg-card, #1f2937);
+    color: var(--text-primary, inherit);
+    border: 1px solid var(--border, #374151);
+}
+.server-status--warn {
+    color: var(--warning, #f59e0b);
+    border-color: var(--warning, #f59e0b);
+}
+
+/* Umzugsdialog */
+.umzug [hidden] {
+    display: none !important;
+}
+.umzug {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    font-size: 13px;
+    line-height: 1.5;
+}
+.umzug-text {
+    margin: 0;
+}
+.umzug-liste {
+    margin: 0;
+    padding-left: 18px;
+    color: var(--text-secondary);
+}
+.umzug-box {
+    padding: 10px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+}
+.umzug-firma {
+    font-weight: 600;
+    margin-bottom: 4px;
+}
+.umzug-aktion {
+    width: 100%;
+    margin-top: 10px;
+}
+.umzug-bestaetigung {
+    display: flex;
+    gap: 8px;
+    align-items: flex-start;
+    cursor: pointer;
+}
+.umzug-knoepfe {
+    display: flex;
+    gap: 8px;
+}
+.umzug-knoepfe .btn {
+    flex: 1 1 0;
+}
+.umzug-balken {
+    width: 100%;
+    height: 8px;
+}
+.umzug-status {
+    color: var(--text-secondary);
+}
+.umzug-fehler {
+    margin: 0;
+    padding-left: 18px;
+}
+.umzug-protokoll {
+    color: var(--text-secondary);
+    word-break: break-word;
+}
+.umzug-details summary {
+    cursor: pointer;
+    color: var(--text-secondary);
+}
+.umzug-technik {
+    margin-top: 6px;
+    font-family: monospace;
+    font-size: 12px;
+    word-break: break-all;
+    color: var(--text-secondary);
+}

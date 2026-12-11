@@ -125,3 +125,114 @@ erscheint in der App einmal als Fenster bei allen, die den Cloud-Sync aktiv habe
 
 **Hinweis:** Der Satz zur Login-Sitzung gilt für alle Nutzer (`whop_sessions` wird unabhängig vom
 Cloud-Sync gespiegelt), deshalb geht die Mail an alle aktiven Mitglieder, nicht nur an Sync-Nutzer.
+
+> **Hinweis zu Mails 1 & 2 ab R9 (Server-Umzug):** Sobald R9 aktiv ist, liegen Daten umgezogener Firmen
+> in Supabase und nicht mehr nur „in deinem Browser“, und gekündigte Konten behalten **30 Tage**
+> einen Lese-/Exportzugang (`js/export-nachlauf.js`). In Mail 1 & 2 dann *„in dem Browser“* auf
+> *„30 Tage nach Vertragsende zum Export bereit, danach Löschung nach Vorwarnung“* umstellen.
+
+---
+
+## 4. Einmalig am Livegangstag: Umzug in die Stackr-Cloud (Stand 2026-11-16, ergänzt 2026-12-08)
+
+Ablauf und Termine: [`runbook-livegang-supabase.md`](runbook-livegang-supabase.md). **Einmalige
+Nachricht an alle aktiven Mitglieder** (Whop → Marketing → Broadcast), erst senden, wenn die
+Prüfpunkte am Tag L grün sind. Pflichtinformation zur wesentlichen Änderung der Datenverarbeitung
+(DSE: „Bei wesentlichen Änderungen informieren wir registrierte Nutzer per E-Mail“), keine
+Werbung: kein Angebot, kein Rabatt, kein Upgrade-Link. Platzhalter `[STICHTAG]` = Livegang + 6
+Monate, ausgeschrieben (z. B. „1. Juni 2027“).
+
+> **Stand 2026-12-08:** Sowohl **30 Tage Lesen & Export nach Kündigung** (`js/export-nachlauf.js`,
+> `api/_loeschung.js`, `20261203000001`) als auch die **serverseitige StB-Rolle** (R7,
+> `20261202000001`) sind gebaut — beide Absätze bleiben im Text, sobald die R9-Branches deployt
+> und die Migrationen in Prod eingespielt sind.
+
+**Betreff:** Stackr: deine Buchhaltung zieht in die Stackr-Cloud – bitte einmal bestätigen
+
+> Hallo,
+>
+> wir stellen Stackr um, und dafür brauchen wir einmal deine Bestätigung.
+>
+> **Was sich ändert**
+> Bisher lagen deine Buchhaltungsdaten in deinem Browser; der optionale Cloud-Sync hat sie
+> Ende-zu-Ende-verschlüsselt gespeichert, sodass nur du sie lesen konntest. Ab jetzt liegen deine
+> Daten und Belege auf unseren Servern bei Supabase in **Frankfurt am Main (EU)**. Sie sind dort
+> bei der Übertragung und auf dem Datenträger verschlüsselt, aber **nicht mehr Ende-zu-Ende**:
+> Unser Server kann sie lesen und verarbeiten. Wir sichern sie täglich.
+>
+> **Warum**
+> - Deine Buchhaltung ist auf allen Geräten gleich, ohne Wiederherstellungscode und ohne
+>   Zusammenführen.
+> - Integrationen (zum Beispiel Shopify) können Buchungen direkt anlegen; das geht nur, wenn der
+>   Server die Daten lesen kann.
+> - Dein Steuerberater bekommt mit deiner Freigabe einen eigenen Lesezugang.
+> - Deine Daten hängen nicht mehr an einem einzelnen Browser, der sie beim Aufräumen löschen kann.
+>
+> **Was du tun musst**
+> 1. Melde dich wie gewohnt unter https://getstackr.de an – am besten auf dem Gerät, auf dem du
+>    zuletzt gebucht hast.
+> 2. Es erscheint das Fenster „Umzug in die Stackr-Cloud“. Lies die Erklärung und bestätige den
+>    Umzug. Ohne deine Bestätigung laden wir nichts hoch.
+> 3. Hast du mehrere Firmen angelegt, wiederhole das für jede Firma (Firma oben wechseln).
+>
+> Nach dem Umzug behält dein Gerät eine Kopie zum Lesen, auch ohne Internet. Bearbeiten geht nur
+> online.
+>
+> **Bis wann**
+> Bitte zieh bis zum **[STICHTAG]** um. Bis dahin bleibt dein bisheriger verschlüsselter
+> Cloud-Sync zum Umziehen lesbar. Nach dem [STICHTAG] löschen wir die alte verschlüsselte
+> Cloud-Kopie. Die Daten in deinem Browser bleiben, die App bietet dir für nicht umgezogene
+> Firmen dann nur noch Export und Umzug an. Vier Wochen vorher erinnern wir dich noch einmal.
+>
+> **Wenn du kündigst**
+> Nach dem Ende deines Abos kannst du deine Daten noch 30 Tage lesen und exportieren; danach
+> löschen wir sie, soweit keine gesetzliche Aufbewahrungspflicht entgegensteht.
+>
+> Die aktualisierte Datenschutzerklärung findest du unter https://getstackr.de/datenschutz.html,
+> die AGB unter https://getstackr.de/agb.html. Fragen? Antworte einfach auf diese Mail oder schreib
+> an secondlife.vintage07@gmail.com.
+>
+> Viele Grüße
+> Jonathan von Stackr
+
+---
+
+## 5. Einmalig 4 Wochen vor dem Stichtag: Erinnerung (Stand 2026-11-16, ergänzt 2026-12-08)
+
+Versand am Tag V = Stichtag − 28 Tage (Runbook §5). **An alle aktiven Mitglieder**, weil Whop
+nicht nach Umzugsstatus filtern kann und Kunden ohne Cloud-Sync serverseitig nicht erkennbar sind.
+Pflichtinformation, keine Werbung.
+
+**Betreff:** Erinnerung: Umzug deiner Stackr-Daten bis [STICHTAG]
+
+> Hallo,
+>
+> am **[STICHTAG]** endet die Übergangszeit für den Umzug in die Stackr-Cloud.
+>
+> **Bist du schon umgezogen, musst du nichts tun.** Du erkennst es daran, dass in der App kein
+> Fenster „Umzug in die Stackr-Cloud“ mehr erscheint.
+>
+> **Wenn nicht:** Melde dich unter https://getstackr.de an, am besten auf dem Gerät, auf dem du
+> zuletzt gebucht hast, und bestätige im Fenster „Umzug in die Stackr-Cloud“ den Umzug – für jede
+> Firma einmal. Das dauert meist unter einer Minute. Deine Daten liegen danach bei Supabase in
+> Frankfurt am Main (EU), verschlüsselt bei Übertragung und Speicherung, aber nicht
+> Ende-zu-Ende-verschlüsselt.
+>
+> **Was am [STICHTAG] passiert**
+> - Wir löschen die alte, Ende-zu-Ende-verschlüsselte Kopie deines Cloud-Sync. Wir können sie
+>   nicht lesen und deshalb auch nicht für dich umziehen.
+> - Die Daten in deinem Browser bleiben. Für nicht umgezogene Firmen bietet die App dann nur noch
+>   Export und Umzug an, keine neuen Buchungen.
+> - Nutzt du Stackr auf mehreren Geräten nur über den Cloud-Sync, sind die Daten nach dem
+>   [STICHTAG] nur noch auf dem Gerät, auf dem sie zuletzt lagen.
+>
+> **Tipp:** Lade vorher ein Backup herunter („Backup & Daten → Backup herunterladen“), auch wenn du umziehst.
+> Deine Aufbewahrungspflichten als Unternehmer (8 bzw. 10 Jahre) gelten unabhängig von Stackr.
+>
+> Fragen? Antworte einfach auf diese Mail oder schreib an secondlife.vintage07@gmail.com.
+>
+> Viele Grüße
+> Jonathan von Stackr
+
+**Hinweis vor Versand:** Prüfen, ob für nicht umgezogene Firmen nach dem Stichtag weiterhin nur Export
++ Umzug angeboten wird (wie oben beschrieben) bzw. Wortlaut ggf. an den ausgelieferten Stand anpassen.

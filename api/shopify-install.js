@@ -155,11 +155,15 @@ module.exports = async function handler(req, res) {
         }
     }
 
-    // TODO R9: Owner-Prüfung per firma_rolle(p_user, p_company) = 'owner' hier wieder einbauen
-    // (Code und Test in db7cf92, entfernt in cae7629). Erst wenn 20261022000002_server_datenmodell
-    // auf Prod liegt und die Firmen umgezogen sind — vorher fehlt firma_rolle (→ 502) bzw. ist
-    // niemand 'owner' (→ 403), jede Installation scheiterte. R5 im Code reicht nicht (2026-12-01
-    // geprüft). Bis dahin prüft die DB beim Speichern (sync_shopify_integration_speichern).
+    // R9: Firma muss dem Nutzer gehören (plan/server-umbau-2026-10-22.md, Abschnitt 1, Shopify
+    // Punkt 2). Callback / sync_shopify_integration_speichern prüft dasselbe beim Speichern noch einmal.
+    try {
+        if ((await db.rpc('firma_rolle', { p_user: userId, p_company: companyId })) !== 'owner')
+            return res.status(403).json({ error: 'not_company_owner' });
+    } catch (e) {
+        _log.logError('shopify-install', 'FIRMA_ROLLE_FAILED', e);
+        return res.status(502).json({ error: 'db_unreachable' });
+    }
 
     var st = S.erzeugeState(secret, shop, Date.now(), { u: userId, c: companyId });
     var basis = S.appBasis(req.headers['host']);

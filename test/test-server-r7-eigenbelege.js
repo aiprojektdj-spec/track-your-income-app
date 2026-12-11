@@ -91,7 +91,7 @@ const ebKopf = ebSrc.slice(0, ebSrc.indexOf('\n};', ebSrc.indexOf('const EB = {'
 function geraet(serverAntwort) {
     const ls = new Map(), mem = { meta: {}, out: {} }, toasts = [], nav = { onLine: true }, anfragen = [];
     const localStorage = { getItem: (k) => (ls.has(k) ? ls.get(k) : null), setItem: (k, v) => ls.set(k, String(v)), removeItem: (k) => ls.delete(k) };
-    const ctx = ladeModule(['js/store.js', 'js/server-abbild.js', 'js/server-store.js'], {
+    const ctx = ladeModule(['js/store.js', 'js/server-meldungen.js', 'js/server-abbild.js', 'js/server-store.js'], {
         localStorage,
         fetch: async (url, o) => {
             const b = JSON.parse(o.body); anfragen.push(b);
@@ -168,11 +168,11 @@ function geraet(serverAntwort) {
     // ohne Antwort: Fehler, keine lokale Ersatznummer
     G = geraet((b) => b.action === 'nummer' ? { json: { nummern: ['EB-2026-001'] } } : { json: {} });
     G.ls.set('stackr_server_fuehrt', JSON.stringify(['co_f']));
-    await assert.rejects(() => G.EB.neueIds(2), /nicht erhalten/, 'falsche Anzahl');
+    await assert.rejects(() => G.EB.neueIds(2), /konnte nicht vergeben werden/, 'falsche Anzahl');
     G = geraet(() => ({ status: 502, json: { error: 'db_fehler' } }));
     G.ls.set('stackr_server_fuehrt', JSON.stringify(['co_f']));
-    await assert.rejects(() => G.EB.neueIds(1), /nicht erhalten/);
-    assert.ok(G.toasts.some(t => /Nichts gespeichert/.test(t)));
+    await assert.rejects(() => G.EB.neueIds(1), /konnte nicht vergeben werden/);
+    assert.ok(G.toasts.some(t => /Nichts wurde gespeichert/.test(t)));
     assert.strictEqual(G.Store._cache['co_f__eigenbelege_naechste_nummer'], undefined, 'kein lokaler Zähler verbraucht');
     G.nav.onLine = false;
     await assert.rejects(() => G.EB.neueIds(1), /Offline/);

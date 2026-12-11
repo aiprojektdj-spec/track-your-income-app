@@ -2358,8 +2358,15 @@ const Store = {
     // ---- Rechnungsbuch Invoices/Dokumente ----
     getRechInvoices(includeStorniert) {
         const all = this._rechGet('dokumente') || [];
-        // Dokumente haben eigenes 'storniert' status-Feld, immer alle zurueckgeben
-        return all;
+        // Dokumente haben eigenes 'storniert' status-Feld, immer alle zurueckgeben.
+        // Entwuerfe (status 'entwurf', ohne Nummer) sind noch kein Beleg und zaehlen NIE mit:
+        // dieser Getter speist EUeR, USt, Dashboard, Mahnwesen, Offene Posten, Exporte, Bank.
+        return all.filter(i => i.status !== 'entwurf');
+    },
+
+    // Nur Entwuerfe (Rechnungen/Angebote ohne Nummer) — fuer Entwurfsliste und RechFormular
+    getRechEntwuerfe() {
+        return (this._rechGet('dokumente') || []).filter(i => i.status === 'entwurf');
     },
 
     // GoBD §14 UStG: eine gestellte Rechnung (versendet/bezahlt/storniert oder in
@@ -2389,15 +2396,18 @@ const Store = {
         // erreicht (Fix 2026-07-30, größter Einzelfund im GoBD-Audit).
         const idx = invoice.id ? invoices.findIndex(i => i.id === invoice.id) : -1;
         const isNew = idx < 0;
+        let wasEntwurf = false;
         if (!isNew) {
             const old = Object.assign({}, invoices[idx]);
+            wasEntwurf = old.status === 'entwurf' && invoice.status !== 'entwurf';
             const action = invoice.status !== old.status ? 'status_geaendert' : 'bearbeitet';
             // GoBD §14: gestellte Rechnung nicht mehr inhaltlich änderbar — null statt invoice
             // zurückgeben, damit Aufrufer den No-Op erkennen (Fix: saveInvoice() im UI meldete
             // vorher "Dokument gespeichert!" auch wenn die Änderung hier still verworfen wurde).
             if (action === 'bearbeitet' && this._isRechInvoiceLocked(old)) return null;
             this._addAuditEntry(action, 'dokument', invoice.id, old, invoice,
-                action === 'status_geaendert' ? `Status: ${old.status} -> ${invoice.status}` : 'Dokument bearbeitet');
+                wasEntwurf ? 'Entwurf fertiggestellt: ' + (invoice.nummer || '')
+                    : action === 'status_geaendert' ? `Status: ${old.status} -> ${invoice.status}` : 'Dokument bearbeitet');
             invoices[idx] = this._stampRecord(invoice);
         } else {
             if (!invoice.id) invoice.id = this.generateId();
@@ -2408,7 +2418,7 @@ const Store = {
             this._warnIfPeriodLocked(invoice.datum);
         }
         this._rechSet('dokumente', invoices);
-        if (isNew && typeof Webhooks !== 'undefined') Webhooks.fire('rechnung', invoice);
+        if ((isNew || wasEntwurf) && invoice.status !== 'entwurf' && typeof Webhooks !== 'undefined') Webhooks.fire('rechnung', invoice);
         return invoice;
     },
 
@@ -2422,7 +2432,7 @@ const Store = {
         const idx = invoices.findIndex(i => i.id === invoiceId);
         if (idx < 0) return null;
         const inv = invoices[idx];
-        if (inv.status === 'bezahlt' || inv.status === 'storniert') return null;
+        if (inv.status === 'bezahlt' || inv.status === 'storniert' || inv.status === 'entwurf') return null;
         const old = Object.assign({}, inv);
         if (!inv.teilzahlungen) inv.teilzahlungen = [];
         inv.teilzahlungen.push({ datum, betrag });
@@ -2449,7 +2459,7 @@ const Store = {
     stornoRechInvoice(id, grund) {
         const invoices = this._rechGet('dokumente') || [];
         const inv = invoices.find(x => x.id === id);
-        if (!inv) return;
+        if (!inv || inv.status === 'entwurf') return; // Entwurf hat keine Nummer: loeschen, nicht stornieren
         const old = Object.assign({}, inv);
         inv.status = 'storniert';
         inv._storniert = true;
@@ -2508,7 +2518,7 @@ const Store = {
         const orig = invoices.find(x => x.id === originalId);
         // Ein Angebot ist keine Rechnung — es bekommt keine Stornorechnung und verbraucht keine
         // SR-Nummer (Steuer-Audit 2026-10-18, B8); zurückgezogen wird es über stornoRechInvoice.
-        if (!orig || orig.typ === 'stornorechnung' || orig.typ === 'angebot') return null;
+        if (!orig || orig.typ === 'stornorechnung' || orig.typ === 'angebot' || orig.status === 'entwurf') return null;
         const old = Object.assign({}, orig);
         const stornoNum = await this.nextStornoNumber();
         // Negative Positionen
@@ -2571,7 +2581,7 @@ const Store = {
     setVersandStatus(invoiceId) {
         const invoices = this._rechGet('dokumente') || [];
         const inv = invoices.find(x => x.id === invoiceId);
-        if (!inv) return;
+        if (!inv || inv.status === 'entwurf') return;
         const today = new Date().toLocaleDateString('sv-SE');
         inv.versendet = true;
         inv.versandDatum = today;

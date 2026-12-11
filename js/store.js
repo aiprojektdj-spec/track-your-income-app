@@ -2476,7 +2476,7 @@ const Store = {
         const counter = this.getRechInvoiceCounter();
         const year = new Date().getFullYear();
         const n = (counter._year === year ? (counter['SR'] || 0) : 0) + 1;
-        return typeof RechNummer !== 'undefined' ? RechNummer.nummer('stornorechnung', year, n) : `SR-${year}-${String(n).padStart(4, '0')}`;
+        return (typeof RechNummer !== 'undefined' && RechNummer.nummer('stornorechnung', year, n)) || `SR-${year}-${String(n).padStart(4, '0')}`;
     },
 
     async nextStornoNumber() {
@@ -2492,7 +2492,7 @@ const Store = {
             let nr;
             do {
                 counter['SR'] = (counter['SR'] || 0) + 1;
-                nr = typeof RechNummer !== 'undefined' ? RechNummer.nummer('stornorechnung', year, counter['SR']) : `SR-${year}-${String(counter['SR']).padStart(4, '0')}`;
+                nr = (typeof RechNummer !== 'undefined' && RechNummer.nummer('stornorechnung', year, counter['SR'])) || `SR-${year}-${String(counter['SR']).padStart(4, '0')}`;
             } while (vorhanden.has(nr));
             this._rechSet('invoice_counter', counter);
             return nr;
@@ -2613,7 +2613,7 @@ const Store = {
         const prefix = typ === 'rechnung' ? 'RE' : typ === 'angebot' ? 'AN' : 'GU';
         const year = new Date().getFullYear();
         const n = (counter._year === year ? (counter[prefix] || 0) : 0) + 1;
-        return typeof RechNummer !== 'undefined' ? RechNummer.nummer(typ, year, n) : `${prefix}-${year}-${String(n).padStart(3, '0')}`;
+        return (typeof RechNummer !== 'undefined' && RechNummer.nummer(typ, year, n)) || `${prefix}-${year}-${String(n).padStart(3, '0')}`;
     },
 
     async nextRechInvoiceNumber(typ) {
@@ -2637,7 +2637,7 @@ const Store = {
             let candidate;
             do {
                 counter[prefix] = (counter[prefix] || 0) + 1;
-                candidate = typeof RechNummer !== 'undefined' ? RechNummer.nummer(typ, year, counter[prefix]) : `${prefix}-${year}-${String(counter[prefix]).padStart(3, '0')}`;
+                candidate = (typeof RechNummer !== 'undefined' && RechNummer.nummer(typ, year, counter[prefix])) || `${prefix}-${year}-${String(counter[prefix]).padStart(3, '0')}`;
             } while (existingNrs.has(candidate));
             // Synchron (this._cache) UND awaited async in IDB schreiben — der Lock darf erst
             // freigegeben werden, NACHDEM der neue Counter-Stand tatsächlich in IDB angekommen ist,
@@ -3072,6 +3072,19 @@ const Store = {
         return m;
     },
 
+    // Rechnungs-Nummernformat (unternehmen.nummernformat, einmalig aenderbar) beim Zusammenfuehren:
+    // gesetzt gewinnt gegen ungesetzt, bei zwei gesetzten der spaetere Stichtag (kein Rueckwaerts,
+    // ein erfolgter Wechsel wird nicht durch einen aelteren Stand zurueckgesetzt). Uebrige Felder
+    // wie bisher: lokal gewinnt, sonst Gegenseite.
+    _mergeNummernformat(lv, rv) {
+        const m = Object.assign({}, rv || {}, lv || {});
+        const a = lv && lv.nummernformat && lv.nummernformat.muster ? lv.nummernformat : null;
+        const b = rv && rv.nummernformat && rv.nummernformat.muster ? rv.nummernformat : null;
+        const nf = !a ? b : !b ? a : ((b.ab || '') > (a.ab || '') ? b : a);
+        if (nf) m.nummernformat = nf; else delete m.nummernformat;
+        return m;
+    },
+
     // Whole-Value-Keys mit GoBD-Bedeutung beim Zusammenführen zweier Stände (Cloud-Sync, Backup-
     // Merge). Steuer-Audit 2026-10-18, F7/B7b: Last-Write-Wins ließ einen Jahresabschluss
     // verschwinden ([2025] lokal + [2024] remote → [2024]) und einen Nummernzähler zurücklaufen.
@@ -3081,6 +3094,7 @@ const Store = {
             return Array.from(new Set([].concat(lv || [], rv || []).map(y => parseInt(y, 10)).filter(Boolean))).sort();
         }
         if (/__(reselling|rechnungsbuch)_invoice_counter$/.test(key)) return this._mergeZaehler(lv, rv);
+        if (/__rechnungsbuch_unternehmen$/.test(key) && (lv || rv)) return this._mergeNummernformat(lv, rv);
         if (/__reselling_ust_perioden$/.test(key)) {
             const k = p => [p.year, p.quartal, p.monat || ''].join('|');
             const out = [];

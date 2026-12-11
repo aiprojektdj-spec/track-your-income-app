@@ -341,12 +341,13 @@ module.exports = async function handler(req, res) {
         if (action === 'status') {
             var firmen = await db.rpc('firmen_lesen', { p_user: userId }) || [];
             var fa = firmen.filter(function (x) { return x.id === company; })[0];
-            if (!fa) return res.status(200).json({ firma: false, freigabe: freigabe });
+            var stichtag = process.env.ALT_SYNC_STICHTAG || null; // Hinweis im Umzugsdialog, loescht nichts
+            if (!fa) return res.status(200).json({ firma: false, freigabe: freigabe, stichtag: stichtag });
             var st = fa.rolle === 'owner'
                 ? await db.rpc('umzug_stand', { p_user: userId, p_company: company, p_mit_audit: false }) : {};
             var mo = await db.rpc('firma_modus', { p_user: userId, p_company: company, p_server_fuehrt: null });
             return res.status(200).json({ firma: true, rolle: fa.rolle, seq: fa.seq, umgezogen_am: (st && st.umgezogen_am) || null,
-                                          server_fuehrt: !!(mo && mo.server_fuehrt), freigabe: freigabe });
+                                          server_fuehrt: !!(mo && mo.server_fuehrt), freigabe: freigabe, stichtag: stichtag });
         }
 
         if (action === 'modus') {

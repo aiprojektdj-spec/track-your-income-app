@@ -55,12 +55,16 @@ const ServerUmzug = {
             return r.json;
         }
         if (!r.json.freigabe && !test) return null;
-        this.dialog();
+        this.dialog(r.json.stichtag);
         return r.json;
     },
 
     // ── Dialog ──────────────────────────────────────────────────────────────
-    dialog() {
+    dialog(stichtag) {
+        const sd = stichtag ? new Date(stichtag) : null;
+        const stichtagHinweis = (sd && isFinite(sd.getTime()))
+            ? '<li><strong>Alte Cloud-Kopie:</strong> Die bisherige Ende-zu-Ende-verschlüsselte Sync-Kopie wird am ' +
+              sd.toLocaleDateString('de-DE') + ' gelöscht. Bis dahin solltest du umgezogen sein oder ein Backup gezogen haben.</li>' : '';
         const company = this._company();
         const co = (typeof Companies !== 'undefined' && Companies.getAll) ? Companies.getAll().find((c) => c.id === company) : null;
         const z = ServerAbbild.alleZeilen(company, Store._cache);
@@ -89,7 +93,7 @@ const ServerUmzug = {
                 '<li><strong>Wo:</strong> Supabase (Datenbank, Frankfurt) und Vercel (Server-Funktionen, Frankfurt) als Auftragsverarbeiter von Stackr.</li>' +
                 '<li><strong>Zweck:</strong> Bereitstellung deiner Buchhaltung, geräteübergreifend, mit Prüfprotokoll.</li>' +
                 '<li><strong>Dein Protokoll</strong> wird unverändert übernommen und vom Server fortgeführt.</li>' +
-                '<li>Auf diesem Gerät bleibt eine Offline-Kopie erhalten.</li>' +
+                '<li>Auf diesem Gerät bleibt eine Offline-Kopie erhalten.</li>' + stichtagHinweis +
               '</ul>' +
               '<div class="umzug-box">' +
                 '<div class="umzug-firma">Firma: ' + this._esc(co ? co.name : company) + '</div>' + quelle +

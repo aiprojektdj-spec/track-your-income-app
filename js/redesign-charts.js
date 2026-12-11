@@ -9,7 +9,8 @@
             text: style.getPropertyValue('--text').trim(),
             muted: style.getPropertyValue('--muted').trim(),
             line: style.getPropertyValue('--line').trim(),
-            control: style.getPropertyValue('--control').trim()
+            danger: style.getPropertyValue('--danger').trim(),
+            series: [1, 2, 3, 4, 5, 6].map(function (n) { return style.getPropertyValue('--chart-' + n).trim(); })
         };
     }
     Statistiken._getThemeColors = function () {
@@ -20,18 +21,20 @@
         const canvas = document.getElementById(id);
         if (!canvas) return;
         const palette = tokens();
-        const shades = [palette.text, palette.control, palette.muted];
         config.options = config.options || {};
         config.options.animation = false;
+        const rund = config.type === 'doughnut' || config.type === 'pie';
         (config.data.datasets || []).forEach(function (dataset, index) {
-            dataset.backgroundColor = config.type === 'doughnut' || config.type === 'pie'
-                ? (config.data.labels || []).map(function (_, i) { return shades[i % shades.length]; })
-                : shades[index % shades.length];
-            // Markengelb nur fuer die erste Linie im Dunkelmodus (auf Weiss nicht lesbar)
-            dataset.borderColor = index === 0 && config.type === 'line' && document.documentElement.dataset.theme !== 'light'
-                ? '#E8FF4A' : palette.text;
-            dataset.borderDash = index % 2 ? [6, 4] : [];
-            dataset.borderWidth = 1;
+            // dataset.farbe = Token-Nummer (--chart-n), sonst nach Reihenfolge
+            const farbe = palette.series[(dataset.farbe || index + 1) - 1];
+            const flaeche = rund
+                ? (config.data.labels || []).map(function (_, i) { return palette.series[i % palette.series.length]; })
+                : config.type === 'line' ? farbe
+                : (dataset.data || []).map(function (v) { return v < 0 ? palette.danger : farbe; });
+            dataset.backgroundColor = flaeche;
+            dataset.borderColor = config.type === 'line' ? farbe : flaeche;
+            dataset.borderDash = config.type === 'line' && index % 2 ? [6, 4] : [];
+            dataset.borderWidth = config.type === 'line' ? 2 : 0;
         });
         create.call(this, id, config);
         const heading = canvas.closest('.card')?.querySelector('.card-title')?.textContent || 'Auswertung';

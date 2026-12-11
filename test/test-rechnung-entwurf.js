@@ -36,7 +36,7 @@ Object.assign(Store, {
     createSaleFromInvoice() { throw new Error('Entwurf darf keinen Verkauf erzeugen'); }
 });
 const Webhooks = globalThis.Webhooks = { fire: (n, d) => webhooks.push([n, d.nummer]) };
-const ctx = ladeModule(['js/rechnung-summen.js', 'rechnungen/js/rechnung-formular.js'], { Store, Webhooks });
+const ctx = ladeModule(['js/rechnung-summen.js', 'rechnungen/js/rechnung-pruefung.js', 'rechnungen/js/rechnung-formular.js'], { Store, Webhooks });
 const R = ctx.RechFormular;
 
 const pos = [{ beschreibung: 'Arbeit', menge: 2, einzelpreis: 50, mwstSatz: 19 }];

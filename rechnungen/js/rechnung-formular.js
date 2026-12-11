@@ -66,33 +66,20 @@ var RechFormular = (function () {
         return { ok: true };
     }
 
-    // Pflichtpruefungen wie beim normalen Speichern (rechnungen/js/rechnung.js buildInvoiceObject).
-    // Dort sind sie an DOM-Felder gebunden und nicht getrennt aufrufbar — hier die datenbasierten.
-    // Nicht uebernommen (brauchen rcEuLaender() aus rechnung.js): EU-B2B-Reverse-Charge-Pruefungen.
+    // Pflichtpruefungen: dieselben Regeln wie im alten Formular (rechnung-pruefung.js, RechPruefung),
+    // zusaetzlich streng: Kunde muss existieren, Gesamtbetrag > 0.
+    // -> [{ text, feld, ort }] (leer = in Ordnung)
     function pruefe(dok, isKlein) {
-        var f = [];
-        var pos = dok.positionen || [];
-        if (pos.length === 0) return ['Mindestens eine Position erforderlich.'];
-        if (pos.some(function (p) {
-            var m = Number(p.menge), e = Number(p.einzelpreis);
-            return !Number.isFinite(m) || !Number.isFinite(e) || m < 0 || e < 0 || m > 999999 || e > 99999999;
-        })) return ['Menge und Einzelpreis muessen gueltige, nicht-negative Zahlen in einem plausiblen Bereich sein.'];
-        var brutto = typeof RechnungSummen !== 'undefined'
-            ? RechnungSummen.fuerRechnung(dok, Store.getSettings()).brutto
-            : pos.reduce(function (s, p) { return s + (Number(p.menge) || 0) * (Number(p.einzelpreis) || 0); }, 0);
-        if (!(brutto > 0)) return ['Der Gesamtbetrag ist 0 EUR. Bitte eine Position mit Preis erfassen.'];
-        if (!dok.kundeId) return ['Bitte einen Kunden auswaehlen.'];
-        if (dok.typ === 'rechnung' || dok.typ === 'gutschrift') {
-            var kd = Store.getRechCustomers().find(function (c) { return c.id === dok.kundeId; });
-            if (!kd) return ['Kunde nicht gefunden.'];
-            if (!kd.strasse || !kd.plz || !kd.ort) f.push('Kundenadresse unvollstaendig (Strasse, PLZ, Ort) - Pflichtangabe nach Paragraf 14 UStG.');
-            var u = Store.getRechUnternehmen ? Store.getRechUnternehmen() : {};
-            if (!u.steuernummer && !u.ustId) f.push('Keine Steuernummer / USt-IdNr. hinterlegt - Pflichtangabe nach Paragraf 14 UStG.');
-            if (!u.adresse || !u.plz || !u.ort) f.push('Deine Anschrift ist unvollstaendig (Strasse, PLZ, Ort) - Pflichtangabe nach Paragraf 14 UStG.');
-            if (pos.some(function (p) { return !String(p.beschreibung || '').trim() && (p.einzelpreis || 0) > 0; }))
-                f.push('Jede Position mit Preis braucht eine Beschreibung der Leistung (Paragraf 14 UStG).');
-        }
-        return f;
+        var u = Store.getRechUnternehmen ? Store.getRechUnternehmen() : {};
+        var einst = Store.getSettings ? Store.getSettings() : {};
+        return RechPruefung.pruefe(dok, {
+            kunde: Store.getRechCustomers().find(function (c) { return c.id === dok.kundeId; }),
+            unternehmen: u,
+            ustId: u.ustId || einst.ustId || '',
+            isKlein: isKlein,
+            euLaender: (typeof Vorsteuer !== 'undefined' && Vorsteuer.EU_LAENDER) ? Vorsteuer.EU_LAENDER : undefined,
+            streng: true
+        });
     }
 
     function fertigstellenIntern(id) {
@@ -105,7 +92,7 @@ var RechFormular = (function () {
         if (Store.isPeriodLocked && Store.isPeriodLocked(dok.datum)) return Promise.resolve(nein('Der Zeitraum dieses Datums ist festgeschrieben. Bitte ein anderes Datum waehlen.'));
         var isKlein = Store.getSettings().ustMode === 'klein';
         var fehler = pruefe(dok, isKlein);
-        if (fehler.length) return Promise.resolve({ ok: false, fehler: fehler[0], fehlerListe: fehler });
+        if (fehler.length) return Promise.resolve({ ok: false, fehler: fehler[0].text, fehlerListe: fehler.map(function (e) { return e.text; }), fehlerDetails: fehler });
 
         return Promise.resolve(Store.nextRechInvoiceNumber(dok.typ)).then(function (nummer) {
             // Frisch lesen: zwischen Nummernzug und Speichern darf niemand fertiggestellt haben
@@ -139,6 +126,6 @@ var RechFormular = (function () {
         return p;
     }
 
-    return { speichereEntwurf: speichereEntwurf, entwurfLoeschen: entwurfLoeschen, fertigstellen: fertigstellen };
+    return { speichereEntwurf: speichereEntwurf, entwurfLoeschen: entwurfLoeschen, fertigstellen: fertigstellen, pruefe: pruefe };
 })();
 if (typeof window !== 'undefined') window.RechFormular = RechFormular;

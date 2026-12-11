@@ -3,7 +3,7 @@
 'use strict';
 const assert = require('assert');
 const { ladeModule } = require('./_lade-module');
-const { RechLayout } = ladeModule(['js/rechnung-summen.js', 'rechnungen/js/rechnung-layout.js']);
+const { RechLayout, RechnungHinweise } = ladeModule(['js/rechnung-summen.js', 'js/rechnung-hinweise.js', 'rechnungen/js/rechnung-layout.js']);
 
 let n = 0;
 function ok(name, c) { assert(c, 'FAIL: ' + name); n++; console.log('✓ ' + name); }
@@ -48,5 +48,29 @@ l = RechLayout.bauen(basis, firma, kunde, {});
 ok('ohne Positionen', l.positionen.length === 0 && l.summen.gesamt === 0 && l.summen.steuerzeilen.length === 0);
 l = RechLayout.bauen({}, {}, null);
 ok('leere Eingaben', !!l.kopf && Array.isArray(l.hinweise));
+
+// Weitere Hinweise
+const EU = ['AT', 'FR'];
+const P0 = [{ beschreibung: 'W', menge: 1, einzelpreis: 10, mwstSatz: 0 }];
+const h = (inv, k, kl) => RechnungHinweise.fuer(Object.assign({ positionen: P0 }, inv), k, !!kl, EU);
+ok('IG-Ware', h({}, { land: 'FR', ustIdNr: 'FR1' }).some(x => x.includes('§6a UStG') && x.includes('FR1')));
+ok('Reverse Charge', h({ igArt: 'leistung' }, { land: 'AT', ustIdNr: 'ATU1' }).some(x => x.includes('§13b UStG')));
+ok('Drittland Ausfuhr', h({}, { land: 'US' }).some(x => x.includes('Ausfuhrlieferung')));
+ok('Drittland Leistung', h({ igArt: 'leistung' }, { land: 'US' }).some(x => x.includes('§3a Abs. 2')));
+ok('steuerbefreiung inland', h({ steuerbefreiung: 'Befreit nach X' }, { land: 'DE' })[0] === 'Befreit nach X');
+ok('§19 Text exakt', h({}, null, true)[0] === 'Gemäß §19 UStG wird keine Umsatzsteuer berechnet.');
+
+// Storno, UG, Rechtsform
+l = RechLayout.bauen({ typ: 'stornorechnung', nummer: 'ST-1', datum: '2026-12-02', originalRechnungNummer: 'RE-1', originalDatum: '2026-12-01', stornierungsGrund: 'fehler', positionen: [] }, firma, kunde, {});
+ok('Storno-Referenz', l.storno.nummer === 'RE-1' && l.storno.datum === '01.12.2026' && l.storno.grund === 'Falsche Angaben / Tippfehler');
+ok('Storno Label/Farbe', l.kopf.typLabel === 'STORNORECHNUNG' && l.kopf.farbe === '#dc2626');
+ok('kein Storno bei Rechnung', RechLayout.bauen(basis, firma, kunde, {}).storno === null);
+l = RechLayout.bauen(basis, Object.assign({}, firma, { firmenform: 'UG', handelsregisterNr: 'HRB 1', handelsregisterGericht: 'AG Berlin', stammkapital: 1000 }), kunde, {});
+ok('UG-Zusatz', l.kopf.firmenname === 'Muster GmbH UG (haftungsbeschränkt)' && l.absender.firmenname === l.kopf.firmenname);
+ok('Rechtsform-Fuss', l.fuss.rechtsform.join('|') === 'HRB 1|AG Berlin|Stammkapital: 1.000,00 €');
+
+// Vorschau (rechnung.js) und RechnungHinweise liefern dieselben Texte
+const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'rechnungen/js/rechnung.js'), 'utf8');
+ok('rechnung.js ruft RechnungHinweise.fuer', src.includes('RechnungHinweise.fuer(inv, kunde, isKlein, rcEuLaender())') && !src.includes('Steuerfreie Ausfuhrlieferung'));
 
 console.log(n + ' Tests bestanden');

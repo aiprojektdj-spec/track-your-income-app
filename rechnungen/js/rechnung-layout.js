@@ -2,8 +2,12 @@
 // RechLayout — Rechnung -> neutrale Layout-Bloecke (reines Datenobjekt, keine Darstellung)
 //
 // Basis fuer PDF und Vorschau. Rechenkern ist RechnungSummen (js/rechnung-summen.js),
-// die Hinweistexte (§19, §13b, §6a, Ausfuhr, §25a) entsprechen wortgleich
-// generatePreviewHtml in rechnungen/js/rechnung.js.
+// die Hinweistexte kommen aus RechnungHinweise (js/rechnung-hinweise.js).
+// Liest keinen Store. Erwartete firma-Felder: firmenname, name, adresse, plz, ort, steuernummer,
+// ustId, bankname, iban, bic, zahlungslink, telefon, email, ustMode ('klein'|'regel') sowie
+// Rechtsform (= gbr_einstellungen): firmenform, handelsregisterNr, handelsregisterGericht, sitz,
+// geschaeftsfuehrer, stammkapital, eGbrRegisternummer, eGbrRegistergericht.
+// inv: typ, nummer, datum, ..., originalRechnungNummer/originalDatum/stornierungsGrund(+Text).
 // Betraege bleiben Zahlen (Euro, auf Cent gerundet) PLUS fertiger Text (*Text).
 // Keine Teilzahlungslogik: die gibt es in rechnung.js (noch) nicht.
 // ============================================
@@ -43,54 +47,6 @@ var RechLayout = (function () {
     }
 
     var TYP_LABEL = { stornorechnung: 'STORNORECHNUNG', rechnung: 'RECHNUNG', angebot: 'ANGEBOT' };
-    var DIFF_TEXT = {
-        gebraucht: 'Gebrauchtgegenstände/Sonderregelung',
-        kunst: 'Kunstgegenstände/Sonderregelung',
-        sammlerstueck: 'Sammlungsstücke und Antiquitäten/Sonderregelung'
-    };
-
-    function hinweise(inv, kunde, isKlein) {
-        var out = [];
-        var pos = inv.positionen || [];
-        if (isKlein) out.push('Gemäß §19 UStG wird keine Umsatzsteuer berechnet.');
-
-        var land = kunde && kunde.land;
-        var eu = euLaender();
-        var istIg = !isKlein && kunde && kunde.ustIdNr && land && land !== 'DE' && eu.indexOf(land) !== -1;
-        if (istIg) {
-            var nullPos = pos.filter(function (p) { return parseInt(p.mwstSatz) === 0; });
-            if (nullPos.some(function (p) { return (p.igArt || inv.igArt || 'ware') === 'ware'; })) {
-                out.push('Steuerfreie innergemeinschaftliche Lieferung gemäß §4 Nr. 1b i.V.m. §6a UStG. USt-IdNr. Empfänger: ' + kunde.ustIdNr);
-            }
-            if (nullPos.some(function (p) { return (p.igArt || inv.igArt || 'ware') === 'leistung'; })) {
-                out.push('Steuerschuldnerschaft des Leistungsempfängers gemäß §13b UStG (Reverse Charge). USt-IdNr. Leistungsempfänger: ' + kunde.ustIdNr);
-            }
-        }
-
-        var istDrittland = !isKlein && kunde && land && land !== 'DE' && eu.indexOf(land) === -1;
-        var nullOhneDiff = pos.filter(function (p) { return !p.differenzbesteuert && parseInt(p.mwstSatz) === 0; });
-        if (istDrittland && nullOhneDiff.length) {
-            if (nullOhneDiff.some(function (p) { return (p.igArt || inv.igArt || 'ware') === 'ware'; })) {
-                out.push('Steuerfreie Ausfuhrlieferung gemäß §4 Nr. 1a i.V.m. §6 UStG.');
-            }
-            if (nullOhneDiff.some(function (p) { return (p.igArt || inv.igArt) === 'leistung'; })) {
-                out.push('Nicht im Inland steuerbare Leistung (Leistungsort im Drittland, §3a Abs. 2 UStG).');
-            }
-        } else if (!isKlein && !istIg && nullOhneDiff.length && inv.steuerbefreiung) {
-            out.push(s(inv.steuerbefreiung));
-        }
-
-        var warenarten = [];
-        pos.forEach(function (p) {
-            if (p.differenzbesteuert) {
-                var w = p.warenart || 'gebraucht';
-                if (warenarten.indexOf(w) === -1) warenarten.push(w);
-            }
-        });
-        warenarten.forEach(function (w) { out.push(DIFF_TEXT[w] || DIFF_TEXT.gebraucht); });
-        return out;
-    }
-
     function bauen(inv, firma, kunde, optionen) {
         inv = inv || {};
         firma = firma || {};
@@ -99,13 +55,15 @@ var RechLayout = (function () {
         var isKlein = inv.isKlein !== undefined ? !!inv.isKlein : firma.ustMode === 'klein';
         var summen = RechnungSummen.berechne(inv.positionen, isKlein);
 
+        var firmenname = s(firma.firmenname);
+        if (firma.firmenform === 'UG' && firmenname && firmenname.indexOf('haftungsbeschr') === -1) firmenname += ' UG (haftungsbeschr\u00E4nkt)';
         var kopf = {
             typLabel: TYP_LABEL[typ] || 'GUTSCHRIFT',
             typ: typ,
             vorlage: optionen.vorlage || 'schlicht',
             farbe: optionen.farbe || (typ === 'stornorechnung' ? '#dc2626' : '#4f46e5'),
             logo: optionen.logo || '',
-            firmenname: s(firma.firmenname)
+            firmenname: firmenname
         };
 
         var absenderZeilen = [];
@@ -114,7 +72,7 @@ var RechLayout = (function () {
         var plzOrt = (s(firma.plz) + ' ' + s(firma.ort)).trim();
         if (plzOrt) absenderZeilen.push(plzOrt);
         var absender = {
-            firmenname: s(firma.firmenname),
+            firmenname: firmenname,
             zeilen: absenderZeilen,
             einzeiler: [s(firma.firmenname), s(firma.adresse), plzOrt].filter(Boolean).join(' · '),
             steuernummer: s(firma.steuernummer),
@@ -193,11 +151,33 @@ var RechLayout = (function () {
         if (firma.telefon) fussTeile.push('Tel: ' + (s(firma.telefon).charAt(0) !== '+' ? '+' : '') + s(firma.telefon));
         if (firma.email) fussTeile.push(s(firma.email));
 
+        var storno = null;
+        if (typ === 'stornorechnung' && inv.originalRechnungNummer) {
+            var gl = { fehler: 'Falsche Angaben / Tippfehler', doppelt: 'Doppelt ausgestellt', auftrag: 'Auftrag storniert', ware_zurueck: 'Ware zur\u00FCckgegeben', einigung: 'Einigung mit Kunde', sonstiges: 'Sonstiges' };
+            storno = { nummer: s(inv.originalRechnungNummer), datum: inv.originalDatum ? datum(inv.originalDatum) : '' };
+            if (inv.stornierungsGrund) {
+                storno.grund = gl[inv.stornierungsGrund] || s(inv.stornierungsGrund);
+                if (inv.stornierungsGrundText) storno.grund += ': ' + s(inv.stornierungsGrundText);
+            }
+        }
+        var form = s(firma.firmenform), rf = [];
+        if (['OHG','KG','GmbH','UG','GmbH & Co. KG'].indexOf(form) !== -1) {
+            if (firma.handelsregisterNr) rf.push(s(firma.handelsregisterNr));
+            if (firma.handelsregisterGericht) rf.push(s(firma.handelsregisterGericht));
+            if (firma.sitz) rf.push('Sitz: ' + s(firma.sitz));
+            if (firma.geschaeftsfuehrer) rf.push('GF: ' + s(firma.geschaeftsfuehrer));
+            if ((form === 'GmbH' || form === 'UG') && firma.stammkapital) rf.push('Stammkapital: ' + euro(firma.stammkapital));
+        } else if (form === 'eGbR') {
+            if (firma.eGbrRegisternummer) rf.push(s(firma.eGbrRegisternummer));
+            if (firma.eGbrRegistergericht) rf.push(s(firma.eGbrRegistergericht));
+        }
+
         return {
+            storno: storno,
             kopf: kopf, absender: absender, empfaenger: empfaenger, meta: meta,
             positionen: positionen, summen: sum, zahlung: zahlung,
-            hinweise: hinweise(inv, kunde, isKlein),
-            fuss: { teile: fussTeile }
+            hinweise: RechnungHinweise.fuer(inv, kunde, isKlein, euLaender()),
+            fuss: { teile: fussTeile, rechtsform: rf }
         };
     }
 

@@ -16,7 +16,7 @@ function welt(settings) {
     const Utils = { todayISO: () => '2026-10-19', formatDate: x => x || '', escapeHtml: s => String(s == null ? '' : s),
         formatNumber: n => String(n), formatCurrency: n => (parseFloat(n) || 0).toFixed(2) + ' €',
         showToast() {}, isInPeriod: (x, s, e) => !!x && x >= s && x <= e };
-    const c = ladeModule(['js/steuerstatus.js', 'js/rechnung-summen.js', 'js/store.js',
+    const c = ladeModule(['js/steuerstatus.js', 'js/rechnung-summen.js', 'js/rechnung-hinweise.js', 'js/store.js',
         'rechnungen/js/xrechnung.js', 'rechnungen/js/rechnung.js'],
         { localStorage, Utils, document: { getElementById: () => null } });
     c.Store.saveSettings(Object.assign({}, settings));

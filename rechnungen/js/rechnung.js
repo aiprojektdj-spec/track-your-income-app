@@ -1371,56 +1371,10 @@ var Rechnung = (function() {
         }
         html += '</div>';
 
-        // Kleinunternehmer notice
-        if (isKlein) {
-            html += '<div class="inv-klein">Gem\u00E4\u00DF \u00A719 UStG wird keine Umsatzsteuer berechnet.</div>';
-        }
-
-        // ig. Lieferung (\u00A76a UStG, Ware) vs. \u00A713b UStG Reverse Charge (Leistung) \u2014 getrennte
-        // Pflichttexte statt pauschal \u00A713b f\u00FCr alles: bei Warenlieferungen ins EU-Ausland gilt die
-        // steuerfreie innergemeinschaftliche Lieferung, NICHT die Steuerschuldnerschaft des Empf\u00E4ngers.
-        var _rcEuLaender = rcEuLaender();
-        var _istIgKunde = !isKlein && kunde && kunde.ustIdNr && kunde.land && kunde.land !== 'DE' && _rcEuLaender.indexOf(kunde.land) !== -1;
-        if (_istIgKunde) {
-            var _igPositionen = (inv.positionen || []).filter(function (p) { return parseInt(p.mwstSatz) === 0; });
-            var _hatWare     = _igPositionen.some(function (p) { return (p.igArt || inv.igArt || 'ware') === 'ware'; });
-            var _hatLeistung = _igPositionen.some(function (p) { return (p.igArt || inv.igArt || 'ware') === 'leistung'; });
-            if (_hatWare) {
-                html += '<div class="inv-klein">Steuerfreie innergemeinschaftliche Lieferung gem\u00E4\u00DF \u00A74 Nr. 1b i.V.m. \u00A76a UStG. USt-IdNr. Empf\u00E4nger: ' + Utils.escapeHtml(kunde.ustIdNr) + '</div>';
-            }
-            if (_hatLeistung) {
-                html += '<div class="inv-klein">Steuerschuldnerschaft des Leistungsempf\u00E4ngers gem\u00E4\u00DF \u00A713b UStG (Reverse Charge). USt-IdNr. Leistungsempf\u00E4nger: ' + Utils.escapeHtml(kunde.ustIdNr) + '</div>';
-            }
-        }
-
-        // \u00A714 Abs. 4 Nr. 8 UStG \u2014 Befreiungshinweis f\u00FCr Drittland und Inland (Steuer-Audit 2026-10-18, B3a)
-        var _istDrittlandKunde = !isKlein && kunde && kunde.land && kunde.land !== 'DE' && _rcEuLaender.indexOf(kunde.land) === -1;
-        var _nullPos = (inv.positionen || []).filter(function (p) { return !p.differenzbesteuert && parseInt(p.mwstSatz) === 0; });
-        if (_istDrittlandKunde && _nullPos.length) {
-            if (_nullPos.some(function (p) { return (p.igArt || inv.igArt || 'ware') === 'ware'; })) {
-                html += '<div class="inv-klein">Steuerfreie Ausfuhrlieferung gem\u00E4\u00DF \u00A74 Nr. 1a i.V.m. \u00A76 UStG.</div>';
-            }
-            if (_nullPos.some(function (p) { return (p.igArt || inv.igArt) === 'leistung'; })) {
-                html += '<div class="inv-klein">Nicht im Inland steuerbare Leistung (Leistungsort im Drittland, \u00A73a Abs. 2 UStG).</div>';
-            }
-        } else if (!isKlein && !_istIgKunde && _nullPos.length && inv.steuerbefreiung) {
-            html += '<div class="inv-klein">' + Utils.escapeHtml(inv.steuerbefreiung) + '</div>';
-        }
-
-        // \u00A725a UStG Differenzbesteuerung \u2014 Pflichthinweis, sobald mind. eine Position betroffen ist.
-        // Je Warenart eigener Pflichttext (\u00A714a Abs. 6 UStG); mehrere Warenarten auf einer
-        // Rechnung \u2192 alle zutreffenden Texte anzeigen.
-        var diff25aWarenarten = Array.from(new Set((inv.positionen || []).filter(function(p) { return p.differenzbesteuert; }).map(function(p) { return p.warenart || 'gebraucht'; })));
-        if (diff25aWarenarten.length) {
-            var diff25aLabels = {
-                gebraucht: 'Gebrauchtgegenst\u00E4nde/Sonderregelung',
-                kunst: 'Kunstgegenst\u00E4nde/Sonderregelung',
-                sammlerstueck: 'Sammlungsst\u00FCcke und Antiquit\u00E4ten/Sonderregelung'
-            };
-            diff25aWarenarten.forEach(function(w) {
-                html += '<div class="inv-klein">' + (diff25aLabels[w] || diff25aLabels.gebraucht) + '</div>';
-            });
-        }
+        // Pflichthinweise (§19, §6a/§13b, Ausfuhr, Befreiung, §25a): js/rechnung-hinweise.js
+        RechnungHinweise.fuer(inv, kunde, isKlein, rcEuLaender()).forEach(function(h) {
+            html += '<div class="inv-klein">' + Utils.escapeHtml(h) + '</div>';
+        });
 
         // Payment terms & notes
         if (inv.zahlungsbedingungen) {

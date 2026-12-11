@@ -1,8 +1,7 @@
 # Rechnungen neu: Design (2026-12-10)
 
 Alle Punkte unter „Entschieden“ hat der User im Gespräch beantwortet. „Vorschlag“ stammt von Claude
-und ist noch nicht ausdrücklich bestätigt. Den gezeichneten Entwurf hat der User gesehen, aber noch
-nicht ausdrücklich abgenommen.
+und ist noch nicht ausdrücklich bestätigt. Den gezeichneten Entwurf (Liste, PC-Formular, Handy in drei Schritten) hat der User am 2026-12-11 abgenommen ("passt alles so").
 
 ## Warum
 
@@ -51,15 +50,13 @@ PC einfach zu bedienen.
 - Handy: drei Schritte „Wer?“, „Was?“, „Fertig?“, danach Speichern und Teilen.
 - Akzent `#E8FF4A`.
 
-## Vorschläge von Claude
+## Vorschläge von Claude (am 2026-12-11 geklärt)
 
-- Entwurf ohne Nummer, löschbar; Nummer erst beim Fertigstellen.
-- Automatische Entwürfe anfangs aus.
-- Automatisch abhaken nur eindeutig: Betrag + Rechnungsnummer im Zweck, oder genau eine offene
-  Rechnung mit Betrag und Name. Sichtbar, rücknehmbar, protokolliert.
-- Rechnung aus bezahltem Verkauf ist gleich „bezahlt“.
-- Teilen markiert als versendet, rücknehmbar.
-- „Gutschrift“ heißt „Rechnungskorrektur“ (Gutschrift = Abrechnung durch den Käufer).
+- **Entwurf ohne Nummer**, löschbar; Nummer erst beim Fertigstellen. (bestätigt)
+- **Automatische Entwürfe je Verkauf: von Anfang an AN**, abschaltbar in den Einstellungen. (User entschied gegen Claudes Vorschlag „anfangs aus"). Annahme: Entwürfe haben eigenen Filter und zählen nicht in Summen.
+- **Auto-Abhaken nur eindeutig:** Betrag + Rechnungsnummer im Zweck, oder genau eine offene Rechnung mit Betrag und Name. Sichtbar, rücknehmbar, protokolliert. (bestätigt)
+- **Aus bezahltem Verkauf = sofort „bezahlt"; „Teilen" setzt „versendet"**, beides mit einem Klick rücknehmbar. (bestätigt)
+- **„Gutschrift" behält den Namen** (nicht „Rechnungskorrektur"). (User entschied gegen Claudes Vorschlag)
 - Keine heutige Funktion fällt weg (XRechnung, Teilzahlung, E-Rechnung-Empfang usw.).
 - Vorschau (HTML) und PDF aus derselben Layout-Beschreibung.
 

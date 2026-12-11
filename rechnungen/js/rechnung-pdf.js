@@ -1,0 +1,444 @@
+// ============================================
+// RechPdf — Layout-Objekt (RechLayout.bauen) -> PDF (pdf-lib + Inter) und HTML-Vorschau
+//
+// erzeuge(layout, vorlage[, libs]) -> Promise<Uint8Array>   libs = {PDFLib, fontkit, fonts:{regular,semibold}}
+//     ohne libs wird RechPdfLader.laden() benutzt (Browser).
+// vorschauHtml(layout, vorlage)    -> String, nur CSS-Klassen (rech-vorschau-*), siehe css/rechnung-vorschau.css
+// vorschauFarbe(layout)            -> Akzentfarbe als Hex (fuer element.style.setProperty('--rech-akzent', ..))
+// _planen(layout, vorlage, ctx)    -> Seitenplan (Zeichenbefehle je Seite), ohne pdf-lib testbar
+//
+// Vorlagen: schlicht | modern | klassisch. Die Akzentfarbe (Standard #E8FF4A) wird nur als Linie
+// oder Flaeche benutzt, Text ist immer dunkel.
+// ============================================
+var RechPdf = (function () {
+    var W = 595.28, H = 841.89, M = 50, CW = W - 2 * M;
+    var STANDARD_AKZENT = '#E8FF4A';
+    var DUNKEL = '#111111', GRAU = '#555555', LINIE = '#CCCCCC';
+    var VORLAGEN = { schlicht: 1, modern: 1, klassisch: 1 };
+
+    function s(v) { return v === undefined || v === null ? '' : String(v); }
+
+    function vorlagenName(v) { return VORLAGEN[v] ? v : 'schlicht'; }
+
+    function hex(h) { return /^#[0-9a-fA-F]{6}$/.test(s(h)) ? h : STANDARD_AKZENT; }
+
+    function esc(v) {
+        if (typeof Utils !== 'undefined' && Utils.escapeHtml) return Utils.escapeHtml(s(v));
+        return s(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+    }
+
+    // ---------- Text bereinigen (Zeichen, die Inter nicht hat, ersetzen statt abbrechen) ----------
+    function bereinige(text, erlaubt) {
+        var out = '';
+        var str = s(text).replace(/\r\n?/g, '\n').replace(/[   ]/g, ' ')
+            .replace(/[‐‑‒]/g, '-').replace(/\t/g, ' ');
+        for (var ch of str) { // Iteration nach Codepoints (Emoji = ein Zeichen)
+            var cp = ch.codePointAt(0);
+            if (ch === '\n') { out += ch; continue; }
+            if (cp < 32 || cp === 127 || (cp >= 0x200B && cp <= 0x200F) || cp === 0xFEFF) continue;
+            out += (!erlaubt || erlaubt.has(cp)) ? ch : '?';
+        }
+        return out;
+    }
+
+    // ---------- Textumbruch ueber widthOfTextAtSize ----------
+    function umbrechen(text, breite, messen) {
+        var zeilen = [];
+        String(text).split('\n').forEach(function (absatz) {
+            var cur = '';
+            absatz.split(' ').forEach(function (wort) {
+                if (wort === '') return;
+                var probe = cur ? cur + ' ' + wort : wort;
+                if (messen(probe) <= breite) { cur = probe; return; }
+                if (cur) { zeilen.push(cur); cur = ''; }
+                // Wort passt nicht auf eine Zeile: nach Zeichen brechen
+                while (messen(wort) > breite) {
+                    var n = 1, teil = '';
+                    for (var ch of wort) {
+                        if (messen(teil + ch) > breite && teil) break;
+                        teil += ch;
+                    }
+                    zeilen.push(teil);
+                    wort = wort.slice(teil.length);
+                    n++;
+                }
+                cur = wort;
+            });
+            zeilen.push(cur);
+        });
+        return zeilen;
+    }
+
+    // ---------- Seitenplan ----------
+    // ctx: { regular, semibold (haben widthOfTextAtSize), erlaubt: Set|null, logo: {w,h}|null }
+    function planen(layout, vorlageName, ctx) {
+        layout = layout || {};
+        var vn = vorlagenName(vorlageName || (layout.kopf && layout.kopf.vorlage));
+        var kopf = layout.kopf || {};
+        var absender = layout.absender || {};
+        var empf = layout.empfaenger || { name: '', zeilen: [] };
+        var sum = layout.summen || { steuerzeilen: [] };
+        var zahlung = layout.zahlung || {};
+        var fuss = layout.fuss || { teile: [], rechtsform: [] };
+        var akzent = hex(kopf.farbe);
+        var zeigeSteuer = !!sum.zeigeSteuer;
+        var nummer = '';
+        (layout.meta || []).forEach(function (m) { if (m.label === 'Nummer') nummer = s(m.wert); });
+
+        var pages = [], p = null, y = 0, inTabelle = false;
+
+        function c(t) { return bereinige(t, ctx.erlaubt); }
+        function mess(f, size) {
+            var font = f === 'b' ? ctx.semibold : ctx.regular;
+            return function (t) { return font.widthOfTextAtSize(t, size); };
+        }
+        function add(op) { p.ops.push(op); }
+        // x: linker Rand, bei align 'r' rechter Rand, bei 'c' Mitte
+        function text(x, ty, t, size, f, farbe, align) {
+            t = c(t);
+            if (t === '') return;
+            var wd = mess(f, size)(t);
+            var px = align === 'r' ? x - wd : align === 'c' ? x - wd / 2 : x;
+            add({ k: 'text', x: px, y: ty, s: t, size: size, f: f, farbe: farbe || DUNKEL });
+        }
+        function rect(x, ry, rw, rh, farbe) { add({ k: 'rect', x: x, y: ry, w: rw, h: rh, farbe: farbe }); }
+        function linie(ry, farbe, dick, x0, x1) { add({ k: 'rect', x: x0 === undefined ? M : x0, y: ry, w: (x1 === undefined ? M + CW : x1) - (x0 === undefined ? M : x0), h: dick, farbe: farbe }); }
+        function umbr(t, breite, f, size) { return umbrechen(c(t), breite, mess(f, size)); }
+        function logoMasse(maxW, maxH) {
+            if (!ctx.logo || !ctx.logo.w || !ctx.logo.h) return null;
+            var f = Math.min(maxW / ctx.logo.w, maxH / ctx.logo.h, 1);
+            return { w: ctx.logo.w * f, h: ctx.logo.h * f };
+        }
+        function bild(x, by, m) { add({ k: 'img', x: x, y: by, w: m.w, h: m.h }); }
+
+        // Fusszeile: Zeilen vorab, damit die Hoehe fuer alle Seiten reserviert ist
+        var FS = 7.5, FLH = 10;
+        var fussZeilen = [];
+        var f1 = (fuss.teile || []).map(s).filter(Boolean).join(' · ');
+        var f2 = [absender.steuernummer ? 'St.-Nr. ' + absender.steuernummer : '', absender.ustId ? 'USt-IdNr. ' + absender.ustId : ''].filter(Boolean).join(' · ');
+        var f3 = (fuss.rechtsform || []).map(s).filter(Boolean).join(' · ');
+        [f1, f2, f3].forEach(function (t) { if (t) umbr(t, CW, 'r', FS).forEach(function (z) { fussZeilen.push(z); }); });
+        var fussH = 8 + fussZeilen.length * FLH + FLH + 4; // + Zeile "Seite x von y"
+        var unten = H - M - fussH - 12;
+
+        // ---- Tabellenspalten ----
+        var colPos = M, wPos = 24;
+        var wMenge = 48, wEinheit = 40, wEp = 72, wSt = zeigeSteuer ? 48 : 0, wNetto = 72;
+        var xNettoR = M + CW;
+        var xStR = xNettoR - wNetto;
+        var xEpR = xStR - wSt - 0;
+        var xEinheit = xEpR - wEp - 0;
+        var xMengeR = xEinheit - 4;
+        var xBesch = colPos + wPos;
+        var wBesch = xMengeR - wMenge - xBesch - 6;
+        var TS = 9.5, TLH = 12.5;
+
+        function tabellenKopf() {
+            var hh = 20;
+            if (vn === 'schlicht') rect(M, y, CW, hh, '#F0F0F0');
+            else if (vn === 'modern') rect(M, y, CW, hh, akzent);
+            else { linie(y, DUNKEL, 1); linie(y + hh, DUNKEL, 1); }
+            var ty = y + 14;
+            text(colPos + 4, ty, 'Pos.', 8.5, 'b', DUNKEL);
+            text(xBesch, ty, 'Beschreibung', 8.5, 'b', DUNKEL);
+            text(xMengeR, ty, 'Menge', 8.5, 'b', DUNKEL, 'r');
+            text(xEinheit, ty, 'Einheit', 8.5, 'b', DUNKEL);
+            text(xEpR - 4, ty, 'Einzelpreis', 8.5, 'b', DUNKEL, 'r');
+            if (zeigeSteuer) text(xStR - 4, ty, 'USt', 8.5, 'b', DUNKEL, 'r');
+            text(xNettoR - 4, ty, 'Netto', 8.5, 'b', DUNKEL, 'r');
+            y += hh + 4;
+        }
+
+        function kopfErsteSeite() {
+            var mb;
+            if (vn === 'modern') {
+                rect(0, 0, W, 64, akzent);
+                text(M, 40, kopf.typLabel || 'RECHNUNG', 20, 'b', DUNKEL);
+                mb = logoMasse(140, 44);
+                if (mb) bild(W - M - mb.w, 10 + (44 - mb.h) / 2, mb);
+                else text(W - M, 38, kopf.firmenname, 11, 'b', DUNKEL, 'r');
+                y = 64 + 30;
+            } else if (vn === 'klassisch') {
+                y = M;
+                mb = logoMasse(160, 50);
+                if (mb) { bild(W / 2 - mb.w / 2, y, mb); y += mb.h + 8; }
+                text(W / 2, y + 14, kopf.firmenname, 14, 'b', DUNKEL, 'c');
+                y += 26;
+                linie(y, DUNKEL, 1.5); linie(y + 3, akzent, 1.5);
+                y += 24;
+                text(W / 2, y, kopf.typLabel || 'RECHNUNG', 16, 'b', DUNKEL, 'c');
+                y += 22;
+            } else {
+                y = M;
+                mb = logoMasse(140, 48);
+                if (mb) bild(M, y, mb);
+                text(W - M, y + 12, kopf.firmenname, 11, 'b', DUNKEL, 'r');
+                y += Math.max(mb ? mb.h : 0, 20) + 8;
+                rect(M, y, CW, 2.5, akzent);
+                y += 26;
+                text(M, y, kopf.typLabel || 'RECHNUNG', 20, 'b', DUNKEL);
+                y += 26;
+            }
+            // Absender-Einzeiler, Empfaenger links, Meta rechts
+            var yy = y;
+            if (absender.einzeiler) {
+                text(M, yy + 8, absender.einzeiler, 7.5, 'r', GRAU);
+                linie(yy + 12, LINIE, 0.5, M, M + 230);
+            }
+            var ly = yy + 28;
+            if (empf.name) { text(M, ly, empf.name, 10.5, 'b', DUNKEL); ly += 14; }
+            (empf.zeilen || []).forEach(function (z) { text(M, ly, z, 10, 'r', DUNKEL); ly += 13; });
+            var ry = yy + 28, xl = 330;
+            (layout.meta || []).forEach(function (m) {
+                text(xl, ry, m.label, 9, 'r', GRAU);
+                text(M + CW, ry, m.wert, 9.5, 'b', DUNKEL, 'r');
+                ry += 14;
+            });
+            y = Math.max(ly, ry) + 22;
+        }
+
+        function kopfFolgeSeite() {
+            y = M;
+            text(M, y + 10, (kopf.typLabel || 'RECHNUNG') + (nummer ? ' ' + nummer : ''), 10, 'b', DUNKEL);
+            text(W - M, y + 10, kopf.firmenname, 9, 'r', GRAU, 'r');
+            rect(M, y + 18, CW, 1.5, akzent);
+            y += 38;
+        }
+
+        function neueSeite(erste) {
+            p = { ops: [], fuss: true };
+            pages.push(p);
+            if (erste) kopfErsteSeite(); else kopfFolgeSeite();
+            if (inTabelle) tabellenKopf();
+        }
+        function platz(hh) { if (y + hh > unten) neueSeite(false); }
+
+        neueSeite(true);
+
+        // ---- Positionen ----
+        inTabelle = true;
+        tabellenKopf();
+        (layout.positionen || []).forEach(function (pos) {
+            var lines = umbr(pos.beschreibung, wBesch, 'r', TS);
+            if (!lines.length) lines = [''];
+            // mindestens die erste Zeile samt Zeilenabstand zusammenhalten
+            platz(TLH + 6);
+            var yStart = y;
+            lines.forEach(function (z, i) {
+                if (y + TLH > unten) {
+                    neueSeite(false);
+                }
+                var ty = y + 9;
+                if (i === 0) {
+                    text(colPos + 4, ty, String(pos.nr), TS, 'r', GRAU);
+                    text(xMengeR, ty, pos.menge, TS, 'r', DUNKEL, 'r');
+                    text(xEinheit, ty, pos.einheit, TS, 'r', DUNKEL);
+                    text(xEpR - 4, ty, pos.einzelpreisText, TS, 'r', DUNKEL, 'r');
+                    if (zeigeSteuer) text(xStR - 4, ty, pos.steuerText, TS - 1, 'r', GRAU, 'r');
+                    text(xNettoR - 4, ty, pos.nettoText, TS, 'r', DUNKEL, 'r');
+                }
+                text(xBesch, ty, z, TS, 'r', DUNKEL);
+                y += TLH;
+            });
+            y += 4;
+            linie(y - 1, '#E4E4E4', 0.5);
+            y += 2;
+        });
+        inTabelle = false;
+        y += 8;
+
+        // ---- Summen ----
+        var sx = M + CW - 220;
+        var nz = (zeigeSteuer ? 1 + (sum.steuerzeilen || []).length : 0);
+        platz(nz * 15 + 34);
+        function sumZeile(label, wert, fett) {
+            text(sx, y + 10, label, fett ? 10.5 : 9.5, fett ? 'b' : 'r', fett ? DUNKEL : GRAU);
+            text(M + CW - 4, y + 10, wert, fett ? 10.5 : 9.5, fett ? 'b' : 'r', DUNKEL, 'r');
+            y += 15;
+        }
+        if (zeigeSteuer) {
+            sumZeile('Nettobetrag', sum.nettoText, false);
+            (sum.steuerzeilen || []).forEach(function (z) { sumZeile(z.label, z.betragText, false); });
+        }
+        y += 3;
+        if (vn === 'modern') rect(sx - 6, y, 226, 22, akzent);
+        else if (vn === 'klassisch') { linie(y, DUNKEL, 1, sx - 6, M + CW); linie(y + 22, DUNKEL, 1, sx - 6, M + CW); }
+        else { rect(sx - 6, y, 226, 22, '#F0F0F0'); rect(sx - 6, y + 22, 226, 2, akzent); }
+        text(sx, y + 15, 'Gesamtbetrag', 10.5, 'b', DUNKEL);
+        text(M + CW - 4, y + 15, sum.gesamtText, 10.5, 'b', DUNKEL, 'r');
+        y += 40;
+
+        // ---- Textbloecke (zeilenweise mit Seitenumbruch) ----
+        function block(titel, zeilenListe) {
+            if (!zeilenListe.length) return;
+            platz(26);
+            if (titel) { text(M, y + 9, titel, 9, 'b', DUNKEL); y += 14; }
+            zeilenListe.forEach(function (t) {
+                umbr(t, CW, 'r', 9).forEach(function (z) {
+                    platz(12);
+                    text(M, y + 8, z, 9, 'r', DUNKEL);
+                    y += 12;
+                });
+            });
+            y += 8;
+        }
+        var st = layout.storno;
+        if (st) {
+            var stz = 'Diese Stornorechnung bezieht sich auf Rechnung Nr. ' + st.nummer + (st.datum ? ' vom ' + st.datum : '') + '.';
+            block('Stornierung', [stz].concat(st.grund ? ['Grund: ' + st.grund] : []));
+        }
+        var zl = [];
+        if (zahlung.bedingungen) zl.push(zahlung.bedingungen);
+        if (zahlung.bankname) zl.push('Bank: ' + zahlung.bankname);
+        if (zahlung.iban) zl.push('IBAN: ' + zahlung.iban);
+        if (zahlung.bic) zl.push('BIC: ' + zahlung.bic);
+        if (zahlung.iban && zahlung.verwendungszweck) zl.push('Verwendungszweck: ' + zahlung.verwendungszweck);
+        if (zahlung.link) zl.push('Zahlungslink: ' + zahlung.link);
+        block('Zahlung', zl);
+        if (zahlung.notizen) block('Hinweise', [zahlung.notizen]);
+        block((layout.hinweise || []).length ? 'Steuerliche Hinweise' : '', (layout.hinweise || []).map(s));
+
+        // ---- Fusszeile + Seitenzahl auf JEDER Seite ----
+        var total = pages.length;
+        pages.forEach(function (pg, i) {
+            p = pg;
+            var y0 = H - M - fussH;
+            linie(y0, LINIE, 0.5);
+            var fy = y0 + 8 + FS;
+            fussZeilen.forEach(function (z) {
+                add({ k: 'text', tag: 'fuss', x: vn === 'klassisch' ? W / 2 - mess('r', FS)(z) / 2 : M, y: fy, s: z, size: FS, f: 'r', farbe: GRAU });
+                fy += FLH;
+            });
+            var sz = 'Seite ' + (i + 1) + ' von ' + total;
+            var swd = mess('r', FS)(sz);
+            add({ k: 'text', tag: 'fuss', x: vn === 'klassisch' ? W / 2 - swd / 2 : M + CW - swd, y: fy + 2, s: sz, size: FS, f: 'r', farbe: GRAU });
+        });
+        return { seiten: pages, akzent: akzent, vorlage: vn };
+    }
+
+    // ---------- PDF ----------
+    function datenAusDataUrl(url) {
+        var m = /^data:image\/(png|jpe?g);base64,([A-Za-z0-9+\/=\s]+)$/i.exec(s(url));
+        if (!m) return null;
+        var bin = (typeof atob === 'function') ? atob(m[2].replace(/\s/g, '')) : Buffer.from(m[2], 'base64').toString('binary');
+        var u = new Uint8Array(bin.length);
+        for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+        return { typ: m[1].toLowerCase() === 'png' ? 'png' : 'jpg', bytes: u };
+    }
+
+    function farbeRgb(PDFLib, h) {
+        var n = parseInt(hex(h).slice(1), 16);
+        return PDFLib.rgb(((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255);
+    }
+
+    async function erzeuge(layout, vorlage, libs) {
+        libs = libs || await RechPdfLader.laden();
+        var PDFLib = libs.PDFLib;
+        var doc = await PDFLib.PDFDocument.create();
+        doc.registerFontkit(libs.fontkit);
+        var regular = await doc.embedFont(libs.fonts.regular, { subset: true });
+        var semibold = await doc.embedFont(libs.fonts.semibold, { subset: true });
+        var erlaubt = null;
+        try { erlaubt = new Set(regular.getCharacterSet()); semibold.getCharacterSet().forEach(function (cp) { if (!erlaubt.has(cp)) erlaubt.delete(cp); }); } catch (e) { erlaubt = null; }
+        if (erlaubt) erlaubt.add(32);
+
+        var logo = null, logoImg = null;
+        try {
+            var d = datenAusDataUrl(layout && layout.kopf && layout.kopf.logo);
+            if (d) {
+                logoImg = d.typ === 'png' ? await doc.embedPng(d.bytes) : await doc.embedJpg(d.bytes);
+                logo = { w: logoImg.width, h: logoImg.height };
+            }
+        } catch (e) { logoImg = null; logo = null; }
+
+        var plan = planen(layout, vorlage, { regular: regular, semibold: semibold, erlaubt: erlaubt, logo: logo });
+        plan.seiten.forEach(function (pg) {
+            var page = doc.addPage(PDFLib.PageSizes.A4);
+            pg.ops.forEach(function (op) {
+                if (op.k === 'rect') {
+                    page.drawRectangle({ x: op.x, y: H - op.y - op.h, width: op.w, height: op.h, color: farbeRgb(PDFLib, op.farbe) });
+                } else if (op.k === 'text') {
+                    page.drawText(op.s, { x: op.x, y: H - op.y, size: op.size, font: op.f === 'b' ? semibold : regular, color: farbeRgb(PDFLib, op.farbe) });
+                } else if (op.k === 'img' && logoImg) {
+                    page.drawImage(logoImg, { x: op.x, y: H - op.y - op.h, width: op.w, height: op.h });
+                }
+            });
+        });
+        return doc.save();
+    }
+
+    // ---------- HTML-Vorschau (nur Klassen, keine Inline-Styles) ----------
+    function vorschauFarbe(layout) { return hex(layout && layout.kopf && layout.kopf.farbe); }
+
+    function vorschauHtml(layout, vorlage) {
+        layout = layout || {};
+        var vn = vorlagenName(vorlage || (layout.kopf && layout.kopf.vorlage));
+        var kopf = layout.kopf || {}, absender = layout.absender || {}, empf = layout.empfaenger || { zeilen: [] };
+        var sum = layout.summen || { steuerzeilen: [] }, zahlung = layout.zahlung || {};
+        var fuss = layout.fuss || { teile: [], rechtsform: [] };
+        var P = 'rech-vorschau-';
+        var h = [];
+        h.push('<div class="' + P + 'blatt ' + P + 'vorlage-' + vn + '">');
+        h.push('<div class="' + P + 'kopf">');
+        if (/^data:image\/(png|jpe?g);base64,[A-Za-z0-9+\/=\s]+$/i.test(s(kopf.logo))) h.push('<img class="' + P + 'logo" alt="Logo" src="' + esc(kopf.logo) + '">');
+        h.push('<div class="' + P + 'firma">' + esc(kopf.firmenname) + '</div></div>');
+        h.push('<div class="' + P + 'akzent"></div>');
+        h.push('<h1 class="' + P + 'titel">' + esc(kopf.typLabel) + '</h1>');
+        h.push('<div class="' + P + 'adressen"><div class="' + P + 'empfaenger">');
+        if (absender.einzeiler) h.push('<div class="' + P + 'absender">' + esc(absender.einzeiler) + '</div>');
+        if (empf.name) h.push('<div class="' + P + 'empf-name">' + esc(empf.name) + '</div>');
+        (empf.zeilen || []).forEach(function (z) { h.push('<div>' + esc(z) + '</div>'); });
+        h.push('</div><dl class="' + P + 'meta">');
+        (layout.meta || []).forEach(function (m) { h.push('<dt>' + esc(m.label) + '</dt><dd>' + esc(m.wert) + '</dd>'); });
+        h.push('</dl></div>');
+
+        var st = !!sum.zeigeSteuer;
+        h.push('<table class="' + P + 'tabelle"><thead><tr><th>Pos.</th><th>Beschreibung</th><th class="' + P + 'r">Menge</th><th>Einheit</th><th class="' + P + 'r">Einzelpreis</th>'
+            + (st ? '<th class="' + P + 'r">USt</th>' : '') + '<th class="' + P + 'r">Netto</th></tr></thead><tbody>');
+        (layout.positionen || []).forEach(function (pos) {
+            h.push('<tr><td>' + esc(pos.nr) + '</td><td class="' + P + 'besch">' + esc(pos.beschreibung) + '</td><td class="' + P + 'r">' + esc(pos.menge) + '</td><td>' + esc(pos.einheit)
+                + '</td><td class="' + P + 'r">' + esc(pos.einzelpreisText) + '</td>' + (st ? '<td class="' + P + 'r">' + esc(pos.steuerText) + '</td>' : '')
+                + '<td class="' + P + 'r">' + esc(pos.nettoText) + '</td></tr>');
+        });
+        h.push('</tbody></table><dl class="' + P + 'summen">');
+        if (st) {
+            h.push('<dt>Nettobetrag</dt><dd>' + esc(sum.nettoText) + '</dd>');
+            (sum.steuerzeilen || []).forEach(function (z) { h.push('<dt>' + esc(z.label) + '</dt><dd>' + esc(z.betragText) + '</dd>'); });
+        }
+        h.push('<dt class="' + P + 'gesamt">Gesamtbetrag</dt><dd class="' + P + 'gesamt">' + esc(sum.gesamtText) + '</dd></dl>');
+
+        function block(titel, zeilen) {
+            if (!zeilen.length) return;
+            h.push('<div class="' + P + 'block">' + (titel ? '<h2>' + esc(titel) + '</h2>' : ''));
+            zeilen.forEach(function (z) { h.push('<p>' + esc(z) + '</p>'); });
+            h.push('</div>');
+        }
+        var sto = layout.storno;
+        if (sto) block('Stornierung', ['Diese Stornorechnung bezieht sich auf Rechnung Nr. ' + sto.nummer + (sto.datum ? ' vom ' + sto.datum : '') + '.'].concat(sto.grund ? ['Grund: ' + sto.grund] : []));
+        var zl = [];
+        if (zahlung.bedingungen) zl.push(zahlung.bedingungen);
+        if (zahlung.bankname) zl.push('Bank: ' + zahlung.bankname);
+        if (zahlung.iban) zl.push('IBAN: ' + zahlung.iban);
+        if (zahlung.bic) zl.push('BIC: ' + zahlung.bic);
+        if (zahlung.iban && zahlung.verwendungszweck) zl.push('Verwendungszweck: ' + zahlung.verwendungszweck);
+        if (zahlung.link) zl.push('Zahlungslink: ' + zahlung.link);
+        block('Zahlung', zl);
+        if (zahlung.notizen) block('Hinweise', [zahlung.notizen]);
+        block((layout.hinweise || []).length ? 'Steuerliche Hinweise' : '', (layout.hinweise || []).map(s));
+
+        var f2 = [absender.steuernummer ? 'St.-Nr. ' + absender.steuernummer : '', absender.ustId ? 'USt-IdNr. ' + absender.ustId : ''].filter(Boolean).join(' · ');
+        h.push('<div class="' + P + 'fuss">');
+        var f1 = (fuss.teile || []).filter(Boolean).join(' · ');
+        if (f1) h.push('<div>' + esc(f1) + '</div>');
+        if (f2) h.push('<div>' + esc(f2) + '</div>');
+        if ((fuss.rechtsform || []).length) h.push('<div>' + esc(fuss.rechtsform.join(' · ')) + '</div>');
+        h.push('</div></div>');
+        return h.join('');
+    }
+
+    return { erzeuge: erzeuge, vorschauHtml: vorschauHtml, vorschauFarbe: vorschauFarbe, _planen: planen, _bereinige: bereinige, _umbrechen: umbrechen };
+})();
+
+if (typeof window !== 'undefined') window.RechPdf = RechPdf;
+if (typeof module !== 'undefined' && module.exports) module.exports = RechPdf;

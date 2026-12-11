@@ -62,7 +62,13 @@ const main = async () => {
 
     // 3) Loeschen: erlaubt, keine Luecke; naechster Entwurf bekommt die erste Nummer
     assert.ok(R.entwurfLoeschen(e.dokument.id).ok);
-    assert.strictEqual(docs().length, 0); assert.strictEqual(zaehler, 0);
+    assert.strictEqual(Store.getRechEntwuerfe().length, 0, 'geloescht = nirgends sichtbar');
+    assert.strictEqual(docs().length, 1, 'weicher Grabstein bleibt als Datensatz (Sync)');
+    assert.strictEqual(docs()[0].geloescht, true); assert.strictEqual(docs()[0].nummer, '');
+    assert.strictEqual(Store.getRechInvoices().length, 0);
+    assert.strictEqual(R.speichereEntwurf(Object.assign({}, basis, { id: e.dokument.id })).ok, false, 'geloeschter Entwurf nicht bearbeitbar');
+    assert.ok(!(await R.fertigstellen(e.dokument.id)).ok, 'geloeschter Entwurf nicht fertigstellbar');
+    assert.strictEqual(zaehler, 0);
     assert.strictEqual(R.entwurfLoeschen('gibtsnicht').ok, false);
 
     // 4) Fertigstellen: genau eine Nummer, Status offen, Protokoll

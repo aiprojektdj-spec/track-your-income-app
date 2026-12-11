@@ -28,6 +28,7 @@ var RechFormular = (function () {
         var liste = alle();
         var idx = daten.id ? liste.findIndex(function (d) { return d.id === daten.id; }) : -1;
         var alt = idx >= 0 ? liste[idx] : null;
+        if (alt && alt.geloescht) return nein('Dieser Entwurf wurde geloescht.');
         if (alt && alt.status !== 'entwurf') return nein('Dieses Dokument ist kein Entwurf mehr und kann nicht als Entwurf gespeichert werden.');
         var datum = daten.datum || (alt && alt.datum) || heute();
         if (Store.isPeriodLocked && Store.isPeriodLocked(datum)) return nein('Der Zeitraum dieses Datums ist festgeschrieben. Bitte ein anderes Datum waehlen.');
@@ -56,9 +57,11 @@ var RechFormular = (function () {
         if (sperre) return sperre;
         var liste = alle();
         var idx = liste.findIndex(function (d) { return d.id === id; });
-        if (idx < 0) return nein('Entwurf nicht gefunden.');
+        if (idx < 0 || liste[idx].geloescht) return nein('Entwurf nicht gefunden.');
         if (liste[idx].status !== 'entwurf' || liste[idx].nummer) return nein('Nur Entwuerfe koennen geloescht werden. Gestellte Dokumente werden storniert.');
-        liste.splice(idx, 1);
+        // Weicher Grabstein statt Entfernen: sonst bringt die Sync-Vereinigung den Entwurf zurueck.
+        // Ein inzwischen auf anderem Geraet fertiggestelltes Dokument gewinnt im Merge (Nummer bleibt).
+        liste[idx] = Store._stampRecord(Object.assign({}, liste[idx], { geloescht: true, positionen: [], notizen: '' }));
         Store._rechSet('dokumente', liste);
         return { ok: true };
     }
@@ -96,7 +99,7 @@ var RechFormular = (function () {
         var sperre = schreibgeschuetzt();
         if (sperre) return Promise.resolve(sperre);
         var dok = alle().find(function (d) { return d.id === id; });
-        if (!dok) return Promise.resolve(nein('Entwurf nicht gefunden.'));
+        if (!dok || dok.geloescht) return Promise.resolve(nein('Entwurf nicht gefunden.'));
         // Idempotent: schon fertig = vorhandenes Dokument zurueck, KEINE zweite Nummer
         if (dok.status !== 'entwurf') return Promise.resolve({ ok: true, dokument: dok, bereitsFertig: true });
         if (Store.isPeriodLocked && Store.isPeriodLocked(dok.datum)) return Promise.resolve(nein('Der Zeitraum dieses Datums ist festgeschrieben. Bitte ein anderes Datum waehlen.'));

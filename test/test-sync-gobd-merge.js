@@ -75,4 +75,22 @@ let n = 0; const ok = t => { n++; console.log('✓ ' + t); };
     assert.strictEqual(sc.keys[k('sales')][0].gegengebucht, 'g1', 'Storno eines anderen Geräts muss durchkommen');
     ok('Festgeschriebener Verkauf: fremde Änderung = Konflikt, fremder Storno wird übernommen');
 }
-console.log('\n' + n + '/5 Sync-GoBD-Merge-Tests bestanden');
+{
+    // Entwurf-Rueckfall (Task 5a): fertiggestelltes Dokument gewinnt gegen Entwurf, egal welches updatedAt
+    const dk = 'co_a__rechnungsbuch_dokumente';
+    const entwurf = { id: 'd1', typ: 'rechnung', status: 'entwurf', nummer: '', updatedAt: 3000 };
+    const fertig  = { id: 'd1', typ: 'rechnung', status: 'offen', nummer: 'RE-2026-001', updatedAt: 1000 };
+    for (const [l, r] of [[fertig, entwurf], [entwurf, fertig]]) {
+        const m = M('co_a', { keys: { [dk]: [l] }, meta: {} }, { keys: { [dk]: [r] }, meta: {} });
+        assert.strictEqual(m.keys[dk][0].nummer, 'RE-2026-001');
+        assert.strictEqual(m.keys[dk][0].status, 'offen');
+    }
+    // alle anderen Faelle wie bisher: zwei Entwuerfe = LWW; Geloescht-Flag wandert mit
+    const e2 = Object.assign({}, entwurf, { geloescht: true, updatedAt: 4000 });
+    const m2 = M('co_a', { keys: { [dk]: [entwurf] }, meta: {} }, { keys: { [dk]: [e2] }, meta: {} });
+    assert.strictEqual(m2.keys[dk][0].geloescht, true, 'geloeschter Entwurf bleibt geloescht');
+    const m3 = M('co_a', { keys: { [dk]: [e2] }, meta: {} }, { keys: { [dk]: [entwurf] }, meta: {} });
+    assert.strictEqual(m3.keys[dk][0].geloescht, true, 'Sync bringt geloeschten Entwurf nicht zurueck');
+    ok('Entwurf: Fertiggestellt gewinnt in beide Richtungen; geloeschter Entwurf bleibt geloescht');
+}
+console.log('\n' + n + '/6 Sync-GoBD-Merge-Tests bestanden');

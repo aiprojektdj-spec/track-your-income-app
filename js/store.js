@@ -2366,7 +2366,7 @@ const Store = {
 
     // Nur Entwuerfe (Rechnungen/Angebote ohne Nummer) — fuer Entwurfsliste und RechFormular
     getRechEntwuerfe() {
-        return (this._rechGet('dokumente') || []).filter(i => i.status === 'entwurf');
+        return (this._rechGet('dokumente') || []).filter(i => i.status === 'entwurf' && !i.geloescht);
     },
 
     // GoBD §14 UStG: eine gestellte Rechnung (versendet/bezahlt/storniert oder in

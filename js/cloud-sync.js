@@ -720,6 +720,15 @@ var CloudSync = (function () {
     }
 
     function _mergeRecords(localArr, remoteArr, base, entityType, tombs) {
+        // Rechnungen/Angebote: ein fertiggestelltes Dokument (Nummer, Status != 'entwurf') faellt nie auf einen
+        // Entwurfs-Stand zurueck, egal welches updatedAt — sonst wuerde der Merge die Nummer wieder wegwerfen.
+        // 'a'/'b' = die beiden Staende; Rueckgabe: der fertige Stand oder null (dann gilt LWW wie bisher).
+        function _fertigGewinnt(a, b) {
+            var fertig = function (x) { return x && x.status && x.status !== 'entwurf' && x.nummer; };
+            if (a && b && a.status === 'entwurf' && fertig(b)) return b;
+            if (a && b && b.status === 'entwurf' && fertig(a)) return a;
+            return null;
+        }
         var byId = {}, localDirty = false, remoteDirty = false, remoteIds = {}, conflicts = [], loeschKonflikte = [];
         var istTot = function (id) {
             if (!entityType) return false;
@@ -748,6 +757,9 @@ var CloudSync = (function () {
             }
             remoteIds[r.id] = 1;
             if (!ex) { byId[r.id] = r; localDirty = true; }
+            else if (_fertigGewinnt(ex, r)) {
+                if (_fertigGewinnt(ex, r) === r) { byId[r.id] = r; localDirty = true; } else remoteDirty = true;
+            }
             else {
                 var ru = r.updatedAt || 0, lu = ex.updatedAt || 0;
                 if (base && ru !== lu) {

@@ -278,6 +278,74 @@ async function loescheAltSyncNutzer(u, d, now) {
     if (!selbstEmpfaenger) await d.store.delPubkey(u);
 }
 
+function altSyncMailText(loeschAb) {
+    var d = _datum(loeschAb);
+    return {
+        betreff: 'Stackr: Dein alter Cloud-Sync wird ab dem ' + d + ' gelöscht',
+        text: 'Hallo,\n\nfür dein Konto liegt noch ein Stand im alten, verschlüsselten Cloud-Sync von Stackr. ' +
+            'Diesen Stand löschen wir ab dem ' + d + ' endgültig. Wir können ihn nicht selbst umziehen, weil wir ihn nicht lesen können.' +
+            '\n\nMelde dich vorher bei Stackr an und zieh jede Firma auf den Server um. Hast du das schon erledigt, musst du nichts tun.' +
+            '\n\nDie Daten in deinem Browser löschen wir nicht. Liegt dein Stand nur im alten Cloud-Sync (zum Beispiel nach ' +
+            'einem Gerätewechsel), hol ihn vor dem Termin auf ein Gerät und exportiere ihn. Denk an deine ' +
+            'Aufbewahrungspflichten (§ 147 AO, § 14b UStG).' +
+            '\n\nFragen: https://getstackr.de/kontakt.html\n\nViele Grüße\nStackr'
+    };
+}
+
+// Stichtag: erst Vorwarn-Mail je Nutzer, geloescht wird nur 28 Tage nach dem gemerkten Versand
+// (ohne bekannte Adresse: 28 Tage nach dem Vormerken). Das schuetzt auch vor einem falsch
+// eingetragenen ALT_SYNC_STICHTAG. Entscheidung User 2026-12-10.
+async function stichtagLauf(d, scharf, stichtagMs, frisch, bericht) {
+    var now = d.now;
+    var nutzer = (await d.store.listUsers()) || [];
+    if (!scharf) {
+        if (now >= stichtagMs) bericht.stichtagFaellig = nutzer.filter(function (u) { return !frisch.has(u); });
+        else bericht.stichtagVorwarnung = nutzer.length;
+        return;
+    }
+    var mails;
+    try {
+        mails = await d.emails();
+        // Leere Liste wuerde alle zu "ohne Adresse" machen und ohne Mail loeschen
+        if (nutzer.length && !Object.keys(mails).length) throw new Error('keine E-Mail-Adressen');
+    } catch (e) {
+        await d.melden('alt-sync', 'stichtag-whop', e && e.message);
+        return;
+    }
+
+    var warn = {};
+    ((await d.db.rpc('sync_alt_vorwarnung_liste', {})) || []).forEach(function (r) { warn[r.user_id] = r; });
+    var neu = nutzer.filter(function (u) { return !warn[u]; });
+    if (neu.length) {
+        await d.db.rpc('sync_alt_vorwarnung_vormerken', { p_users: neu });
+        neu.forEach(function (u) { warn[u] = { vorgemerkt_am: new Date(now).toISOString(), mail_am: null }; });
+    }
+    var weg = Object.keys(warn).filter(function (u) { return nutzer.indexOf(u) === -1; });
+    for (var w = 0; w < weg.length; w++) await d.db.rpc('sync_alt_vorwarnung_entfernen', { p_user: weg[w] });
+
+    for (var i = 0; i < nutzer.length; i++) {
+        var u = nutzer[i], r = warn[u], email = mails[u];
+        try {
+            if (email && !r.mail_am) {
+                var loeschAb = Math.max(stichtagMs, now + STICHTAG_VORLAUF_TAGE * TAG);
+                if (await d.mail(email, altSyncMailText(loeschAb))) {
+                    await d.db.rpc('sync_alt_vorwarnung_mail', { p_user: u });
+                    bericht.stichtagVorwarnung++;
+                }
+                continue;
+            }
+            var seit = email ? r.mail_am : r.vorgemerkt_am;
+            if (now < stichtagMs || frisch.has(u) || now - new Date(seit).getTime() < STICHTAG_VORLAUF_TAGE * TAG) continue;
+            await loescheAltSyncNutzer(u, d, now);
+            await d.db.rpc('sync_alt_vorwarnung_entfernen', { p_user: u });
+            bericht.stichtagGeloescht++;
+        } catch (e) {
+            bericht.fehler++;
+            await d.melden('alt-sync', 'stichtag-fehler', u + ': ' + (e && e.message));
+        }
+    }
+}
+
 // 30-Tage-Löschung des alten E2E-Cloud-Sync-Stands nach Server-Umzug + 6-Monats-Stichtag (I6 §6.3 / J5).
 // Probelauf ist Standard: ohne ALT_SYNC_LOESCHUNG=aktiv wird nur gezählt und gemeldet.
 async function altSyncTageslauf(d) {
@@ -326,22 +394,12 @@ async function altSyncTageslauf(d) {
         var stichtagMs = Date.parse(env.ALT_SYNC_STICHTAG);
         if (!isFinite(stichtagMs)) {
             await d.melden('alt-sync', 'stichtag-ungueltig', String(env.ALT_SYNC_STICHTAG));
-        } else if (now >= stichtagMs - STICHTAG_VORLAUF_TAGE * TAG && now < stichtagMs) {
-            var vorwarnNutzer = (await d.store.listUsers()) || [];
-            bericht.stichtagVorwarnung = vorwarnNutzer.length;
-        } else if (now >= stichtagMs) {
-            var restNutzer = (await d.store.listUsers()) || [];
-            for (var j = 0; j < restNutzer.length; j++) {
-                var ru = restNutzer[j];
-                try {
-                    if (!scharf) { bericht.stichtagFaellig.push(ru); continue; }
-                    await loescheAltSyncNutzer(ru, d, now);
-                    bericht.stichtagGeloescht++;
-                } catch (e) {
-                    bericht.fehler++;
-                    await d.melden('alt-sync', 'stichtag-fehler', ru + ': ' + (e && e.message));
-                }
-            }
+        } else if (now >= stichtagMs - STICHTAG_VORLAUF_TAGE * TAG) {
+            // Frisch Umgezogene behalten ihre 30 Tage, auch ueber den Stichtag hinaus
+            var frisch = new Set(umzuege.filter(function (r) {
+                return r && now - new Date(r.umgezogen_am).getTime() < FRIST_TAGE * TAG;
+            }).map(function (r) { return r.user_id; }));
+            await stichtagLauf(d, scharf, stichtagMs, frisch, bericht);
         }
     }
 
@@ -351,7 +409,7 @@ async function altSyncTageslauf(d) {
             (scharf ? '' : 'PROBELAUF (ALT_SYNC_LOESCHUNG nicht aktiv) — ') +
             'Umzug geloescht ' + bericht.umzugGeloescht +
             (bericht.umzugFaellig.length ? ', Umzug wuerde loeschen ' + bericht.umzugFaellig.length + ' (' + bericht.umzugFaellig.slice(0, 5).join(', ') + ')' : '') +
-            (bericht.stichtagVorwarnung ? ', Stichtag 4-Wochen-Vorwarnung fuer ' + bericht.stichtagVorwarnung + ' Nutzer' : '') +
+            (bericht.stichtagVorwarnung ? ', Stichtag Vorwarnung fuer ' + bericht.stichtagVorwarnung + ' Nutzer' : '') +
             (bericht.stichtagGeloescht ? ', Stichtag geloescht ' + bericht.stichtagGeloescht : '') +
             (bericht.stichtagFaellig.length ? ', Stichtag wuerde loeschen ' + bericht.stichtagFaellig.length + ' (' + bericht.stichtagFaellig.slice(0, 5).join(', ') + ')' : ''));
     }
@@ -368,7 +426,9 @@ async function altSyncLaufen(now) {
             db:      require('./_db.js'),
             env:     process.env,
             now:     now,
-            melden:  alertOps
+            melden:  alertOps,
+            emails:  function () { return whopEmails(process.env, fetch); },
+            mail:    function (email, m) { return mailSenden(process.env, fetch, email, 'alter Cloud-Sync', m); }
         });
     } catch (e) {
         await alertOps('alt-sync', 'lauf-fehler', e && e.message);

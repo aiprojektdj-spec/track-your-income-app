@@ -63,7 +63,7 @@ ok('§19 Text exakt', h({}, null, true)[0] === 'Gemäß §19 UStG wird keine Ums
 // Storno, UG, Rechtsform
 l = RechLayout.bauen({ typ: 'stornorechnung', nummer: 'ST-1', datum: '2026-12-02', originalRechnungNummer: 'RE-1', originalDatum: '2026-12-01', stornierungsGrund: 'fehler', positionen: [] }, firma, kunde, {});
 ok('Storno-Referenz', l.storno.nummer === 'RE-1' && l.storno.datum === '01.12.2026' && l.storno.grund === 'Falsche Angaben / Tippfehler');
-ok('Storno Label/Farbe', l.kopf.typLabel === 'STORNORECHNUNG' && l.kopf.farbe === '#dc2626');
+ok('Storno Label/Farbe', l.kopf.typLabel === 'STORNORECHNUNG' && l.kopf.farbe === '');
 ok('kein Storno bei Rechnung', RechLayout.bauen(basis, firma, kunde, {}).storno === null);
 l = RechLayout.bauen(basis, Object.assign({}, firma, { firmenform: 'UG', handelsregisterNr: 'HRB 1', handelsregisterGericht: 'AG Berlin', stammkapital: 1000 }), kunde, {});
 ok('UG-Zusatz', l.kopf.firmenname === 'Muster GmbH UG (haftungsbeschränkt)' && l.absender.firmenname === l.kopf.firmenname);

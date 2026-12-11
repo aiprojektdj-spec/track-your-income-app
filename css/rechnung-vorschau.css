@@ -2,9 +2,11 @@
    (Standard #E8FF4A), nur als Linie/Flaeche, Text bleibt dunkel. */
 .rech-vorschau-blatt {
     --rech-akzent: #E8FF4A;
+    --rech-akzent-text: #111;
     background: #fff; color: #111; font-family: Inter, system-ui, sans-serif; font-size: 13px; line-height: 1.4;
     max-width: 794px; margin: 0 auto; padding: 48px 56px; box-sizing: border-box;
 }
+.rech-vorschau-kopfband { display: flex; flex-direction: column; }
 .rech-vorschau-kopf { display: flex; justify-content: space-between; align-items: center; gap: 16px; }
 .rech-vorschau-logo { max-width: 140px; max-height: 48px; }
 .rech-vorschau-firma { font-weight: 600; margin-left: auto; }
@@ -30,11 +32,13 @@
 .rech-vorschau-block p { margin: 0 0 2px; overflow-wrap: anywhere; }
 .rech-vorschau-fuss { margin-top: 32px; padding-top: 8px; border-top: 1px solid #ccc; font-size: 10px; color: #555; }
 
-/* modern: Akzent-Flaechen */
-.rech-vorschau-vorlage-modern .rech-vorschau-akzent { height: 56px; margin: -48px -56px 24px; background: var(--rech-akzent); }
-.rech-vorschau-vorlage-modern .rech-vorschau-kopf { order: 0; }
+/* modern: Kopfband in Akzentfarbe, Titel links, Firma/Logo rechts wie im PDF */
+.rech-vorschau-vorlage-modern .rech-vorschau-kopfband { flex-direction: row; align-items: center; justify-content: space-between; background: var(--rech-akzent); color: var(--rech-akzent-text); margin: -48px -56px 28px; padding: 0 56px; min-height: 64px; }
+.rech-vorschau-vorlage-modern .rech-vorschau-akzent { display: none; }
+.rech-vorschau-vorlage-modern .rech-vorschau-titel { order: 1; margin: 0; }
+.rech-vorschau-vorlage-modern .rech-vorschau-kopf { order: 2; }
 .rech-vorschau-vorlage-modern .rech-vorschau-tabelle th,
-.rech-vorschau-vorlage-modern .rech-vorschau-summen .rech-vorschau-gesamt { background: var(--rech-akzent); }
+.rech-vorschau-vorlage-modern .rech-vorschau-summen .rech-vorschau-gesamt { background: var(--rech-akzent); color: var(--rech-akzent-text); }
 
 /* klassisch: zentriert, Linien */
 .rech-vorschau-vorlage-klassisch .rech-vorschau-kopf { justify-content: center; }

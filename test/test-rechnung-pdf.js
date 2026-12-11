@@ -29,7 +29,9 @@ function ok(name, c) { assert(c, 'FAIL: ' + name); n++; console.log('✓ ' + nam
 
 // Mess-Attrappe fuer den Plan (Inter-aehnlich, 5pt je Zeichen bei size 10)
 const attrappe = { widthOfTextAtSize: (t, size) => t.length * size * 0.5 };
+const breit = { widthOfTextAtSize: (t, size) => t.length * size * 0.6 }; // konservativ breiter als Inter
 const planCtx = { regular: attrappe, semibold: attrappe, erlaubt: null, logo: null };
+const sweepCtx = { regular: breit, semibold: breit, erlaubt: null, logo: null };
 
 (async () => {
     const { PDFDocument } = ctx.PDFLib;
@@ -56,7 +58,7 @@ const planCtx = { regular: attrappe, semibold: attrappe, erlaubt: null, logo: nu
     const anz = await seiten(bytes60);
     ok('60 Positionen > 1 Seite (' + anz + ')', anz > 1);
     const plan = RechPdf._planen(lang, 'schlicht', planCtx);
-    ok('Plan hat gleich viele Seiten wie PDF-Plan', plan.seiten.length > 1);
+    ok('Plan (Attrappe) hat mehrere Seiten', plan.seiten.length > 1);
     ok('Fusszeile auf jeder Seite', plan.seiten.every(pg => pg.ops.some(o => o.tag === 'fuss')));
     ok('Seite x von y auf jeder Seite', plan.seiten.every((pg, i) => pg.ops.some(o => o.s === 'Seite ' + (i + 1) + ' von ' + plan.seiten.length)));
     ok('Tabellenkopf auf jeder Seite', plan.seiten.every(pg => pg.ops.some(o => o.s === 'Beschreibung')));
@@ -95,6 +97,86 @@ const planCtx = { regular: attrappe, semibold: attrappe, erlaubt: null, logo: nu
     }
     ok('Kunde <AG> escaped', RechPdf.vorschauHtml(x, 'schlicht').includes('Kunde &lt;AG&gt;'));
     ok('Notiz-HTML escaped', !RechPdf.vorschauHtml(x, 'schlicht').includes('<img src=x'));
+
+
+    // 7) Echte Schriften: Plan-Seitenzahl == PDF-Seitenzahl, nichts ragt in die Fusszeile / ueber den Rand
+    const hd = await PDFDocument.create(); hd.registerFontkit(ctx.fontkit);
+    const echt = { regular: await hd.embedFont(libs.fonts.regular), semibold: await hd.embedFont(libs.fonts.semibold), erlaubt: null, logo: null };
+    const { W, H, M } = RechPdf._geometrie;
+    const inGrenzen = (pl) => pl.seiten.every(pg => pg.ops.filter(o => o.tag !== 'fuss').every(o => {
+        const unten = o.k === 'text' ? o.y + 2.5 : o.y + (o.h || 0); // Textunterlaenge ~ Abstieg
+        const links = o.x >= -0.01, rechts = o.k === 'text' ? o.x + breit.widthOfTextAtSize(o.s, o.size) <= W - M + 0.5 || o.y < 70 : o.x + (o.w || 0) <= W + 0.01;
+        return links && rechts && (o.y < 70 || unten <= pl.fussOben); // Kopfband (y<70) liegt oberhalb
+    }));
+    let grenzenOk = true, fehlerInfo = '';
+    for (const v of ['schlicht', 'modern', 'klassisch']) {
+        for (const np of [0, 1, 5, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 30, 35, 40, 45, 60]) {
+            for (const var_ of ['normal', 'ballast']) {
+                const extra = var_ === 'ballast' ? { notizen: 'Notiz ' + 'wort '.repeat(80), stornierungsGrund: 'fehler', typ: 'stornorechnung', originalRechnungNummer: 'RE-0', originalDatum: '2026-11-30', isKlein: np % 2 === 0 } : {};
+                const l = bauen(Object.assign({ positionen: pos(np) }, extra));
+                const pl = RechPdf._planen(l, v, sweepCtx);
+                if (!inGrenzen(pl) || !pl.seiten.every(pg => pg.ops.some(o => o.tag === 'fuss'))) { grenzenOk = false; fehlerInfo += ` ${v}/${np}/${var_}`; }
+                if (v === 'schlicht' && var_ === 'ballast' && [0, 21, 60].includes(np)) {
+                    const pdfN = await seiten(await RechPdf.erzeuge(l, v, libs));
+                    const plEcht = RechPdf._planen(l, v, echt);
+                    if (pdfN !== plEcht.seiten.length) { grenzenOk = false; fehlerInfo += ` Seitenzahl ${v}/${np}`; }
+                }
+            }
+        }
+    }
+    ok('nichts ragt in Fusszeile/ueber Rand, Seitenzahl Plan == PDF (' + (fehlerInfo || 'alle Faelle') + ')', grenzenOk);
+    ok('Summenblock steht komplett auf einer Seite', [18, 19, 20, 21, 22, 23, 24].every(np => {
+        const pl = RechPdf._planen(bauen({ positionen: pos(np) }), 'schlicht', sweepCtx);
+        const g = pl.seiten.findIndex(pg => pg.ops.some(o => o.s === 'Gesamtbetrag'));
+        const nb = pl.seiten.findIndex(pg => pg.ops.some(o => o.s === 'Nettobetrag'));
+        return g >= 0 && g === nb;
+    }));
+
+    // 8) Leer / ohne optionale Felder / lange Kopffelder
+    const leer = RechLayout.bauen({}, {}, null);
+    ok('leeres Layout: PDF + Vorschau', (await RechPdf.erzeuge(leer, 'modern', libs)).length > 100 && RechPdf.vorschauHtml(leer, 'klassisch').length > 50);
+    ok('keine Positionen: eine Seite', await seiten(await RechPdf.erzeuge(bauen({ positionen: [] }), 'schlicht', libs)) === 1);
+    ok('Layout ohne Felder (nur {})', (await RechPdf.erzeuge({}, 'schlicht', libs)).length > 100 && RechPdf.vorschauHtml({}, 'modern').length > 10);
+    const langFirma = Object.assign({}, firma, { firmenname: 'F'.repeat(120) + ' ' + 'Sehr lange Firma '.repeat(10) });
+    const langKunde = { firma: 'K'.repeat(150), strasse: 'Strasse ' + 'x'.repeat(100), plz: '1', ort: 'O'.repeat(90) };
+    const lk = RechLayout.bauen(Object.assign({}, basis, { nummer: 'N'.repeat(60), positionen: [{ beschreibung: 'a', menge: 123456789012, einheit: 'Einheit-lang-lang', einzelpreis: 123456789.123, mwstSatz: 19 }] }), langFirma, langKunde, {});
+    for (const v of ['schlicht', 'modern', 'klassisch']) {
+        const pl = RechPdf._planen(lk, v, sweepCtx);
+        ok(v + ': lange Kopffelder bleiben im Raster', inGrenzen(pl));
+        const empfOps = pl.seiten[0].ops.filter(o => o.k === 'text' && o.x === M && o.size >= 10 && o.y > 100);
+        const metaOps = pl.seiten[0].ops.filter(o => o.k === 'text' && o.size === 9.5 && o.f === 'b' && o.y > 100 && o.y < 260);
+        const empfMax = Math.max(0, ...empfOps.map(o => o.x + breit.widthOfTextAtSize(o.s, o.size)));
+        const metaMin = Math.min(...metaOps.map(o => o.x));
+        ok(v + ': Empfaenger und Meta ueberlappen nicht (' + Math.round(empfMax) + ' < ' + Math.round(metaMin) + ')', metaOps.length > 0 && empfMax < metaMin);
+    }
+    ok('Meta-Werte mit ... gekuerzt', RechPdf._planen(lk, 'schlicht', sweepCtx).seiten[0].ops.some(o => /\.\.\.$/.test(o.s)));
+
+    // 9) Akzent: Kontrast, Text auf Flaechen, Farbformate
+    const kd = RechPdf._kontrast;
+    ok('textAuf(dunkel) = weiss', RechPdf._textAuf('#1a237e') === '#FFFFFF');
+    ok('textAuf(#E8FF4A) = dunkel', RechPdf._textAuf('#E8FF4A') === '#111111');
+    for (const f of ['#1a237e', '#E8FF4A', '#fff', '#000', '#dc2626', '#4f46e5', '#888888', '#ffeb3b', '']) {
+        const a = RechPdf._hex(f);
+        ok('Kontrast Text/Akzent ' + (f || '(leer)') + ' >= 4.5', kd(a, RechPdf._textAuf(a)) >= 4.5);
+    }
+    ok('#fff wird zu #ffffff expandiert', RechPdf._hex('#fff') === '#ffffff' && RechPdf._hex('#1a2') === '#11aa22' && RechPdf._hex('kaputt') === '#E8FF4A');
+    ok('vorschauTextFarbe', RechPdf.vorschauTextFarbe({ kopf: { farbe: '#1a237e' } }) === '#FFFFFF' && RechPdf.vorschauTextFarbe({ kopf: {} }) === '#111111');
+    for (const f of ['#1a237e', '#E8FF4A', '#fff', '']) {
+        for (const v of ['schlicht', 'modern', 'klassisch']) {
+            const l = bauen({ positionen: pos(3) }, { farbe: f });
+            const pl = RechPdf._planen(l, v, sweepCtx);
+            const ak = RechPdf._hex(f).toLowerCase();
+            const alle = pl.seiten.flatMap(pg => pg.ops);
+            ok(`${v}/${f || 'Standard'}: Akzent nie Textfarbe`, alle.every(o => o.k !== 'text' || o.farbe.toLowerCase() !== ak));
+            if (v === 'modern') {
+                const flaechen = alle.filter(o => o.k === 'rect' && o.farbe.toLowerCase() === ak);
+                ok(`modern/${f || 'Standard'}: Kopfband/Tabellenkopf/Gesamt-Text = ${pl.textFarbe}`, flaechen.length >= 3 && alle.some(o => o.k === 'text' && o.s === 'RECHNUNG' && o.farbe === pl.textFarbe) && alle.some(o => o.k === 'text' && o.s === 'Beschreibung' && o.farbe === pl.textFarbe) && alle.some(o => o.k === 'text' && o.s === 'Gesamtbetrag' && o.farbe === pl.textFarbe));
+            }
+        }
+    }
+    ok('Standardfarbe im Layout leer', bauen({ positionen: pos(1) }).kopf.farbe === '');
+    const modernHtml = RechPdf.vorschauHtml(x, 'modern');
+    ok('Vorschau modern: Titel im Kopfband', /kopfband"><div class="rech-vorschau-kopf">.*<h1 class="rech-vorschau-titel">[^<]*<\/h1><\/div>/.test(modernHtml));
 
     console.log('\n' + n + ' Pruefungen ok');
 

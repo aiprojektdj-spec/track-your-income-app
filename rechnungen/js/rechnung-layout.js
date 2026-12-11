@@ -61,7 +61,7 @@ var RechLayout = (function () {
             typLabel: TYP_LABEL[typ] || 'GUTSCHRIFT',
             typ: typ,
             vorlage: optionen.vorlage || 'schlicht',
-            farbe: optionen.farbe || (typ === 'stornorechnung' ? '#dc2626' : '#4f46e5'),
+            farbe: optionen.farbe || '',
             logo: optionen.logo || '',
             firmenname: firmenname
         };

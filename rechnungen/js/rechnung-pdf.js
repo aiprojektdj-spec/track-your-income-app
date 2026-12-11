@@ -20,7 +20,28 @@ var RechPdf = (function () {
 
     function vorlagenName(v) { return VORLAGEN[v] ? v : 'schlicht'; }
 
-    function hex(h) { return /^#[0-9a-fA-F]{6}$/.test(s(h)) ? h : STANDARD_AKZENT; }
+    // #rgb -> #rrggbb, ungueltig -> Standard
+    function hex(h) {
+        h = s(h).trim();
+        if (/^#[0-9a-fA-F]{3}$/.test(h)) h = '#' + h[1] + h[1] + h[2] + h[2] + h[3] + h[3];
+        return /^#[0-9a-fA-F]{6}$/.test(h) ? h : STANDARD_AKZENT;
+    }
+
+    // Relative Luminanz (WCAG 2.x)
+    function luminanz(h) {
+        var n = parseInt(hex(h).slice(1), 16);
+        return [(n >> 16) & 255, (n >> 8) & 255, n & 255].map(function (v) {
+            v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+        }).reduce(function (a, v, i) { return a + v * [0.2126, 0.7152, 0.0722][i]; }, 0);
+    }
+    function kontrast(a, b) {
+        var l1 = luminanz(a), l2 = luminanz(b);
+        return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+    }
+    // Textfarbe fuer Flaechen in der Akzentfarbe: #111 oder #FFF, je nach Kontrast
+    function textAuf(akzent) {
+        return kontrast(akzent, '#111111') >= kontrast(akzent, '#FFFFFF') ? '#111111' : '#FFFFFF';
+    }
 
     function esc(v) {
         if (typeof Utils !== 'undefined' && Utils.escapeHtml) return Utils.escapeHtml(s(v));
@@ -52,16 +73,15 @@ var RechPdf = (function () {
                 var probe = cur ? cur + ' ' + wort : wort;
                 if (messen(probe) <= breite) { cur = probe; return; }
                 if (cur) { zeilen.push(cur); cur = ''; }
-                // Wort passt nicht auf eine Zeile: nach Zeichen brechen
+                // Wort passt nicht auf eine Zeile: nach Zeichen brechen (Binaersuche statt Zeichen fuer Zeichen)
                 while (messen(wort) > breite) {
-                    var n = 1, teil = '';
-                    for (var ch of wort) {
-                        if (messen(teil + ch) > breite && teil) break;
-                        teil += ch;
+                    var zs = Array.from(wort), lo = 1, hi = zs.length;
+                    while (lo < hi) {
+                        var mid = (lo + hi + 1) >> 1;
+                        if (messen(zs.slice(0, mid).join('')) <= breite) lo = mid; else hi = mid - 1;
                     }
-                    zeilen.push(teil);
-                    wort = wort.slice(teil.length);
-                    n++;
+                    zeilen.push(zs.slice(0, lo).join(''));
+                    wort = zs.slice(lo).join('');
                 }
                 cur = wort;
             });
@@ -91,13 +111,26 @@ var RechPdf = (function () {
         function c(t) { return bereinige(t, ctx.erlaubt); }
         function mess(f, size) {
             var font = f === 'b' ? ctx.semibold : ctx.regular;
-            return function (t) { return font.widthOfTextAtSize(t, size); };
+            var cache = font.__rechBreiten || (font.__rechBreiten = new Map()); // Messen ist teuer (fontkit)
+            return function (t) {
+                var k = size + '|' + t, v = cache.get(k);
+                if (v === undefined) { v = font.widthOfTextAtSize(t, size); cache.set(k, v); }
+                return v;
+            };
         }
         function add(op) { p.ops.push(op); }
         // x: linker Rand, bei align 'r' rechter Rand, bei 'c' Mitte
-        function text(x, ty, t, size, f, farbe, align) {
-            t = c(t);
+        function fit(t, maxW, f, size) {
+            var m = mess(f, size);
+            if (m(t) <= maxW) return t;
+            var arr = Array.from(t);
+            while (arr.length > 1 && m(arr.join('') + '...') > maxW) arr.pop();
+            return arr.join('') + '...';
+        }
+        function text(x, ty, t, size, f, farbe, align, maxW) {
+            t = c(t).replace(/\n/g, ' ');
             if (t === '') return;
+            if (maxW) t = fit(t, maxW, f, size);
             var wd = mess(f, size)(t);
             var px = align === 'r' ? x - wd : align === 'c' ? x - wd / 2 : x;
             add({ k: 'text', x: px, y: ty, s: t, size: size, f: f, farbe: farbe || DUNKEL });
@@ -128,71 +161,76 @@ var RechPdf = (function () {
         var xNettoR = M + CW;
         var xStR = xNettoR - wNetto;
         var xEpR = xStR - wSt - 0;
-        var xEinheit = xEpR - wEp - 0;
+        var xEinheit = xEpR - wEp - wEinheit;
         var xMengeR = xEinheit - 4;
+        var tx = textAuf(akzent); // Text auf Akzentflaechen
         var xBesch = colPos + wPos;
         var wBesch = xMengeR - wMenge - xBesch - 6;
         var TS = 9.5, TLH = 12.5;
 
         function tabellenKopf() {
-            var hh = 20;
+            var hh = 20, hf = vn === 'modern' ? tx : DUNKEL;
             if (vn === 'schlicht') rect(M, y, CW, hh, '#F0F0F0');
             else if (vn === 'modern') rect(M, y, CW, hh, akzent);
             else { linie(y, DUNKEL, 1); linie(y + hh, DUNKEL, 1); }
             var ty = y + 14;
-            text(colPos + 4, ty, 'Pos.', 8.5, 'b', DUNKEL);
-            text(xBesch, ty, 'Beschreibung', 8.5, 'b', DUNKEL);
-            text(xMengeR, ty, 'Menge', 8.5, 'b', DUNKEL, 'r');
-            text(xEinheit, ty, 'Einheit', 8.5, 'b', DUNKEL);
-            text(xEpR - 4, ty, 'Einzelpreis', 8.5, 'b', DUNKEL, 'r');
-            if (zeigeSteuer) text(xStR - 4, ty, 'USt', 8.5, 'b', DUNKEL, 'r');
-            text(xNettoR - 4, ty, 'Netto', 8.5, 'b', DUNKEL, 'r');
+            text(colPos + 4, ty, 'Pos.', 8.5, 'b', hf);
+            text(xBesch, ty, 'Beschreibung', 8.5, 'b', hf);
+            text(xMengeR, ty, 'Menge', 8.5, 'b', hf, 'r');
+            text(xEinheit, ty, 'Einheit', 8.5, 'b', hf);
+            text(xEpR - 4, ty, 'Einzelpreis', 8.5, 'b', hf, 'r');
+            if (zeigeSteuer) text(xStR - 4, ty, 'USt', 8.5, 'b', hf, 'r');
+            text(xNettoR - 4, ty, 'Netto', 8.5, 'b', hf, 'r');
             y += hh + 4;
         }
 
         function kopfErsteSeite() {
-            var mb;
+            var mb, titel = kopf.typLabel || 'RECHNUNG';
             if (vn === 'modern') {
                 rect(0, 0, W, 64, akzent);
-                text(M, 40, kopf.typLabel || 'RECHNUNG', 20, 'b', DUNKEL);
+                text(M, 40, titel, 20, 'b', tx);
                 mb = logoMasse(140, 44);
+                var tw = mess('b', 20)(titel);
                 if (mb) bild(W - M - mb.w, 10 + (44 - mb.h) / 2, mb);
-                else text(W - M, 38, kopf.firmenname, 11, 'b', DUNKEL, 'r');
+                else text(W - M, 38, kopf.firmenname, 11, 'b', tx, 'r', CW - tw - 20);
                 y = 64 + 30;
             } else if (vn === 'klassisch') {
                 y = M;
                 mb = logoMasse(160, 50);
                 if (mb) { bild(W / 2 - mb.w / 2, y, mb); y += mb.h + 8; }
-                text(W / 2, y + 14, kopf.firmenname, 14, 'b', DUNKEL, 'c');
+                text(W / 2, y + 14, kopf.firmenname, 14, 'b', DUNKEL, 'c', CW);
                 y += 26;
                 linie(y, DUNKEL, 1.5); linie(y + 3, akzent, 1.5);
                 y += 24;
-                text(W / 2, y, kopf.typLabel || 'RECHNUNG', 16, 'b', DUNKEL, 'c');
+                text(W / 2, y, titel, 16, 'b', DUNKEL, 'c', CW);
                 y += 22;
             } else {
                 y = M;
                 mb = logoMasse(140, 48);
                 if (mb) bild(M, y, mb);
-                text(W - M, y + 12, kopf.firmenname, 11, 'b', DUNKEL, 'r');
+                text(W - M, y + 12, kopf.firmenname, 11, 'b', DUNKEL, 'r', CW - (mb ? mb.w + 16 : 0));
                 y += Math.max(mb ? mb.h : 0, 20) + 8;
                 rect(M, y, CW, 2.5, akzent);
                 y += 26;
-                text(M, y, kopf.typLabel || 'RECHNUNG', 20, 'b', DUNKEL);
+                text(M, y, titel, 20, 'b', DUNKEL, 'l', CW);
                 y += 26;
             }
-            // Absender-Einzeiler, Empfaenger links, Meta rechts
-            var yy = y;
+            // Absender-Einzeiler, Empfaenger links, Meta rechts (nie ueberlappend: links max. LB breit)
+            var yy = y, xl = 330, LB = xl - M - 16;
             if (absender.einzeiler) {
-                text(M, yy + 8, absender.einzeiler, 7.5, 'r', GRAU);
-                linie(yy + 12, LINIE, 0.5, M, M + 230);
+                text(M, yy + 8, absender.einzeiler, 7.5, 'r', GRAU, 'l', LB);
+                linie(yy + 12, LINIE, 0.5, M, M + LB);
             }
             var ly = yy + 28;
-            if (empf.name) { text(M, ly, empf.name, 10.5, 'b', DUNKEL); ly += 14; }
-            (empf.zeilen || []).forEach(function (z) { text(M, ly, z, 10, 'r', DUNKEL); ly += 13; });
-            var ry = yy + 28, xl = 330;
+            if (empf.name) umbr(empf.name, LB, 'b', 10.5).forEach(function (z) { text(M, ly, z, 10.5, 'b', DUNKEL, 'l', LB); ly += 14; });
+            (empf.zeilen || []).forEach(function (zl) {
+                umbr(zl, LB, 'r', 10).forEach(function (z) { text(M, ly, z, 10, 'r', DUNKEL, 'l', LB); ly += 13; });
+            });
+            var ry = yy + 28, lw = 0;
+            (layout.meta || []).forEach(function (m) { lw = Math.max(lw, mess('r', 9)(c(m.label))); });
             (layout.meta || []).forEach(function (m) {
                 text(xl, ry, m.label, 9, 'r', GRAU);
-                text(M + CW, ry, m.wert, 9.5, 'b', DUNKEL, 'r');
+                text(M + CW, ry, m.wert, 9.5, 'b', DUNKEL, 'r', M + CW - xl - lw - 10);
                 ry += 14;
             });
             y = Math.max(ly, ry) + 22;
@@ -200,8 +238,10 @@ var RechPdf = (function () {
 
         function kopfFolgeSeite() {
             y = M;
-            text(M, y + 10, (kopf.typLabel || 'RECHNUNG') + (nummer ? ' ' + nummer : ''), 10, 'b', DUNKEL);
-            text(W - M, y + 10, kopf.firmenname, 9, 'r', GRAU, 'r');
+            var tt = (kopf.typLabel || 'RECHNUNG') + (nummer ? ' ' + nummer : '');
+            text(M, y + 10, tt, 10, 'b', DUNKEL, 'l', CW * 0.6);
+            var tw = Math.min(mess('b', 10)(c(tt)), CW * 0.6);
+            text(W - M, y + 10, kopf.firmenname, 9, 'r', GRAU, 'r', CW - tw - 16);
             rect(M, y + 18, CW, 1.5, akzent);
             y += 38;
         }
@@ -222,21 +262,18 @@ var RechPdf = (function () {
         (layout.positionen || []).forEach(function (pos) {
             var lines = umbr(pos.beschreibung, wBesch, 'r', TS);
             if (!lines.length) lines = [''];
-            // mindestens die erste Zeile samt Zeilenabstand zusammenhalten
-            platz(TLH + 6);
-            var yStart = y;
+            // mindestens min(Zeilen, 3) Zeilen zusammenhalten
+            platz(Math.min(lines.length, 3) * TLH + 6);
             lines.forEach(function (z, i) {
-                if (y + TLH > unten) {
-                    neueSeite(false);
-                }
+                if (y + TLH > unten) neueSeite(false);
                 var ty = y + 9;
                 if (i === 0) {
-                    text(colPos + 4, ty, String(pos.nr), TS, 'r', GRAU);
-                    text(xMengeR, ty, pos.menge, TS, 'r', DUNKEL, 'r');
-                    text(xEinheit, ty, pos.einheit, TS, 'r', DUNKEL);
-                    text(xEpR - 4, ty, pos.einzelpreisText, TS, 'r', DUNKEL, 'r');
-                    if (zeigeSteuer) text(xStR - 4, ty, pos.steuerText, TS - 1, 'r', GRAU, 'r');
-                    text(xNettoR - 4, ty, pos.nettoText, TS, 'r', DUNKEL, 'r');
+                    text(colPos + 4, ty, String(pos.nr), TS, 'r', GRAU, 'l', wPos - 4);
+                    text(xMengeR, ty, pos.menge, TS, 'r', DUNKEL, 'r', wMenge - 2);
+                    text(xEinheit, ty, pos.einheit, TS, 'r', DUNKEL, 'l', wEinheit - 4);
+                    text(xEpR - 4, ty, pos.einzelpreisText, TS, 'r', DUNKEL, 'r', wEp - 6);
+                    if (zeigeSteuer) text(xStR - 4, ty, pos.steuerText, TS - 1, 'r', GRAU, 'r', wSt - 6);
+                    text(xNettoR - 4, ty, pos.nettoText, TS, 'r', DUNKEL, 'r', wNetto - 6);
                 }
                 text(xBesch, ty, z, TS, 'r', DUNKEL);
                 y += TLH;
@@ -265,8 +302,9 @@ var RechPdf = (function () {
         if (vn === 'modern') rect(sx - 6, y, 226, 22, akzent);
         else if (vn === 'klassisch') { linie(y, DUNKEL, 1, sx - 6, M + CW); linie(y + 22, DUNKEL, 1, sx - 6, M + CW); }
         else { rect(sx - 6, y, 226, 22, '#F0F0F0'); rect(sx - 6, y + 22, 226, 2, akzent); }
-        text(sx, y + 15, 'Gesamtbetrag', 10.5, 'b', DUNKEL);
-        text(M + CW - 4, y + 15, sum.gesamtText, 10.5, 'b', DUNKEL, 'r');
+        var gf = vn === 'modern' ? tx : DUNKEL;
+        text(sx, y + 15, 'Gesamtbetrag', 10.5, 'b', gf);
+        text(M + CW - 4, y + 15, sum.gesamtText, 10.5, 'b', gf, 'r', 120);
         y += 40;
 
         // ---- Textbloecke (zeilenweise mit Seitenumbruch) ----
@@ -304,7 +342,7 @@ var RechPdf = (function () {
         pages.forEach(function (pg, i) {
             p = pg;
             var y0 = H - M - fussH;
-            linie(y0, LINIE, 0.5);
+            add({ k: 'rect', tag: 'fuss', x: M, y: y0, w: CW, h: 0.5, farbe: LINIE });
             var fy = y0 + 8 + FS;
             fussZeilen.forEach(function (z) {
                 add({ k: 'text', tag: 'fuss', x: vn === 'klassisch' ? W / 2 - mess('r', FS)(z) / 2 : M, y: fy, s: z, size: FS, f: 'r', farbe: GRAU });
@@ -314,7 +352,7 @@ var RechPdf = (function () {
             var swd = mess('r', FS)(sz);
             add({ k: 'text', tag: 'fuss', x: vn === 'klassisch' ? W / 2 - swd / 2 : M + CW - swd, y: fy + 2, s: sz, size: FS, f: 'r', farbe: GRAU });
         });
-        return { seiten: pages, akzent: akzent, vorlage: vn };
+        return { seiten: pages, akzent: akzent, textFarbe: tx, vorlage: vn, fussOben: H - M - fussH };
     }
 
     // ---------- PDF ----------
@@ -340,7 +378,10 @@ var RechPdf = (function () {
         var regular = await doc.embedFont(libs.fonts.regular, { subset: true });
         var semibold = await doc.embedFont(libs.fonts.semibold, { subset: true });
         var erlaubt = null;
-        try { erlaubt = new Set(regular.getCharacterSet()); semibold.getCharacterSet().forEach(function (cp) { if (!erlaubt.has(cp)) erlaubt.delete(cp); }); } catch (e) { erlaubt = null; }
+        try {
+            var cs = new Set(semibold.getCharacterSet());
+            erlaubt = new Set(regular.getCharacterSet().filter(function (cp) { return cs.has(cp); })); // in BEIDEN Schnitten vorhanden
+        } catch (e) { erlaubt = null; }
         if (erlaubt) erlaubt.add(32);
 
         var logo = null, logoImg = null;
@@ -370,6 +411,7 @@ var RechPdf = (function () {
 
     // ---------- HTML-Vorschau (nur Klassen, keine Inline-Styles) ----------
     function vorschauFarbe(layout) { return hex(layout && layout.kopf && layout.kopf.farbe); }
+    function vorschauTextFarbe(layout) { return textAuf(vorschauFarbe(layout)); }
 
     function vorschauHtml(layout, vorlage) {
         layout = layout || {};
@@ -380,11 +422,11 @@ var RechPdf = (function () {
         var P = 'rech-vorschau-';
         var h = [];
         h.push('<div class="' + P + 'blatt ' + P + 'vorlage-' + vn + '">');
-        h.push('<div class="' + P + 'kopf">');
+        h.push('<div class="' + P + 'kopfband"><div class="' + P + 'kopf">');
         if (/^data:image\/(png|jpe?g);base64,[A-Za-z0-9+\/=\s]+$/i.test(s(kopf.logo))) h.push('<img class="' + P + 'logo" alt="Logo" src="' + esc(kopf.logo) + '">');
         h.push('<div class="' + P + 'firma">' + esc(kopf.firmenname) + '</div></div>');
         h.push('<div class="' + P + 'akzent"></div>');
-        h.push('<h1 class="' + P + 'titel">' + esc(kopf.typLabel) + '</h1>');
+        h.push('<h1 class="' + P + 'titel">' + esc(kopf.typLabel) + '</h1></div>');
         h.push('<div class="' + P + 'adressen"><div class="' + P + 'empfaenger">');
         if (absender.einzeiler) h.push('<div class="' + P + 'absender">' + esc(absender.einzeiler) + '</div>');
         if (empf.name) h.push('<div class="' + P + 'empf-name">' + esc(empf.name) + '</div>');
@@ -437,7 +479,7 @@ var RechPdf = (function () {
         return h.join('');
     }
 
-    return { erzeuge: erzeuge, vorschauHtml: vorschauHtml, vorschauFarbe: vorschauFarbe, _planen: planen, _bereinige: bereinige, _umbrechen: umbrechen };
+    return { erzeuge: erzeuge, vorschauHtml: vorschauHtml, vorschauFarbe: vorschauFarbe, vorschauTextFarbe: vorschauTextFarbe, _textAuf: textAuf, _kontrast: kontrast, _hex: hex, _geometrie: { W: W, H: H, M: M }, _planen: planen, _bereinige: bereinige, _umbrechen: umbrechen };
 })();
 
 if (typeof window !== 'undefined') window.RechPdf = RechPdf;

@@ -61,7 +61,7 @@ var Dokumente = (function() {
         // Status
         html += '<div class="filter-group"><label class="form-label" for="filterStatus">Status</label>';
         html += '<select class="form-select" id="filterStatus"><option value="">Alle Status</option>';
-        html += '<option value="offen">Offen</option><option value="versendet">Versendet</option>';
+        html += '<option value="entwurf">Entwurf</option><option value="offen">Offen</option><option value="versendet">Versendet</option>';
         html += '<option value="bezahlt">Bezahlt</option><option value="ueberfaellig">\u00DCberf\u00E4llig</option>';
         html += '<option value="storniert">Storniert</option>';
         html += '</select></div>';
@@ -97,7 +97,13 @@ var Dokumente = (function() {
             return (b.datum || '').localeCompare(a.datum || '');
         });
 
-        if (sorted.length === 0) {
+        // Entwuerfe (ohne Nummer, zaehlen in keiner Auswertung) stehen oben: Weiter / Loeschen
+        var entwuerfe = (Store.getRechEntwuerfe ? Store.getRechEntwuerfe() : []).slice().sort(function(a, b) {
+            return (b.datum || '').localeCompare(a.datum || '');
+        });
+        entwuerfe.forEach(function(d) { html += renderEntwurfRow(d, customerMap); });
+
+        if (sorted.length === 0 && entwuerfe.length === 0) {
             html += '<tr><td colspan="8" class="table-empty">Noch keine Rechnungen, Angebote oder Gutschriften.<br>' +
                     '<button class="btn btn-primary btn-small" data-rech-page="rechnung-neu" data-action="rech-navigate" style="margin-top:12px;">' +
                     '<i class="ti ti-plus"></i> Erste Rechnung schreiben</button></td></tr>';
@@ -108,6 +114,23 @@ var Dokumente = (function() {
         }
 
         html += '</tbody></table></div>';
+        return html;
+    }
+
+    function renderEntwurfRow(d, customerMap) {
+        var kunde = customerMap[d.kundeId];
+        var kundeName = kunde ? Utils.escapeHtml(kunde.firma || kunde.ansprechpartner || '') : '-';
+        var typLabel = { rechnung: 'Rechnung', angebot: 'Angebot', gutschrift: 'Gutschrift' }[d.typ] || Utils.escapeHtml(d.typ || '');
+        var betrag = (d.positionen || []).length ? Utils.formatCurrency(calcBrutto(d)) : '-';
+        var searchText = ['entwurf', kundeName, betrag, Utils.formatDate(d.datum)].join(' ').toLowerCase();
+        var html = '<tr data-id="' + Utils.escapeHtml(d.id) + '" class="doc-entwurf-row" data-typ="' + Utils.escapeHtml(d.typ) + '" data-status="entwurf" data-kunde="' + Utils.escapeHtml(d.kundeId || '') + '" data-datum="' + Utils.escapeHtml(d.datum || '') + '" data-search="' + Utils.escapeHtml(searchText) + '">';
+        html += '<td>-</td><td>' + typLabel + '</td><td>' + kundeName + '</td><td>' + Utils.formatDate(d.datum) + '</td><td>-</td>';
+        html += '<td>' + betrag + '</td>';
+        html += '<td><span class="badge badge-neutral">Entwurf</span></td>';
+        html += '<td class="table-actions">';
+        html += '<button class="btn btn-small btn-primary doc-entwurf-weiter" data-id="' + Utils.escapeHtml(d.id) + '" type="button">Weiter</button> ';
+        html += '<button class="btn btn-small btn-outline doc-entwurf-loeschen" data-id="' + Utils.escapeHtml(d.id) + '" type="button" aria-label="Entwurf löschen">Löschen</button>';
+        html += '</td></tr>';
         return html;
     }
 
@@ -757,6 +780,19 @@ var Dokumente = (function() {
             });
             if (searchEl) searchEl.value = '';
             applyFilters();
+        });
+
+        document.querySelectorAll('.doc-entwurf-weiter').forEach(function(btn) {
+            btn.addEventListener('click', function() { RechApp.navigate('beleg-neu', { entwurfId: this.getAttribute('data-id') }); });
+        });
+        document.querySelectorAll('.doc-entwurf-loeschen').forEach(function(btn) {
+            btn.addEventListener('click', function() {
+                if (!confirm('Entwurf löschen? Er hat noch keine Nummer, es entsteht keine Lücke.')) return;
+                var r = RechFormular.entwurfLoeschen(this.getAttribute('data-id'));
+                if (!r.ok) { Utils.showToast(r.fehler, 'error'); return; }
+                Utils.showToast('Entwurf gelöscht', 'success');
+                RechApp.navigate('dokumente');
+            });
         });
 
         document.querySelectorAll('.doc-view').forEach(function(btn) {

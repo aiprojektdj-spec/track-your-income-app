@@ -387,7 +387,16 @@ var Wiederkehrend = (function () {
         });
     }
 
+    // Fuer das neue Rechnungsformular (Schalter "Wiederholen"): Regel aus einer fertigen Rechnung,
+    // erster Lauf = naechster Termin nach dem Rechnungsdatum (die Rechnung selbst ist schon die erste).
+    function regelAnlegen(inv, interval) {
+        var rule = createRuleFromInvoice(inv, interval, addInterval(inv.datum || Utils.todayISO(), interval), null);
+        saveRule(rule);
+        return rule;
+    }
+
     return {
+        regelAnlegen:     regelAnlegen,
         render:           render,
         init:             init,
         processDueRules:  processDueRules,

@@ -5,8 +5,9 @@ var RechApp = (function() {
 
     var pageMap = {
         'rech-dashboard':    RechDashboard,
-        'rechnung-neu':      Rechnung,
-        'angebot-neu':       Rechnung,
+        'beleg-neu':         RechFormularUi,   // neues Formular (Entwurf/Fertigstellen), ab Task 5b
+        'rechnung-neu':      RechFormularUi,
+        'angebot-neu':       RechFormularUi,
         'rechnung-edit':     Rechnung,
         'dokumente':         Dokumente,
         'erechnung-empfang': ERechnungImport,
@@ -137,6 +138,8 @@ var RechApp = (function() {
         var renderParams = Object.assign({}, params);
         if (page === 'rechnung-neu') {
             renderParams.typ = 'rechnung';
+        } else if (page === 'beleg-neu') {
+            renderParams.typ = renderParams.typ || 'rechnung';
         } else if (page === 'angebot-neu') {
             renderParams.typ = 'angebot';
         }

@@ -66,6 +66,8 @@
         'rechnungen/js/erechnung-import.js',
         'rechnungen/js/rech-dashboard.js',
         'js/fachfehler.js',
+        'js/rechnung-hinweise.js',
+        'rechnungen/js/rechnung-pruefung.js',
         'rechnungen/js/rechnung.js',
         'js/storno-vorgang.js',
         'js/bestandscheck.js',
@@ -76,6 +78,12 @@
         'rechnungen/js/protokoll.js',
         'rechnungen/js/unternehmensdaten.js',
         'rechnungen/js/wiederkehrend.js',
+        // Neues Rechnungsformular (Vorschau braucht Layout + Vorschau-HTML; pdf-lader nur auf der Standalone-Seite, wegen relativer Pfade)
+        'rechnungen/js/rechnung-layout.js',
+        'rechnungen/js/rechnung-nummer.js',
+        'rechnungen/js/rechnung-pdf.js',
+        'rechnungen/js/rechnung-formular.js',
+        'rechnungen/js/rechnung-formular-ui.js',
         'rechnungen/js/app.js',
 
         // Belegerkennung (Heuristik + Unterbau; tesseract kommt erst beim Klick) und ZIP-Schreiber

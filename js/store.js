@@ -3073,16 +3073,17 @@ const Store = {
     },
 
     // Rechnungs-Nummernformat (unternehmen.nummernformat, einmalig aenderbar) beim Zusammenfuehren:
-    // gesetzt gewinnt gegen ungesetzt, bei zwei gesetzten der spaetere Stichtag (kein Rueckwaerts,
-    // ein erfolgter Wechsel wird nicht durch einen aelteren Stand zurueckgesetzt). Uebrige Felder
-    // wie bisher: lokal gewinnt, sonst Gegenseite.
-    _mergeNummernformat(lv, rv) {
-        const m = Object.assign({}, rv || {}, lv || {});
-        const a = lv && lv.nummernformat && lv.nummernformat.muster ? lv.nummernformat : null;
-        const b = rv && rv.nummernformat && rv.nummernformat.muster ? rv.nummernformat : null;
-        const nf = !a ? b : !b ? a : ((b.ab || '') > (a.ab || '') ? b : a);
-        if (nf) m.nummernformat = nf; else delete m.nummernformat;
-        return m;
+    // NACHBEARBEITUNG des bisherigen Merge-Ergebnisses `sieger` (Sync: LWW, Backup: lokal gewinnt) —
+    // alle uebrigen Felder bleiben exakt wie der bisherige Merge sie liefert. Nur nummernformat:
+    // gesetzt gewinnt gegen ungesetzt, bei zwei gesetzten der spaetere Stichtag (ein erfolgter
+    // Wechsel wird nie durch einen aelteren Stand zurueckgesetzt).
+    _nummernformatNachziehen(key, sieger, lv, rv) {
+        if (!/__rechnungsbuch_unternehmen$/.test(key) || !sieger || typeof sieger !== 'object') return sieger;
+        const gesetzt = o => (o && o.nummernformat && o.nummernformat.muster) ? o.nummernformat : null;
+        let nf = gesetzt(sieger);
+        [lv, rv].forEach(o => { const c = gesetzt(o); if (c && (!nf || (c.ab || '') > (nf.ab || ''))) nf = c; });
+        if (nf === gesetzt(sieger)) return sieger;
+        return Object.assign({}, sieger, { nummernformat: nf });
     },
 
     // Whole-Value-Keys mit GoBD-Bedeutung beim Zusammenführen zweier Stände (Cloud-Sync, Backup-
@@ -3094,7 +3095,6 @@ const Store = {
             return Array.from(new Set([].concat(lv || [], rv || []).map(y => parseInt(y, 10)).filter(Boolean))).sort();
         }
         if (/__(reselling|rechnungsbuch)_invoice_counter$/.test(key)) return this._mergeZaehler(lv, rv);
-        if (/__rechnungsbuch_unternehmen$/.test(key) && (lv || rv)) return this._mergeNummernformat(lv, rv);
         if (/__reselling_ust_perioden$/.test(key)) {
             const k = p => [p.year, p.quartal, p.monat || ''].join('|');
             const out = [];

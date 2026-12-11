@@ -145,19 +145,25 @@ const jahr = new Date().getFullYear();
         // Wechsel jetzt abgelehnt, auch ueber Store-Stand
         assert.strictEqual(c.RechNummer.wechseln('{TYP}-{JJJJ}-{LFD:3}', plus(2)).ok, false);
     }
-    // I3: Merge
+    // I3: Nachbearbeitung des Merge-Ergebnisses (Rest bleibt wie bisher)
     {
         const c = welt(), S = c.Store;
         const k = 'co_a__rechnungsbuch_unternehmen';
         const nfA = { muster: '{TYP}-{JJJJ}-{LFD:4}', ab: '2026-12-20', vorher: null };
         const nfB = { muster: '{TYP}.{JJJJ}.{LFD:3}', ab: '2027-01-01', vorher: null };
-        assert.deepStrictEqual(S._mergeGobdWert(k, { firmenname: 'L', nummernformat: nfA }, { firmenname: 'R' }).nummernformat, nfA, 'gesetzt gewinnt gegen ungesetzt (lokal)');
-        assert.deepStrictEqual(S._mergeGobdWert(k, { firmenname: 'L' }, { nummernformat: nfA }).nummernformat, nfA, 'gesetzt gewinnt gegen ungesetzt (remote)');
-        assert.deepStrictEqual(S._mergeGobdWert(k, { nummernformat: nfB }, { nummernformat: nfA }).nummernformat, nfB, 'ab nicht rueckwaerts');
-        assert.deepStrictEqual(S._mergeGobdWert(k, { nummernformat: nfA }, { nummernformat: nfB }).nummernformat, nfB);
-        assert.strictEqual(S._mergeGobdWert(k, { firmenname: 'L' }, { firmenname: 'R' }).nummernformat, undefined);
-        assert.strictEqual(S._mergeGobdWert(k, { firmenname: 'L' }, { firmenname: 'R' }).firmenname, 'L');
-        assert.strictEqual(S._mergeGobdWert('co_a__rechnungsbuch_kunden', [], []), undefined);
+        const nz = (sieger, l, r) => S._nummernformatNachziehen(k, sieger, l, r);
+        // Geraet A: Format gesetzt; Geraet B: Firmenname geaendert (gewinnt bei LWW) -> beides bleibt
+        const A = { firmenname: 'alt', nummernformat: nfA }, B = { firmenname: 'neu' };
+        const m = nz(B, A, B);
+        assert.strictEqual(m.firmenname, 'neu'); assert.strictEqual(m.nummernformat, nfA);
+        assert.strictEqual(nz(A, A, B), A, 'unveraendert -> gleiches Objekt');
+        assert.strictEqual(nz({ nummernformat: nfA }, { nummernformat: nfA }, { nummernformat: nfB }).nummernformat, nfB, 'ab nicht rueckwaerts');
+        assert.strictEqual(nz({ nummernformat: nfB }, { nummernformat: nfB }, { nummernformat: nfA }).nummernformat, nfB);
+        assert.strictEqual(nz({ firmenname: 'x' }, { firmenname: 'x' }, { firmenname: 'y' }).nummernformat, undefined);
+        const andere = { kunden: 1 };
+        assert.strictEqual(JSON.stringify(nz(andere, { nummernformat: nfA }, undefined)), JSON.stringify({ kunden: 1, nummernformat: nfA }));
+        assert.strictEqual(S._nummernformatNachziehen('co_a__rechnungsbuch_kunden', [], [], []).length, 0, 'andere Keys unberuehrt');
+        assert.strictEqual(S._mergeGobdWert(k, A, B), undefined, 'kein Gesamtmerge fuer unternehmen');
     }
     console.log('test-rechnung-nummer: OK');
 })().catch(e => { console.error(e); process.exit(1); });

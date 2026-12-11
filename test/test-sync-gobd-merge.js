@@ -39,6 +39,20 @@ let n = 0; const ok = t => { n++; console.log('✓ ' + t); };
     ok('B7b: Nummernzähler je Präfix per Maximum (RE 5, SR 2)');
 }
 {
+    // Nummernformat: Format auf Geraet A gesetzt, Firmenname auf Geraet B (neuer) geaendert -> beides bleibt (LWW fuer den Rest)
+    const uk = 'co_a__rechnungsbuch_unternehmen';
+    const nf = { muster: '{TYP}-{JJJJ}-{LFD:4}', ab: '2026-12-20', vorher: null };
+    const r = M('co_a', { keys: { [uk]: { firmenname: 'alt', nummernformat: nf } }, meta: { [uk]: 1000 } },
+                        { keys: { [uk]: { firmenname: 'neu' } }, meta: { [uk]: 2000 } });
+    assert.strictEqual(r.keys[uk].firmenname, 'neu'); assert.strictEqual(r.keys[uk].nummernformat.muster, nf.muster);
+    const r2 = M('co_a', { keys: { [uk]: { firmenname: 'lokal neuer' } }, meta: { [uk]: 3000 } },
+                         { keys: { [uk]: { firmenname: 'remote', nummernformat: nf } }, meta: { [uk]: 2000 } });
+    assert.strictEqual(r2.keys[uk].firmenname, 'lokal neuer'); assert.strictEqual(r2.keys[uk].nummernformat.ab, '2026-12-20');
+    const r3 = M('co_a', { keys: { [uk]: { firmenname: 'a' } }, meta: { [uk]: 3000 } }, { keys: { [uk]: { firmenname: 'b' } }, meta: { [uk]: 2000 } });
+    assert.strictEqual(r3.keys[uk].firmenname, 'a'); assert.strictEqual(r3.keys[uk].nummernformat, undefined);
+    ok('Nummernformat bleibt beim Sync erhalten, Firmendaten bleiben LWW');
+}
+{
     S.saveSale({ datum: '2026-02-01', verkaufspreis: 119, steuersatz: 19 });
     S.saveSale({ datum: '2026-02-02', verkaufspreis: 59, steuersatz: 19 });
     const log = JSON.parse(JSON.stringify(S.getAuditLog()));
@@ -61,4 +75,4 @@ let n = 0; const ok = t => { n++; console.log('✓ ' + t); };
     assert.strictEqual(sc.keys[k('sales')][0].gegengebucht, 'g1', 'Storno eines anderen Geräts muss durchkommen');
     ok('Festgeschriebener Verkauf: fremde Änderung = Konflikt, fremder Storno wird übernommen');
 }
-console.log('\n' + n + '/4 Sync-GoBD-Merge-Tests bestanden');
+console.log('\n' + n + '/5 Sync-GoBD-Merge-Tests bestanden');

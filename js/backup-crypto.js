@@ -211,7 +211,8 @@ var BackupCrypto = (function () {
         var gobd = Store._mergeGobdWert ? Store._mergeGobdWert(fullKey, lv, rv) : undefined;
         if (gobd !== undefined) return gobd;   // Abschlüsse/Perioden/Zähler vereinigen (F7/B7b)
         if (_isRecArr(lv, rv)) return _mergeRecords(lv, rv);
-        return (lv !== undefined) ? lv : rv;   // Whole-Value: lokal gewinnt, sonst Backup
+        var sieger = (lv !== undefined) ? lv : rv;   // Whole-Value: lokal gewinnt, sonst Backup
+        return Store._nummernformatNachziehen ? Store._nummernformatNachziehen(fullKey, sieger, lv, rv) : sieger;
     }
 
     // ── Export ────────────────────────────────────────────────────────────────

@@ -852,6 +852,15 @@ var CloudSync = (function () {
                 else if (lv === undefined)  { mergedKeys[k] = rv; mergedMeta[k] = ru; localDirty = true; }
                 else if (ru > lu)           { mergedKeys[k] = rv; mergedMeta[k] = ru; localDirty = true; }
                 else                        { mergedKeys[k] = lv; mergedMeta[k] = lu; if (JSON.stringify(lv) !== JSON.stringify(rv)) remoteDirty = true; }
+                // Nummernformat (einmalig aenderbar) nie zuruecksetzen; uebrige Felder bleiben LWW
+                if (Store._nummernformatNachziehen) {
+                    var nfm = Store._nummernformatNachziehen(k, mergedKeys[k], lv, rv);
+                    if (nfm !== mergedKeys[k]) {
+                        mergedKeys[k] = nfm;
+                        if (JSON.stringify(nfm) !== JSON.stringify(lv)) localDirty = true;
+                        if (JSON.stringify(nfm) !== JSON.stringify(rv)) remoteDirty = true;
+                    }
+                }
             }
         });
         if (loeschKonflikte.length) console.warn('[CloudSync] Löschung gewinnt gegen spätere Änderung:', loeschKonflikte);

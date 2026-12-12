@@ -47,6 +47,10 @@ process.env.CRON_SECRET = 'probelauf';
 ['STORAGE_MIRROR', 'ALERT_WEBHOOK_URL', 'WHOP_API_KEY', 'BLOB_READ_WRITE_TOKEN', 'ALT_SYNC_STICHTAG',
  'ALT_SYNC_LOESCHUNG', 'SYNC_LOESCHUNG'].forEach(function (k) { delete process.env[k]; });
 
+// Der Endpunkt raeumt nebenbei in Vercel Blob auf; hier gibt es keinen Zugang -> leere Attrappe
+require.cache[require.resolve('@vercel/blob')] = { exports: {
+    list: async function () { return { blobs: [], hasMore: false }; }, del: async function () {}, put: async function () {} } };
+
 var store   = require('../api/_sync-store.js');
 var db      = require('../api/_db.js');
 var cleanup = require('../api/blob-cleanup.js');

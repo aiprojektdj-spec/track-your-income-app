@@ -9,7 +9,8 @@ Vorgängerliste übernommen.
 > - **Live-DB-Abgleich `stackr-prod` (2026-12-12):** 6 Migrationen fehlen (`20261204000001`, `20261207000001`–`…003`, `20261208000001`, `20261212000001`), zusammen in `supabase/prod-delta-2026-12-12.sql` (noch nie als Ganzes ausgeführt). Bis dahin `ops_alerts` `alt-sync / lauf-fehler`.
 > - **R8 (Rechtstexte & Landing):** `feat/r8-rechtstexte-bereit` — **erst am Livegang-Tag mit Anwalt-Freigabe mergen**.
 > - **Whop-ID nach Löschung:** Option A gebaut (`20261212000001`, User 2026-12-12).
-> - **R9 offen:** Probelauf Alt-Sync-Löschung (`scripts/probelauf-alt-sync.js`, Preview-Branch), `origin/master` erneut mergen, Browser-Test, Kundenmails, Anwalt. Reihenfolge, ENV und Rollback: `plan/runbook-livegang-supabase.md` (Branch `claude/r9-livegang-vorbereitung-d39aa4`).
+> - **R9 offen:** `origin/master` erneut mergen, Browser-Test, Kundenmails, Anwalt. Reihenfolge, ENV und Rollback: `plan/runbook-livegang-supabase.md` (Branch `claude/r9-livegang-vorbereitung-d39aa4`).
+> - **Probelauf Alt-Sync-Löschung (2026-12-12):** 6/6 über `api/blob-cleanup.js` gegen Preview-Branch mit allen Repo-Migrationen (danach gelöscht); Vercel Blob war Attrappe, Stichtag-Pfad nicht geprüft.
 > - **Export nach Kündigung:** Lesen/Export gebaut; `audit_log` fehlt im Export, Zugriff erst nach dem Tageslauf (bis 24 h).
 > - **1.7 (StB-Allowlist)** wird durch R7 (`company_members.rolle = 'stb_lesen'`) abgelöst.
 > - **3. AV-Verträge:** Supabase- und Vercel-DPA am 2026-10-28 geprüft (automatisch wirksam). Whop-Antwort vom 2026-10-27 liegt per Mail vor (*Seller Data Sharing Addendum*, Independent Controllers, EU-SCCs Modul 1, kein DPF — im Anwaltspaket `Frage 20` nachgetragen). Offen bleiben Upstash (Prüfung), Celonis-Subprozessoren und die Anwalt-Freigabe für R8.

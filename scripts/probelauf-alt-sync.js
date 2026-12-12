@@ -2,7 +2,7 @@
 // Supabase-Preview-Branch. Nur erfundene Daten.
 //
 //   $env:SUPABASE_URL = 'https://<branch-ref>.supabase.co'
-//   node scripts/probelauf-alt-sync.js      (fragt verdeckt nach dem service_role-Key des Branches)
+//   node scripts/probelauf-alt-sync.js      (fragt verdeckt nach dem service_role-Key; oder --zwischenablage)
 //
 // Voraussetzung: auf dem Branch laufen Basis-Migrationen (sync, storage, ...) und das Prod-Delta.
 'use strict';
@@ -21,7 +21,23 @@ function frage() {
     });
 }
 
+// Key aus der Zwischenablage (Windows); danach wird sie geleert. Nur ein service_role-Key genau
+// dieses Branches wird angenommen, der Wert wird nie ausgegeben.
+function ausZwischenablage() {
+    var cp = require('child_process');
+    var k = cp.execSync('powershell -NoProfile -Command Get-Clipboard', { encoding: 'utf8' }).trim();
+    var p = {};
+    try { p = JSON.parse(Buffer.from(k.split('.')[1], 'base64url').toString('utf8')); } catch (e) {}
+    if (p.role !== 'service_role' || url.indexOf('//' + p.ref + '.') === -1) {
+        console.log('In der Zwischenablage liegt nicht der service_role-Key dieses Branches. Bitte neu kopieren.');
+        process.exit(1);
+    }
+    cp.execSync('powershell -NoProfile -Command "Set-Clipboard -Value $null"');
+    return k;
+}
+
 (async function () {
+if (!key && process.argv.indexOf('--zwischenablage') !== -1) key = ausZwischenablage();
 if (!key) key = await frage();
 if (!key) { console.log('Kein Key eingegeben.'); process.exit(1); }
 process.env.SUPABASE_SERVICE_ROLE_KEY = key;

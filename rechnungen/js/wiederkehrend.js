@@ -80,6 +80,8 @@ var Wiederkehrend = (function () {
 
     // ── Create rule from invoice ────────────────────────────────────────
     function createRuleFromInvoice(inv, interval, startDate, endDate) {
+        // Beleg zu einem gebuchten Verkauf: keine Dauerregel (wuerde wiederholt Umsatz erzeugen).
+        if (!inv || inv.ausVerkaufIds) return null;
         return {
             id:          Store.generateId(),
             invoiceTemplateId: inv.id,  // base invoice to copy from
@@ -324,8 +326,9 @@ var Wiederkehrend = (function () {
         var customerMap = {};
         customers.forEach(function (c) { customerMap[c.id] = c; });
 
-        // Filter: only non-storniert invoices
-        var validInvoices = invoices.filter(function (i) { return i.typ === 'rechnung' && i.status !== 'storniert'; });
+        // Filter: nur nicht-storniert; Belege zu einem Verkauf (ausVerkaufIds) sind nur Dokumente
+        // und duerfen keine Regel erzeugen (sonst entstuenden wiederholt Umsaetze).
+        var validInvoices = invoices.filter(function (i) { return i.typ === 'rechnung' && i.status !== 'storniert' && !i.ausVerkaufIds; });
 
         var invOptions = validInvoices.map(function (i) {
             var kunde = customerMap[i.kundeId];
@@ -380,6 +383,7 @@ var Wiederkehrend = (function () {
             if (!inv) return;
 
             var rule = createRuleFromInvoice(inv, interval, startDate, endDate || null);
+            if (!rule) { Utils.showToast('Diese Rechnung gehört zu einem Verkauf und kann nicht wiederholt werden.', 'warning'); return; }
             saveRule(rule);
             Utils.showToast('Wiederkehrende Rechnung gespeichert!', 'success');
             RechApp.closeModal();
@@ -391,6 +395,7 @@ var Wiederkehrend = (function () {
     // erster Lauf = naechster Termin nach dem Rechnungsdatum (die Rechnung selbst ist schon die erste).
     function regelAnlegen(inv, interval) {
         var rule = createRuleFromInvoice(inv, interval, addInterval(inv.datum || Utils.todayISO(), interval), null);
+        if (!rule) return null;
         saveRule(rule);
         return rule;
     }

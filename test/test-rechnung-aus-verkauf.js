@@ -176,6 +176,35 @@ async function durchlauf(o) {
         assert.ok(m.indexOf('mailto:a%40b.de?subject=') === 0 && m.indexOf('A%20%26%20B') > 0);
     });
 
+    await check('Regel: Beleg zu Verkauf wird abgelehnt, normale Rechnung nicht', () => {
+        const regeln = [];
+        const Store = { generateId: () => 'r-' + regeln.length, getRechRecurringRules: () => regeln,
+            saveRechRecurringRules: r => { const kopie = r.slice(); regeln.length = 0; kopie.forEach(x => regeln.push(x)); } };
+        const wk = ladeModule(['rechnungen/js/wiederkehrend.js'], { Store, Utils: { todayISO: () => '2026-12-12', showToast() {} } }).Wiederkehrend;
+        const verkauf = { id: 'b1', typ: 'rechnung', kundeId: 'de', positionen: [], ausVerkaufIds: ['s1'], datum: '2026-03-01' };
+        assert.strictEqual(wk.regelAnlegen(verkauf, 'monatlich'), null);
+        assert.strictEqual(regeln.length, 0, 'keine Regel gespeichert');
+        assert.ok(wk.regelAnlegen(Object.assign({}, verkauf, { id: 'b2', ausVerkaufIds: undefined }), 'monatlich'));
+        assert.strictEqual(regeln.length, 1);
+    });
+    await check('Regel-Vorlagenauswahl filtert Belege zu Verkauf aus', () => {
+        const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'rechnungen/js/wiederkehrend.js'), 'utf8');
+        assert.ok(/var validInvoices = invoices\.filter\([^\n]*!i\.ausVerkaufIds/.test(src));
+    });
+    await check('Steuerberater-Belegliste: Verkaufsbeleg gekennzeichnet, Summen unveraendert', () => {
+        const st = ladeModule(['js/steuerberater.js'], { Utils: { escapeHtml: s => String(s == null ? '' : s), showToast() {} }, Store: {} }).Steuerberater;
+        const normal = { nummer: 'RE-1', datum: '2026-02-01', kundeId: 'de', status: 'bezahlt', positionen: [{ menge: 1, einzelpreis: 100 }] };
+        const verkauf = Object.assign({}, normal, { nummer: 'RE-2', ausVerkaufIds: ['s1'] });
+        const html = st._buildInvoicesSection([normal, verkauf], { de: { firma: 'Kunde' } });
+        const marke = 'Beleg zu Verkauf, in EÜR nicht zusätzlich zählen';
+        assert.strictEqual(html.split(marke).length - 1, 1, 'genau eine Markierung');
+        const zeilen = html.split('<tr>');
+        assert.ok(zeilen.find(z => z.indexOf('RE-2') >= 0).indexOf(marke) >= 0, 'Markierung bei RE-2');
+        assert.ok(zeilen.find(z => z.indexOf('RE-1') >= 0).indexOf(marke) < 0, 'keine Markierung bei RE-1');
+        assert.ok(/Rechnungen \(2\)/.test(html));
+        assert.strictEqual((html.match(/100,00/g) || []).length, 2, 'Netto-Werte unveraendert');
+    });
+
     console.log(pass + '/' + total);
     process.exit(pass === total ? 0 : 1);
 })().catch(err => { console.error(err); process.exit(1); });

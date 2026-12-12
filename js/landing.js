@@ -17,6 +17,10 @@
         month: { price: '15', note: '15 € monatlich abgerechnet', renewal: 'Ohne Kündigung vor Ende der Testphase folgen 15 € monatlich (Endpreis, keine USt nach § 19 UStG). Danach läuft das Abo automatisch monatlich weiter und ist jederzeit zum Monatsende kündbar.', url: 'https://whop.com/checkout/plan_iR6YIKLcychSZ' },
         year: { price: '11,25', note: '135 € jährlich abgerechnet', renewal: 'Ohne Kündigung vor Ende der Testphase folgen 135 € jährlich (Endpreis, keine USt nach § 19 UStG). Das Abo verlängert sich automatisch um ein Jahr.', url: 'https://whop.com/checkout/plan_CKs4MKzXmOz1E' }
     };
+    // Bio-Links je Kanal (?k=ig, ?k=tt): eigener Whop-Plan, damit Whop die Herkunft zaehlt.
+    // Nur aus der URL gelesen, nichts wird gespeichert. Jahresabo hat keine Kanal-Links.
+    var kanal = /[?&]k=(ig|tt)(&|$)/.exec((window.location && window.location.search) || '');
+    if (kanal) plans.month.url = 'https://whop.com/checkout/' + { ig: 'plan_frrwppY9QxwDd', tt: 'plan_kznHnpQ2Sx6Ym' }[kanal[1]];
 
     function setMenu(open) {
         menu.setAttribute('aria-expanded', String(open));

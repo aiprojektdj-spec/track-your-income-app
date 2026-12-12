@@ -335,7 +335,7 @@ const Schweiz = {
 
         // Bezahlte Rechnungen die noch nicht als Verkauf gesynct sind
         const syncedIds = new Set(Store.getSales(true).filter(s => s._invoiceId).map(s => s._invoiceId));
-        const unsyncedInv = (Store.getRechInvoices ? Store.getRechInvoices() : []).filter(inv => {
+        const unsyncedInv = (Store.getRechInvoices ? Store.getRechInvoices() : []).filter(i => !i.ausVerkaufIds).filter(inv => {
             if (inv.status !== 'bezahlt' || inv._storniert) return false;
             if (syncedIds.has(inv.id)) return false;
             return Utils.isInPeriod(inv.bezahltAm || inv.datum, start, end);

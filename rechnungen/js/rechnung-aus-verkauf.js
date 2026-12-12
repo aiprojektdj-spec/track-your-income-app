@@ -1,9 +1,9 @@
 // ============================================
 // RechAusVerkauf — Rechnung aus gebuchtem Verkauf oder Lagerartikel
 //
-// Die Einnahme steht schon (Verkauf). Der Beleg traegt verkaufIds; beim Fertigstellen wird er direkt
-// "bezahlt" und der Verkauf bekommt _invoiceId + _verknuepft: dadurch zaehlen EUeR/USt ihn weiter
-// genau einmal, und Store.createSaleFromInvoice bucht fuer diesen Beleg nichts mehr.
+// Die Einnahme steht schon (Verkauf). Der Verkauf bleibt die einzige Buchung und Steuerquelle; die
+// Rechnung ist nur das Dokument. Der Bezug steht allein am Beleg (ausVerkaufIds): an Verkauf und Lager
+// wird nichts geschrieben. Alle Auswertungen lassen Belege mit ausVerkaufIds aus.
 // Ausloeser: jedes Element mit data-rechnung-aus="verkauf|lager" (data-id) oder "lager-auswahl".
 // ============================================
 var RechAusVerkauf = (function () {
@@ -20,18 +20,51 @@ var RechAusVerkauf = (function () {
         });
     }
 
+    function warenZu(sale) {
+        var alleWaren = Store.getPurchases(true);
+        return einkaufIds(sale).map(function (id) { return alleWaren.find(function (p) { return p.id === id; }); }).filter(Boolean);
+    }
+    function klein(sale) {
+        var e = Store.getSettings();
+        return (typeof SteuerStatus !== 'undefined' ? SteuerStatus.fuerVorgang(sale, e) : (sale.ustBehandlung || e.ustMode)) === 'klein';
+    }
+    // Wie der Verkauf besteuert ist; { fehler } wenn daraus kein eindeutig richtiger Beleg wird
+    function behandlung(sale) {
+        var b = { klein: klein(sale), diff: false, ausfuhr: false };
+        if (b.klein) return b;
+        var waren = warenZu(sale);
+        var diff = waren.filter(function (p) { return p.differenzbesteuert; }).length;
+        if (diff && diff !== waren.length) return { fehler: 'Differenz- und regelbesteuerte Artikel in einem Paket: bitte die Rechnung von Hand erstellen.' };
+        b.diff = !!diff;
+        var land = sale.land;
+        if (!land || land === 'DE') return b;
+        if (Utils.istDrittland(land)) {
+            b.ausfuhr = !!sale.ausfuhrnachweis; // ohne Nachweis deutsche Steuer wie in der Voranmeldung
+            if (b.ausfuhr && b.diff) return { fehler: 'Ausfuhr mit Differenzbesteuerung: bitte die Rechnung von Hand erstellen.' };
+            return b;
+        }
+        if (typeof OSS === 'undefined' || !OSS._ueberSchwelleIds) return { fehler: 'Verkauf ins EU-Ausland: Die OSS-Schwelle kann hier nicht geprüft werden. Bitte die Rechnung in der Haupt-App erstellen.' };
+        if (OSS._ueberSchwelleIds(parseInt(String(sale.datum).slice(0, 4), 10)).has(sale.id)) {
+            return { fehler: 'OSS-Verkauf (Steuersatz des Ziellandes): bitte die Rechnung von Hand erstellen.' };
+        }
+        return b;
+    }
+
     // Warum darf zu diesem Verkauf keine (weitere) Rechnung entstehen? null = frei
     function sperrgrund(sale, ausserId) {
         if (!aktiv(sale)) return 'Der Verkauf ist storniert.';
+        if (sale._invoiceId) return 'Dieser Verkauf stammt aus einer Rechnung.';
         if (sale._typ === 'gutschrift' || !((parseFloat(sale.verkaufspreis) || 0) > 0)) return 'Zu diesem Eintrag kann keine Rechnung erstellt werden.';
+        if ((Store.getRetouren ? Store.getRetouren() : []).some(function (r) { return r.saleId === sale.id; })) {
+            return 'Zu diesem Verkauf gibt es eine Retoure oder Erstattung.';
+        }
+        var waren = einkaufIds(sale);
         var beleg = offeneBelege(ausserId).find(function (d) {
-            return d.id === sale._invoiceId || (d.verkaufIds || []).indexOf(sale.id) >= 0;
+            return (d.ausVerkaufIds || []).indexOf(sale.id) >= 0
+                || (d.positionen || []).some(function (p) { return p.lagerArtikelId && waren.indexOf(p.lagerArtikelId) >= 0; });
         });
         if (beleg) return 'Zu diesem Verkauf gibt es schon ' + name(beleg) + '.';
-        if (sale._invoiceId && sale._invoiceId !== ausserId && !alle().some(function (d) { return d.id === sale._invoiceId; })) {
-            return 'Dieser Verkauf stammt aus einer Rechnung.';
-        }
-        return null;
+        return behandlung(sale).fehler || null;
     }
 
     function kundeZu(sale) {
@@ -43,49 +76,56 @@ var RechAusVerkauf = (function () {
         return k ? k.id : '';
     }
 
-    // Positionen mit dem gebuchten Bruttobetrag (je Steuersatz); null = nicht automatisch moeglich
-    function positionenAus(sale, klein) {
-        var teile = [sale.marke, sale.artikeltyp, sale.beschreibung, sale.groesse ? '(Gr. ' + sale.groesse + ')' : '']
-            .filter(function (v) { return v && v !== 'Rechnung'; });
+    // Positionen mit dem gebuchten Bruttobetrag (je Steuersatz)
+    function positionenAus(sale, b) {
+        var teile = [sale.marke, sale.artikeltyp, sale.beschreibung, sale.groesse ? '(Gr. ' + sale.groesse + ')' : ''].filter(Boolean);
         var basis = { beschreibung: teile.join(' ') || 'Verkauf', menge: 1, einheit: 'Stück', lagerArtikelId: null };
-        var waren = einkaufIds(sale).map(function (id) {
-            return Store.getPurchases(true).find(function (p) { return p.id === id; });
-        }).filter(Boolean);
-        var diff = klein ? 0 : waren.filter(function (p) { return p.differenzbesteuert; }).length;
-        if (diff && diff !== waren.length) return null;
+        var ware = warenZu(sale)[0] || {};
         return Store.salePerRate(sale, 19).map(function (r) {
             var brutto = RechnungSummen.r2(r.brutto);
-            if (diff) return Object.assign({}, basis, { einzelpreis: brutto, mwstSatz: null, differenzbesteuert: true, warenart: waren[0].warenart || 'gebraucht' });
-            var satz = klein ? 0 : r.satz;
+            if (b.diff) return Object.assign({}, basis, { einzelpreis: brutto, mwstSatz: null, differenzbesteuert: true, warenart: ware.warenart || 'gebraucht' });
+            var satz = b.klein || b.ausfuhr ? 0 : r.satz;
             return Object.assign({}, basis, { einzelpreis: RechnungSummen.r2(brutto / (1 + satz / 100)), mwstSatz: satz });
         });
     }
 
+    function gleich(a, b) { return a.klein === b.klein && a.diff === b.diff && a.ausfuhr === b.ausfuhr; }
+
+    // Liefer-/Leistungszeitpunkt = Verkaufsdatum (bei mehreren Verkaeufen der Zeitraum)
+    function leistung(sales) {
+        var tage = sales.map(function (s) { return s.datum; }).sort();
+        var von = tage[0], bis = tage[tage.length - 1];
+        return von === bis
+            ? { datumsOption: 'lieferdatum', lieferdatum: von, lieferVon: '', lieferBis: '' }
+            : { datumsOption: 'lieferzeitraum', lieferdatum: '', lieferVon: von, lieferBis: bis };
+    }
+
     function ausVerkaeufen(sales) {
-        var klein = istKlein(), positionen = [];
+        var positionen = [], erste = null;
         for (var i = 0; i < sales.length; i++) {
             var grund = sperrgrund(sales[i], '');
             if (grund) return nein(grund);
-            var p = positionenAus(sales[i], klein);
-            if (!p) return nein('Differenz- und regelbesteuerte Artikel in einem Paket: bitte die Rechnung von Hand erstellen.');
-            positionen = positionen.concat(p);
+            var b = behandlung(sales[i]);
+            if (erste && !gleich(erste, b)) return nein('Die Verkäufe sind unterschiedlich besteuert. Bitte getrennte Rechnungen erstellen.');
+            erste = b;
+            positionen = positionen.concat(positionenAus(sales[i], b));
         }
         var kunden = sales.map(kundeZu);
-        return RechFormular.speichereEntwurf({
+        return RechFormular.speichereEntwurf(Object.assign({
             typ: 'rechnung',
             kundeId: kunden.every(function (k) { return k === kunden[0]; }) ? kunden[0] : '',
-            verkaufIds: sales.map(function (s) { return s.id; }),
+            ausVerkaufIds: sales.map(function (s) { return s.id; }),
+            isKlein: erste.klein,
             positionen: positionen,
             datum: heute(),
-            datumsOption: 'lieferdatum',
-            lieferdatum: sales.map(function (s) { return s.datum; }).sort().pop(),
+            steuerbefreiung: erste.ausfuhr ? 'Steuerfreie Ausfuhrlieferung (§ 4 Nr. 1a, § 6 UStG)' : undefined,
             zahlungsbedingungen: 'Der Betrag wurde bereits bezahlt.',
             verkaufsplattform: sales[0].verkaufsplattform || ''
-        });
+        }, leistung(sales)));
     }
 
     function ausLager(artikel) {
-        var klein = istKlein();
+        var kleinHeute = istKlein();
         var belegt = artikel.map(function (a) {
             return offeneBelege('').find(function (d) { return (d.positionen || []).some(function (p) { return p.lagerArtikelId === a.id; }); });
         }).filter(Boolean)[0];
@@ -94,8 +134,8 @@ var RechAusVerkauf = (function () {
             typ: 'rechnung', kundeId: '', datum: heute(),
             positionen: artikel.map(function (a) {
                 var text = [a.artikelNr ? '[' + a.artikelNr + ']' : '', a.marke, a.artikeltyp, a.beschreibung, a.groesse ? '(Gr. ' + a.groesse + ')' : ''].filter(Boolean).join(' ');
-                var p = { beschreibung: text || 'Artikel', menge: 1, einheit: 'Stück', einzelpreis: '', lagerArtikelId: a.id, mwstSatz: klein ? 0 : 19 };
-                if (a.differenzbesteuert && !klein) { p.differenzbesteuert = true; p.mwstSatz = null; p.warenart = a.warenart || 'gebraucht'; }
+                var p = { beschreibung: text || 'Artikel', menge: 1, einheit: 'Stück', einzelpreis: '', lagerArtikelId: a.id, mwstSatz: kleinHeute ? 0 : 19 };
+                if (a.differenzbesteuert && !kleinHeute) { p.differenzbesteuert = true; p.mwstSatz = null; p.warenart = a.warenart || 'gebraucht'; }
                 return p;
             })
         });
@@ -129,59 +169,52 @@ var RechAusVerkauf = (function () {
 
     function verkaeufeVon(dok) {
         var sales = Store.getSales(true);
-        return (dok.verkaufIds || []).map(function (id) { return sales.find(function (s) { return s.id === id; }); });
+        return (dok.ausVerkaufIds || []).map(function (id) { return sales.find(function (s) { return s.id === id; }); });
+    }
+    function kleinBei(dok) {
+        var s = verkaeufeVon(dok).filter(Boolean)[0];
+        return s ? klein(s) : !!dok.isKlein;
     }
 
-    // Vor dem Nummernzug (RechFormular): null = in Ordnung, sonst Fehlertext
-    function pruefeVerknuepfung(dok, klein) {
-        var sales = verkaeufeVon(dok);
+    // Vor dem Nummernzug (RechFormular): Der Beleg muss den Verkauf spiegeln. null = in Ordnung
+    function pruefeVerknuepfung(dok) {
+        if (dok.typ !== 'rechnung') return 'Zu einem Verkauf kann nur eine Rechnung erstellt werden.';
+        var sales = verkaeufeVon(dok), erste = null;
         for (var i = 0; i < sales.length; i++) {
             var grund = sales[i] ? sperrgrund(sales[i], dok.id) : 'Der zugehörige Verkauf wurde gelöscht.';
             if (grund) return grund;
+            var b = behandlung(sales[i]);
+            if (erste && !gleich(erste, b)) return 'Die Verkäufe sind unterschiedlich besteuert.';
+            erste = b;
         }
-        var summen = RechnungSummen.berechne(dok.positionen, klein);
-        var ohneSatz = klein || (dok.positionen || []).some(function (p) { return p.differenzbesteuert; });
-        var soll = {}, ist = ohneSatz ? { alle: summen.brutto } : summen.bruttoJeSatz;
+        var soll = leistung(sales);
+        if (['datumsOption', 'lieferdatum', 'lieferVon', 'lieferBis'].some(function (k) { return (dok[k] || '') !== soll[k]; })) {
+            return 'Das Liefer-/Leistungsdatum muss das Verkaufsdatum sein.';
+        }
+        var pos = dok.positionen || [];
+        if (pos.some(function (p) { return p.lagerArtikelId; })) return 'Zusätzliche Lagerartikel gehören auf eine eigene Rechnung.';
+        if (pos.some(function (p) { return !!p.differenzbesteuert !== erste.diff; })) return 'Die Besteuerung der Positionen weicht vom Verkauf ab (§ 25a).';
+        if (erste.ausfuhr) {
+            var kunde = Store.getRechCustomers().find(function (c) { return c.id === dok.kundeId; }) || {};
+            if (!Utils.istDrittland(kunde.land)) return 'Ausfuhr: Der Kunde braucht eine Anschrift außerhalb der EU.';
+        }
+        var summen = RechnungSummen.berechne(pos, erste.klein);
+        var ohneSatz = erste.klein || erste.diff;
+        var erwartet = {}, ist = ohneSatz ? { alle: summen.brutto } : summen.bruttoJeSatz;
         sales.forEach(function (s) {
             Store.salePerRate(s, 19).forEach(function (r) {
-                var k = ohneSatz ? 'alle' : r.satz;
-                soll[k] = (soll[k] || 0) + r.brutto;
+                var k = ohneSatz ? 'alle' : (erste.ausfuhr ? 0 : r.satz);
+                erwartet[k] = (erwartet[k] || 0) + r.brutto;
             });
         });
         // Rundung: netto/brutto trifft nicht jeden Centbetrag
         var spiel = 0.01 * sales.length + 0.001;
-        var passt = Object.keys(Object.assign({}, soll, ist)).every(function (k) { return Math.abs((soll[k] || 0) - (ist[k] || 0)) <= spiel; });
+        var passt = Object.keys(Object.assign({}, erwartet, ist)).every(function (k) { return Math.abs((erwartet[k] || 0) - (ist[k] || 0)) <= spiel; });
         return passt ? null : 'Betrag oder Steuersatz weichen vom gebuchten Verkauf ab. Die Rechnung muss zum Verkauf passen.';
     }
 
     function zahlDatum(dok) {
         return verkaeufeVon(dok).filter(Boolean).map(function (s) { return s.datum; }).sort().pop() || heute();
-    }
-
-    // Nach dem Fertigstellen: Verkauf an den Beleg haengen. Betrag und Datum bleiben unangetastet.
-    function verknuepfe(dok) {
-        var ids = dok.verkaufIds || [];
-        var sales = Store.getAllSalesRaw();
-        sales.forEach(function (s) {
-            if (ids.indexOf(s.id) < 0) return;
-            var alt = Object.assign({}, s);
-            s._invoiceId = dok.id;
-            s._verknuepft = true;
-            Store._stampRecord(s);
-            Store._addAuditEntry('bearbeitet', 'verkauf', s.id, alt, s, 'Mit Rechnung ' + (dok.nummer || '') + ' verknüpft');
-        });
-        Store.set('sales', sales);
-    }
-
-    function verknuepfte(invoiceId) {
-        return Store.getSales(true).filter(function (s) { return s._invoiceId === invoiceId && s._verknuepft && !s.storniert; });
-    }
-    function istVerknuepft(invoiceId) { return verknuepfte(invoiceId).length > 0; }
-
-    // "Bezahlt" bei verknuepftem Beleg: nur Status, keine Buchung
-    function bezahltSetzen(inv) {
-        var datum = verknuepfte(inv.id).map(function (s) { return s.datum; }).sort().pop();
-        return !!Store.saveRechInvoice(Object.assign({}, inv, { status: 'bezahlt', bezahltAm: datum || heute() }));
     }
 
     // ---- Oberflaeche ----
@@ -216,7 +249,6 @@ var RechAusVerkauf = (function () {
     }
     if (typeof document !== 'undefined' && document.addEventListener) document.addEventListener('click', klick);
 
-    return { entwurfAus: entwurfAus, pruefeVerknuepfung: pruefeVerknuepfung, zahlDatum: zahlDatum, verknuepfe: verknuepfe,
-        istVerknuepft: istVerknuepft, bezahltSetzen: bezahltSetzen };
+    return { entwurfAus: entwurfAus, pruefeVerknuepfung: pruefeVerknuepfung, zahlDatum: zahlDatum, kleinBei: kleinBei };
 })();
 if (typeof window !== 'undefined') window.RechAusVerkauf = RechAusVerkauf;

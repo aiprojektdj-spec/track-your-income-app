@@ -329,7 +329,7 @@ var BankImport = (function () {
     }
 
     function openInvoices() {
-        var all = Store.getRechInvoices ? Store.getRechInvoices() : [];
+        var all = (Store.getRechInvoices ? Store.getRechInvoices() : []).filter(function (i) { return !i.ausVerkaufIds; });
         return all.filter(function (inv) {
             return inv.typ === 'rechnung' && !inv._storniert &&
                    ['offen', 'versendet', 'ueberfaellig'].indexOf(inv.status) !== -1;

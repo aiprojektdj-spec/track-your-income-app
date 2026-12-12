@@ -1,111 +1,180 @@
-// Rechnung aus Verkauf/Lager (Task 7): keine zweite Einnahme, keine zweite Rechnung,
-// "versendet" und "bezahlt" ruecknehmbar. Gegen die echte Store-Logik.
+// Rechnung aus Verkauf/Lager (Task 7): Der Verkauf bleibt einzige Buchung und Steuerquelle, der Beleg ist
+// nur Dokument. EUeR, UVA (Soll/Ist) und DATEV muessen nach Fertigstellen und Storno IDENTISCH bleiben.
+// Gegen die echten Auswertungsfunktionen.
 'use strict';
+const assert = require('assert');
 const { ladeModule } = require('./_lade-module.js');
 
 let pass = 0, total = 0;
-function check(name, cond) { total++; if (cond) { pass++; console.log('✓ ' + name); } else console.error('✗ FAIL ' + name); }
-
-function neu() {
-    const ctx = ladeModule(['js/rechnung-summen.js', 'js/store.js', 'rechnungen/js/rechnung-pruefung.js',
-        'rechnungen/js/rechnung-formular.js', 'rechnungen/js/rechnung-teilen.js', 'rechnungen/js/rechnung-aus-verkauf.js'],
-        { Utils: { showToast() {}, escapeHtml: String } });
-    const S = ctx.Store;
-    const mem = {};
-    let nr = 0, id = 0;
-    // Speicher durch eine Map ersetzen, die Fachlogik bleibt die echte
-    Object.assign(S, {
-        get: k => mem[k] ? JSON.parse(mem[k]) : null,
-        set: (k, v) => { mem[k] = JSON.stringify(v); },
-        _rechGet: k => mem['r_' + k] ? JSON.parse(mem['r_' + k]) : null,
-        _rechSet: (k, v) => { mem['r_' + k] = JSON.stringify(v); },
-        _isReadonlyCompany: () => false,
-        generateId: () => 'id' + (++id),
-        _addAuditEntry() {}, _addTombstone() {}, _warnIfPeriodLocked() {}, _ustStempel() {},
-        getSettings: () => ({ ustMode: 'klein', firmenname: 'Muster' }),
-        getRechCustomers: () => [{ id: 'k1', firma: 'Kunde GmbH', strasse: 'Weg 1', plz: '12345', ort: 'Ort', email: 'a@b.de', land: 'DE' }],
-        getRechUnternehmen: () => ({ firmenname: 'Muster', adresse: 'S 1', plz: '1', ort: 'O', steuernummer: '1/2/3' }),
-        getRetouren: () => [],
-        getClosedYears: () => mem.closed ? [2020] : [],
-        getUstPerioden: () => [],
-        nextRechInvoiceNumber: async () => 'RE-' + (++nr)
-    });
-    ctx.mem = mem;
-    return ctx;
+async function check(name, fn) {
+    total++;
+    try { await fn(); pass++; console.log('✓ ' + name); }
+    catch (e) { console.error('✗ FAIL ' + name + '\n  ' + String(e && e.stack || e).split('\n').slice(0, 4).join('\n  ')); }
 }
-const einnahme = S => S.getSales().reduce((a, s) => a + s.verkaufspreis, 0);
-const dok = (S, id) => S._rechGet('dokumente').find(d => d.id === id);
 
-(async () => {
-    // --- aus bezahltem Verkauf ---
-    let c = neu(), S = c.Store, A = c.RechAusVerkauf;
-    const p1 = S.savePurchase({ datum: '2026-01-02', marke: 'A', einkaufspreis: 5, status: 'verfuegbar' });
-    const p2 = S.savePurchase({ datum: '2026-01-02', marke: 'B', einkaufspreis: 5, status: 'verfuegbar' });
-    const v1 = S.saveSale({ datum: '2026-03-01', marke: 'A', verkaufspreis: 20, purchaseId: p1.id, kaeufer: 'Kunde GmbH' });
-    const v2 = S.saveSale({ datum: '2026-03-02', marke: 'B', verkaufspreis: 30, purchaseId: p2.id, kaeufer: 'Kunde GmbH' });
-    const e = A.entwurfAus([p1.id, v2.id]);
-    check('Entwurf mit zwei Positionen aus Artikel und Verkauf', e.ok && e.dokument.positionen.length === 2 && e.dokument.verkaufIds.length === 2);
-    check('Kunde aus Kaeufer uebernommen', e.dokument.kundeId === 'k1');
-    check('zweite Rechnung abgelehnt (Entwurf)', !A.entwurfAus([v1.id]).ok);
+const DRITT = ['CH', 'US'];
+function welt(settings) {
+    const mem = {};
+    const localStorage = { getItem: k => k in mem ? mem[k] : null, setItem: (k, v) => { mem[k] = String(v); }, removeItem: k => { delete mem[k]; } };
+    const Utils = {
+        todayISO: () => '2026-12-12', isInPeriod: (x, s, e) => !!x && x >= s && x <= e, istDrittland: c => DRITT.indexOf(c) >= 0,
+        getMonthName: () => 'M', formatDate: x => x, formatCurrency: n => String(n), escapeHtml: s => String(s == null ? '' : s), showToast() {}
+    };
+    const c = ladeModule(['js/einkauf-ust.js', 'js/eigenbeleg-status.js', 'js/steuerstatus.js', 'js/rechnung-summen.js', 'js/store.js', 'js/steuer-berechnung.js',
+        'js/euer.js', 'js/ustvoranmeldung.js', 'js/datev.js', 'js/storno-vorgang.js', 'rechnungen/js/rechnung-pruefung.js', 'rechnungen/js/rechnung-formular.js',
+        'rechnungen/js/rechnung-teilen.js', 'rechnungen/js/rechnung-aus-verkauf.js'],
+        { localStorage, Utils, document: { getElementById: () => null, addEventListener() {} } });
+    const S = c.Store;
+    let nr = 0;
+    S.set('settings', Object.assign({ ustMode: 'regel', ustVersteuerungsart: 'soll', firmenname: 'Muster' }, settings));
+    S.getRechCustomers = () => [
+        { id: 'de', firma: 'Kunde', adresse: 'Weg 1', strasse: 'Weg 1', plz: '12345', ort: 'Ort', land: 'DE' },
+        { id: 'ch', firma: 'Kunde CH', adresse: 'Weg 1', strasse: 'Weg 1', plz: '8000', ort: 'Zuerich', land: 'CH' }];
+    S.getRechUnternehmen = () => ({ firmenname: 'Muster', adresse: 'S 1', plz: '1', ort: 'O', steuernummer: '1/2/3' });
+    S.nextRechInvoiceNumber = async () => 'RE-' + (++nr);
+    S.nextStornoNumber = async () => 'SR-' + (++nr);
+    return c;
+}
+
+// Alle Zahlen, die aus Belegen und Verkaeufen entstehen
+function auswertungen(c) {
+    const S = c.Store, alt = S.getSettings(), erg = {};
+    erg.euer = JSON.stringify(c.Euer._berechne(2026, 0, 'jahr'));
+    ['soll', 'ist'].forEach(art => {
+        S.set('settings', Object.assign({}, S.getSettings(), { ustVersteuerungsart: art }));
+        ['01-01:03-31', '04-01:12-31'].forEach(z => {
+            const [a, b] = z.split(':');
+            erg['uva ' + art + z] = JSON.stringify(c.UstVoranmeldung._calcPeriode('2026-' + a, '2026-' + b));
+        });
+        erg['datev ' + art] = c.DatevExport.buildCSV(2026, 'SKR03').split('\n').slice(1).join('\n');
+    });
+    S.set('settings', alt);
+    return erg;
+}
+function gleich(a, b, wann) { Object.keys(a).forEach(k => assert.strictEqual(b[k], a[k], wann + ': ' + k)); }
+const einnahmen = S => S.getSales().length;
+const dok = (S, id) => S.getRechInvoices().concat(S.getRechEntwuerfe()).find(d => d.id === id);
+
+// Verkauf anlegen, Rechnung erstellen, fertigstellen, stornieren; Auswertungen und Verkauf unveraendert
+async function durchlauf(o) {
+    const c = welt(o.settings), S = c.Store;
+    const p = S.savePurchase(Object.assign({ datum: '2026-01-02', marke: 'A', einkaufspreis: 50, status: 'verfuegbar' }, o.einkauf));
+    const v = S.saveSale(Object.assign({ datum: '2026-03-01', marke: 'A', verkaufspreis: 119, purchaseId: p.id }, o.verkauf));
+    if (o.danach) o.danach(c);
+    const vorher = auswertungen(c);
+    const verkauf = JSON.stringify(S.getAllSalesRaw()), waren = JSON.stringify(S.getAllPurchasesRaw());
+    const e = c.RechAusVerkauf.entwurfAus([v.id]);
+    assert.ok(e.ok, e.fehler);
+    c.RechFormular.speichereEntwurf(Object.assign({}, e.dokument, { kundeId: o.kunde || 'de' }));
     const f = await c.RechFormular.fertigstellen(e.dokument.id);
-    check('fertiggestellt und direkt bezahlt', f.ok && f.dokument.status === 'bezahlt' && f.dokument.bezahltAm === '2026-03-02');
-    check('keine zweite Einnahme nach Fertigstellen', S.getSales().length === 2 && einnahme(S) === 50);
+    assert.ok(f.ok, f.fehler);
+    assert.strictEqual(f.dokument.status, 'bezahlt');
+    gleich(vorher, auswertungen(c), 'nach Fertigstellen');
     S.autoSyncInvoices();
     S.createSaleFromInvoice(f.dokument, '', null, '5');
-    check('bezahlt/Sync erzeugen keine Buchung', S.getSales().length === 2 && S.getPurchases().length === 2);
-    check('zweite Rechnung abgelehnt (festgestellt)', !A.entwurfAus([p2.id]).ok);
+    assert.strictEqual(S.addRechTeilzahlung(f.dokument.id, 10, '2026-04-01'), null);
+    c.RechTeilen.alsVersendet(f.dokument.id);
+    gleich(vorher, auswertungen(c), 'nach Bezahlen/Sync/versendet');
+    assert.ok(!c.RechTeilen.bezahltZuruecknehmen(f.dokument.id).ok, 'bezahlt nicht ruecknehmbar');
+    assert.ok(!c.RechAusVerkauf.entwurfAus([p.id]).ok, 'zweite Rechnung abgelehnt');
+    const st = await c.StornoVorgang.ausfuehren({ invoiceId: f.dokument.id, grund: 'fehler' });
+    assert.ok(st.ok, st.fehler);
+    assert.ok(st.stornoDoc.ausVerkaufIds);
+    gleich(vorher, auswertungen(c), 'nach Storno');
+    assert.strictEqual(JSON.stringify(S.getAllSalesRaw()), verkauf, 'Verkauf nicht geschrieben');
+    assert.strictEqual(JSON.stringify(S.getAllPurchasesRaw()), waren, 'Lager nicht geschrieben');
+    assert.ok(c.RechAusVerkauf.entwurfAus([v.id]).ok, 'Storno gibt den Verkauf frei');
+    return { c, f };
+}
 
-    let r = c.RechTeilen.bezahltZuruecknehmen(f.dokument.id);
-    check('bezahlt ruecknehmbar, Verkauf bleibt', r.ok && dok(S, f.dokument.id).status === 'versendet' && einnahme(S) === 50);
-    S.addRechTeilzahlung(f.dokument.id, 10, '2026-04-01');
-    check('Teilzahlung bucht nichts', einnahme(S) === 50);
-    check('wieder bezahlt ohne Buchung', A.bezahltSetzen(dok(S, f.dokument.id)) && S.getSales().length === 2);
-
-    S.stornoRechInvoice(f.dokument.id, 'Test');
-    check('Storno gibt den Verkauf wieder frei', A.entwurfAus([v1.id]).ok);
-
-    // --- abweichender Betrag ---
-    c = neu(); S = c.Store;
-    const v = S.saveSale({ datum: '2026-03-01', marke: 'A', verkaufspreis: 20 });
-    const e2 = c.RechAusVerkauf.entwurfAus([v.id]).dokument;
-    c.RechFormular.speichereEntwurf({ id: e2.id, typ: 'rechnung', kundeId: 'k1', positionen: [Object.assign({}, e2.positionen[0], { einzelpreis: 25 })] });
-    const f2 = await c.RechFormular.fertigstellen(e2.id);
-    check('abweichender Betrag: abgelehnt ohne Nummer', !f2.ok && dok(S, e2.id).nummer === '');
-
-    // --- normale Rechnung aus Lager: versendet und bezahlt ruecknehmen ---
-    c = neu(); S = c.Store;
-    const a1 = S.savePurchase({ datum: '2026-01-02', marke: 'A', einkaufspreis: 5, status: 'verfuegbar' });
-    const a2 = S.savePurchase({ datum: '2026-01-02', marke: 'B', einkaufspreis: 5, status: 'verfuegbar' });
-    const e3 = c.RechAusVerkauf.entwurfAus([a1.id, a2.id]);
-    check('mehrere Artikel: mehrere Positionen', e3.ok && e3.dokument.positionen.length === 2);
-    check('Lager durch Entwurf nicht verkauft', S.getPurchases().every(p => p.status === 'verfuegbar'));
-    c.RechFormular.speichereEntwurf({ id: e3.dokument.id, typ: 'rechnung', kundeId: 'k1', datumsOption: 'nur_datum',
-        positionen: e3.dokument.positionen.map(p => Object.assign({}, p, { einzelpreis: 10 })) });
-    const f3 = await c.RechFormular.fertigstellen(e3.dokument.id);
-    const rid = f3.dokument && f3.dokument.id;
-    check('normale Rechnung bleibt offen', f3.ok && f3.dokument.status === 'offen');
-    check('versendet gesetzt', c.RechTeilen.alsVersendet(rid) && dok(S, rid).status === 'versendet');
-    check('versendet ruecknehmbar', c.RechTeilen.versendetZuruecknehmen(rid).ok && dok(S, rid).status === 'offen' && !dok(S, rid).versendet);
-
-    const bezahle = () => {
-        S.getPurchases().forEach(p => S.savePurchase(Object.assign(p, { status: 'verkauft' })));
-        S.saveRechInvoice(Object.assign(dok(S, rid), { status: 'bezahlt', bezahltAm: '2026-05-01' }));
-        S.createSaleFromInvoice(dok(S, rid), '', a1.id, null);
-    };
-    bezahle();
-    check('versendet bei bezahlt wird nicht gesetzt', !c.RechTeilen.alsVersendet(rid));
-    r = c.RechTeilen.bezahltZuruecknehmen(rid);
-    check('bezahlt ruecknehmbar: Einnahme storniert, nicht geloescht', r.ok && einnahme(S) === 0 && S.getAllSalesRaw().length === 1 && dok(S, rid).status === 'offen');
-    check('Artikel auf der Rechnung bleiben verkauft', S.getPurchases().every(p => p.status === 'verkauft'));
-    bezahle();
-    check('erneut bezahlt: genau eine Einnahme', einnahme(S) === 20);
-    c.mem.closed = '1';
-    const sales = S.getAllSalesRaw(); sales.forEach(s => { s.datum = '2020-05-01'; }); S.set('sales', sales);
-    check('festgeschriebene Periode: abgelehnt', !c.RechTeilen.bezahltZuruecknehmen(rid).ok && dok(S, rid).status === 'bezahlt' && einnahme(S) === 20);
-
-    c.RechFormularUi = { firmaDaten: () => ({ firmenname: 'A & B' }) };
-    const m = c.RechTeilen.mailLink({ typ: 'rechnung', nummer: 'RE-1', kundeId: 'k1' });
-    check('mailto kodiert', m.indexOf('mailto:a%40b.de?subject=') === 0 && m.indexOf('A%20%26%20B') > 0);
+(async () => {
+    await check('Regel 19 %: Auswertungen unveraendert', () => durchlauf({}));
+    await check('§25a: Position differenzbesteuert, Auswertungen unveraendert', async () => {
+        const { f } = await durchlauf({ einkauf: { differenzbesteuert: true, warenart: 'gebraucht' } });
+        assert.ok(f.dokument.positionen[0].differenzbesteuert);
+    });
+    await check('Ausfuhr: 0 %, Auswertungen unveraendert', async () => {
+        const { f } = await durchlauf({ verkauf: { land: 'CH', ausfuhrnachweis: true }, kunde: 'ch' });
+        assert.strictEqual(f.dokument.positionen[0].mwstSatz, 0);
+        assert.ok(/Ausfuhr/.test(f.dokument.steuerbefreiung));
+    });
+    await check('KU-Verkauf, spaeter Regelbesteuerung: Beleg ohne USt', async () => {
+        const { f } = await durchlauf({ settings: { ustMode: 'klein' }, danach: c => c.Store.set('settings', c.SteuerStatus.wechsel(c.Store.getSettings(), 'regel', '2026-06-01')) });
+        assert.strictEqual(f.dokument.isKlein, true);
+        assert.strictEqual(f.dokument.positionen[0].mwstSatz, 0);
+    });
+    await check('gesperrte Periode: Auswertungen unveraendert', () => durchlauf({
+        danach: c => { c.Store.getUstPerioden = () => [{ year: 2026, quartal: 0, eingereichtAm: '2026-04-05' }]; }
+    }));
+    await check('Server-Modus: Verkauf wird nicht geschrieben', async () => {
+        const c = welt(), S = c.Store;
+        const v = S.saveSale({ datum: '2026-03-01', verkaufspreis: 119 });
+        const geschrieben = [];
+        const set = S.set.bind(S);
+        S.set = (k, val) => { geschrieben.push(k); return set(k, val); };
+        const e = c.RechAusVerkauf.entwurfAus([v.id]);
+        c.RechFormular.speichereEntwurf(Object.assign({}, e.dokument, { kundeId: 'de' }));
+        assert.ok((await c.RechFormular.fertigstellen(e.dokument.id)).ok);
+        assert.strictEqual(geschrieben.filter(k => k === 'sales' || k === 'purchases').length, 0);
+    });
+    await check('Abweichungen und unklare Faelle abgelehnt', async () => {
+        const c = welt(), S = c.Store, A = c.RechAusVerkauf, F = c.RechFormular;
+        const v = S.saveSale({ datum: '2026-03-01', verkaufspreis: 119 });
+        const e = A.entwurfAus([v.id]).dokument;
+        for (const aenderung of [{ positionen: [Object.assign({}, e.positionen[0], { einzelpreis: 90 })] },
+            { lieferdatum: '2026-05-01' }, { typ: 'angebot' }, { typ: 'gutschrift' }]) {
+            F.speichereEntwurf(Object.assign({}, e, { kundeId: 'de' }, aenderung));
+            const r = await F.fertigstellen(e.id);
+            assert.ok(!r.ok, 'angenommen: ' + JSON.stringify(aenderung));
+            assert.strictEqual(dok(S, e.id).nummer, '');
+        }
+        const eu = S.saveSale({ datum: '2026-03-01', verkaufspreis: 119, land: 'FR' });
+        const x = A.entwurfAus([eu.id]); assert.ok(/EU-Ausland/.test(x.fehler), JSON.stringify(x));
+        const r = S.saveSale({ datum: '2026-03-01', verkaufspreis: 119 });
+        S.saveRetoure({ datum: '2026-04-01', saleId: r.id, erstattungBetrag: 10 });
+        assert.ok(/Retoure/.test(A.entwurfAus([r.id]).fehler));
+    });
+    await check('mehrere Artikel: mehrere Positionen; Lager erst beim Fertigstellen', async () => {
+        const c = welt(), S = c.Store;
+        const a1 = S.savePurchase({ datum: '2026-01-02', marke: 'A', einkaufspreis: 5, status: 'verfuegbar' });
+        const a2 = S.savePurchase({ datum: '2026-01-02', marke: 'B', einkaufspreis: 5, status: 'verfuegbar' });
+        const e = c.RechAusVerkauf.entwurfAus([a1.id, a2.id]);
+        assert.ok(e.ok && e.dokument.positionen.length === 2 && !e.dokument.ausVerkaufIds);
+        assert.ok(S.getPurchases().every(p => p.status === 'verfuegbar'));
+        const s1 = S.saveSale({ datum: '2026-03-01', verkaufspreis: 20 }), s2 = S.saveSale({ datum: '2026-03-05', verkaufspreis: 30 });
+        const m = c.RechAusVerkauf.entwurfAus([s1.id, s2.id]).dokument;
+        assert.ok(m.positionen.length === 2 && m.lieferVon === '2026-03-01' && m.lieferBis === '2026-03-05');
+    });
+    await check('normale Rechnung: versendet und bezahlt ruecknehmbar, festgeschrieben abgelehnt', async () => {
+        const c = welt({ ustMode: 'klein' }), S = c.Store;
+        const a = S.savePurchase({ datum: '2026-01-02', marke: 'A', einkaufspreis: 5, status: 'verfuegbar' });
+        const e = c.RechAusVerkauf.entwurfAus([a.id]).dokument;
+        c.RechFormular.speichereEntwurf({ id: e.id, typ: 'rechnung', kundeId: 'de', datumsOption: 'nur_datum', positionen: [Object.assign({}, e.positionen[0], { einzelpreis: 20 })] });
+        const rid = (await c.RechFormular.fertigstellen(e.id)).dokument.id;
+        assert.ok(c.RechTeilen.alsVersendet(rid));
+        assert.ok(c.RechTeilen.versendetZuruecknehmen(rid).ok && dok(S, rid).status === 'offen');
+        const bezahle = () => {
+            S.savePurchase(Object.assign(S.getPurchases()[0], { status: 'verkauft' }));
+            S.saveRechInvoice(Object.assign(dok(S, rid), { status: 'bezahlt', bezahltAm: '2026-05-01' }));
+            S.createSaleFromInvoice(dok(S, rid), '', a.id, null);
+        };
+        bezahle();
+        assert.ok(!c.RechTeilen.alsVersendet(rid));
+        assert.ok(c.RechTeilen.bezahltZuruecknehmen(rid).ok);
+        assert.ok(einnahmen(S) === 0 && S.getAllSalesRaw().length === 1 && dok(S, rid).status === 'offen');
+        assert.strictEqual(S.getPurchases()[0].status, 'verkauft');
+        bezahle();
+        assert.strictEqual(einnahmen(S), 1);
+        S.getClosedYears = () => [2026];
+        assert.ok(!c.RechTeilen.bezahltZuruecknehmen(rid).ok);
+    });
+    await check('mailto kodiert', () => {
+        const c = welt();
+        c.RechFormularUi = { firmaDaten: () => ({ firmenname: 'A & B' }) };
+        c.Store.getRechCustomers = () => [{ id: 'k', email: 'a@b.de' }];
+        const m = c.RechTeilen.mailLink({ typ: 'rechnung', nummer: 'RE-1', kundeId: 'k' });
+        assert.ok(m.indexOf('mailto:a%40b.de?subject=') === 0 && m.indexOf('A%20%26%20B') > 0);
+    });
 
     console.log(pass + '/' + total);
     process.exit(pass === total ? 0 : 1);

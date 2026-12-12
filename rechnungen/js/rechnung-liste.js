@@ -112,7 +112,7 @@ var RechListe = (function () {
             e.push('<span class="rl-gesperrt"><i class="ti ti-lock" aria-hidden="true"></i> Gestellt: nur per Storno korrigierbar (§14 UStG)</span>');
         }
         if (zahlbar) e.push(eintrag('bezahlt', id, 'Als bezahlt markieren'));
-        if (inv.status === 'bezahlt' && (inv.typ === 'rechnung' || inv.typ === 'gutschrift')) e.push(eintrag('bezahltZurueck', id, '„Bezahlt“ zurücknehmen'));
+        if (inv.status === 'bezahlt' && !inv.ausVerkaufIds && (inv.typ === 'rechnung' || inv.typ === 'gutschrift')) e.push(eintrag('bezahltZurueck', id, '„Bezahlt“ zurücknehmen'));
         if (inv.versendet && inv.status !== 'storniert') e.push(eintrag('versendetZurueck', id, '„Versendet“ zurücknehmen'));
         if (inv.typ === 'rechnung' && zahlbar) {
             e.push(eintrag('teilzahlung', id, 'Teilzahlung erfassen'));
@@ -120,7 +120,7 @@ var RechListe = (function () {
             e.push(eintrag('versenden', id, 'Versenden'));
         }
         if (inv.typ === 'angebot' && inv.status === 'offen' && !inv._convertedToInvoiceId) e.push(eintrag('umwandeln', id, 'In Rechnung umwandeln'));
-        if (inv.typ === 'rechnung' || inv.typ === 'angebot') e.push(eintrag('duplizieren', id, 'Duplizieren'));
+        if (!inv.ausVerkaufIds && (inv.typ === 'rechnung' || inv.typ === 'angebot')) e.push(eintrag('duplizieren', id, 'Duplizieren'));
         if (inv.typ === 'rechnung' || inv.typ === 'gutschrift') e.push(eintrag('xrechnung', id, 'XRechnung (XML) exportieren'));
         if (inv.typ !== 'stornorechnung' && inv.status !== 'storniert') {
             e.push(eintrag('storno', id, inv.typ === 'angebot' ? 'Zurückziehen' : 'Stornieren', 'rl-gefahr'));

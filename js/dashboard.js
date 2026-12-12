@@ -162,7 +162,7 @@ const Dashboard = {
         const expenses  = allExpenses.filter(e => Utils.isInPeriod(e.datum, startDate, endDate));
 
         // Rechnungen (aus Rechnungsbuch)
-        const allRechnungen   = Store.getRechInvoices ? Store.getRechInvoices() : [];
+        const allRechnungen   = (Store.getRechInvoices ? Store.getRechInvoices() : []).filter(i => !i.ausVerkaufIds);
         const settings        = Store.getSettings();
         const isKlein         = (settings.ustMode || 'klein') === 'klein';
 

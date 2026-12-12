@@ -178,7 +178,7 @@ var RechFormularUi = (function () {
     function $(id) { return document.getElementById(id); }
     function heute() { return Utils.todayISO(); }
     function einst() { return Store.getSettings(); }
-    function istKlein() { return einst().ustMode === 'klein'; }
+    function istKlein() { return z && z.festKlein !== undefined ? z.festKlein : einst().ustMode === 'klein'; }
     function kunden() { return Store.getRechCustomers().filter(function (c) { return !c.archiviert && !c.storniert; }); }
     function kundeVon(id) { return Store.getRechCustomers().find(function (c) { return c.id === id; }) || null; }
     function euListe() { return (typeof Vorsteuer !== 'undefined' && Vorsteuer.EU_LAENDER) ? Vorsteuer.EU_LAENDER : RechPruefung.EU_LAENDER; }
@@ -209,12 +209,15 @@ var RechFormularUi = (function () {
     function render(params) {
         params = params || {};
         ladeVorlage();
-        var klein = istKlein();
         var entwurf = params.entwurfId ? Store.getRechEntwuerfe().find(function (d) { return d.id === params.entwurfId; }) : null;
+        // Entwurf aus einem Verkauf: Steuerbehandlung des Verkaufs statt der heutigen Einstellung
+        var festKlein = entwurf && entwurf.ausVerkaufIds ? !!entwurf.isKlein : undefined;
+        var klein = festKlein !== undefined ? festKlein : einst().ustMode === 'klein';
         z = entwurf ? zustandAusEntwurf(entwurf, heute(), klein) : neuerZustand(params.typ || 'rechnung', heute(), klein);
         if (!entwurf && params.kundeId) z.kundeId = params.kundeId;
         if (!entwurf && Array.isArray(params.positionen) && params.positionen.length) z.positionen = params.positionen.map(function (p) { return Object.assign({}, p); });
         z.datumBestaetigt = '';
+        z.festKlein = festKlein;
         schritt = 1;
         beschaeftigt = false;
         var o = kontext();
@@ -589,7 +592,7 @@ var RechFormularUi = (function () {
                 if (!markiereLagerVerkauft(p.lagerArtikelId)) hinweise.push({ text: 'Ein Artikel aus dem Lager ist nicht mehr verfügbar. Bitte Lager prüfen.', typ: 'warning' });
             });
             var wk = '';
-            if (z.wiederholen && z.typ === 'rechnung' && !res.bereitsFertig && typeof Wiederkehrend !== 'undefined' && Wiederkehrend.regelAnlegen) {
+            if (z.wiederholen && z.typ === 'rechnung' && !res.bereitsFertig && !d.ausVerkaufIds && typeof Wiederkehrend !== 'undefined' && Wiederkehrend.regelAnlegen) {
                 try { Wiederkehrend.regelAnlegen(d, z.intervall); wk = ' Wiederholung eingerichtet.'; }
                 catch (e) { hinweise.push({ text: 'Wiederholung konnte nicht eingerichtet werden.', typ: 'error' }); }
             }

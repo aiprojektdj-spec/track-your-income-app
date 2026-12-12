@@ -2432,7 +2432,7 @@ const Store = {
         const idx = invoices.findIndex(i => i.id === invoiceId);
         if (idx < 0) return null;
         const inv = invoices[idx];
-        if (inv.status === 'bezahlt' || inv.status === 'storniert' || inv.status === 'entwurf') return null;
+        if (inv.status === 'bezahlt' || inv.status === 'storniert' || inv.status === 'entwurf' || inv.ausVerkaufIds) return null;
         const old = Object.assign({}, inv);
         if (!inv.teilzahlungen) inv.teilzahlungen = [];
         inv.teilzahlungen.push({ datum, betrag });
@@ -2554,6 +2554,7 @@ const Store = {
             versandDatum: null,
             createdAt: new Date().toISOString()
         };
+        if (orig.ausVerkaufIds) stornoDoc.ausVerkaufIds = orig.ausVerkaufIds.slice();
         if (opts.stornoModell === 2) {
             stornoDoc.stornoModell = 2;
             stornoDoc.originalStatus = old.status;
@@ -2697,9 +2698,11 @@ const Store = {
 
     createSaleFromInvoice(invoice, platform, purchaseId, manualEK, opts) {
         opts = opts || {};
-        // Rechnung aus einem gebuchten Verkauf: die Einnahme steht schon, nie ein zweites Mal buchen
-        const verknuepft = this.getSales(true).find(s => s._invoiceId === invoice.id && s._verknuepft && !s.storniert);
-        if (verknuepft) return verknuepft;
+        // Beleg zu einem bereits gebuchten Verkauf (ausVerkaufIds): er ist nur das Dokument, Buchung und
+        // Steuerquelle bleibt der Verkauf. Nie ein zweites Mal buchen.
+        if (invoice.ausVerkaufIds) {
+            return this.getSales(true).find(s => invoice.ausVerkaufIds.indexOf(s.id) >= 0) || { id: invoice.ausVerkaufIds[0] };
+        }
         const settings = this.getSettings();
         const isKlein = invoice.isKlein !== undefined ? invoice.isKlein
             : (typeof SteuerStatus !== 'undefined' ? SteuerStatus.modeAm(invoice.lieferdatum || invoice.datum, settings) === 'klein' : settings.ustMode === 'klein');
@@ -3185,7 +3188,7 @@ const Store = {
             // Restbetrag-Sale nie nachgeholt, sobald eine Rechnung mind. eine Teilzahlung hatte.
             const syncedIds = new Set(allSales.filter(s => s._invoiceId && !s._teilzahlung).map(s => s._invoiceId));
             invoices.forEach(inv => {
-                if (inv.status === 'bezahlt' && (inv.typ === 'rechnung' || inv.typ === 'gutschrift') && !inv._storniert && !syncedIds.has(inv.id)) {
+                if (inv.status === 'bezahlt' && (inv.typ === 'rechnung' || inv.typ === 'gutschrift') && !inv._storniert && !inv.ausVerkaufIds && !syncedIds.has(inv.id)) {
                     this.createSaleFromInvoice(inv, inv.verkaufsplattform || '', null, null);
                     syncedIds.add(inv.id); // doppelten sync verhindern
                 }

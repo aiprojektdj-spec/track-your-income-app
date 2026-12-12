@@ -67,6 +67,8 @@ var RechTeilen = (function () {
             oeffneMail(inv);
             Utils.showToast('PDF heruntergeladen. Bitte an die E-Mail anhängen.', 'success');
         }
+        // Am PC (oder wenn Teilen nicht erlaubt war) ist unbekannt, ob wirklich versendet wurde: nachfragen
+        if (!geteilt && !(kannVersendet(inv.id) && confirm('Die Rechnung als versendet markieren?'))) return;
         if (alsVersendet(inv.id)) {
             neuZeichnen();
             zeigeRueckgaengig(inv.id);
@@ -75,11 +77,15 @@ var RechTeilen = (function () {
 
     function nurLesen() { return !!(Store._isReadonlyCompany && Store._isReadonlyCompany()); }
 
-    // Nur festgestellte, unbezahlte Rechnungen/Gutschriften (Angebote waeren sonst nicht mehr umwandelbar)
-    function alsVersendet(id) {
+    // Nur festgestellte Rechnungen/Gutschriften, unbezahlt oder Beleg zu einem Verkauf (dort ist
+    // "versendet" nur ein Kennzeichen; Angebote waeren sonst nicht mehr umwandelbar)
+    function kannVersendet(id) {
         var inv = Store.getRechInvoices().find(function (i) { return i.id === id; });
-        if (!inv || inv.versendet || (inv.typ !== 'rechnung' && inv.typ !== 'gutschrift')) return false;
-        if (['offen', 'ueberfaellig'].indexOf(inv.status) < 0 || nurLesen()) return false;
+        if (!inv || inv.versendet || nurLesen() || (inv.typ !== 'rechnung' && inv.typ !== 'gutschrift')) return false;
+        return ['offen', 'ueberfaellig'].indexOf(inv.status) >= 0 || (inv.status === 'bezahlt' && !!inv.ausVerkaufIds);
+    }
+    function alsVersendet(id) {
+        if (!kannVersendet(id)) return false;
         Store.setVersandStatus(id);
         return true;
     }
@@ -89,15 +95,13 @@ var RechTeilen = (function () {
         return nurLesen() ? null : Store.getRechInvoices().find(function (i) { return i.id === id; });
     }
     // Liegt der Beleg (Rechnungs- oder Lieferdatum) in einer gemeldeten/abgeschlossenen Periode?
-    function festgeschrieben(inv) { return Store.isPeriodLocked(inv.datum) || Store.isPeriodLocked(inv.lieferdatum); }
+    function festgeschrieben(inv) { return [inv.datum, inv.lieferdatum, inv.lieferBis].some(function (d) { return Store.isPeriodLocked(d); }); }
     function versendetZuruecknehmen(id) {
         var alt = beleg(id);
         if (!alt || !alt.versendet || alt.status === 'storniert') return nein('„Versendet“ kann hier nicht zurückgenommen werden.');
-        if (festgeschrieben(alt)) return nein('Der Zeitraum ist festgeschrieben. Bitte nur per Storno korrigieren.');
+        if (!alt.ausVerkaufIds && festgeschrieben(alt)) return nein('Der Zeitraum ist festgeschrieben. Bitte nur per Storno korrigieren.');
         var inv = Object.assign({}, alt, { versendet: false, versandDatum: null });
-        // Beleg aus Verkauf bleibt "versendet": bei "offen" fiele der Umsatz aus der Soll-UVA,
-        // denn der verknuepfte Verkauf zaehlt dort nicht selbst
-        if (inv.status === 'versendet' && !RechAusVerkauf.istVerknuepft(id)) inv.status = 'offen';
+        if (inv.status === 'versendet') inv.status = 'offen';
         Store.setRechStatus(inv, '„Versendet“ zurückgenommen');
         return { ok: true, text: '„Versendet“ zurückgenommen.' };
     }
@@ -107,14 +111,9 @@ var RechTeilen = (function () {
     function bezahltZuruecknehmen(id) {
         var alt = beleg(id);
         if (!alt || alt.status !== 'bezahlt' || (alt.typ !== 'rechnung' && alt.typ !== 'gutschrift')) return nein('„Bezahlt“ kann hier nicht zurückgenommen werden.');
+        if (alt.ausVerkaufIds) return nein('Diese Rechnung gehört zu einem gebuchten Verkauf und ist damit bezahlt. Korrektur nur per Storno.');
         var inv = Object.assign({}, alt);
         delete inv.bezahltAm;
-
-        if (RechAusVerkauf.istVerknuepft(id)) {
-            inv.status = 'versendet';
-            Store.setRechStatus(inv, '„Bezahlt“ zurückgenommen (Verkauf bleibt gebucht)');
-            return { ok: true, text: '„Bezahlt“ zurückgenommen. Der zugehörige Verkauf bleibt als Einnahme gebucht.' };
-        }
 
         var sales = Store.getSales(true).filter(function (s) { return s._invoiceId === id && !s._teilzahlung && !s.storniert; });
         var ek = Store.getPurchases(true).filter(function (p) { return p._invoiceId === id && !p.storniert; });

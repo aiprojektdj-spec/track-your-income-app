@@ -12,7 +12,7 @@ Nichts davon ist live. Jeder Schritt an Prod, `master` oder Vercel braucht das O
 | B1 | Freigabe per ENV `SERVER_UMZUG_FREIGABE=1` | gebaut |
 | B2 | Nach Umzug `server_fuehrt=true` | gebaut |
 | B3 | Alter Sync-Push antwortet 409 | gebaut |
-| B4 | Stichtag `ALT_SYNC_STICHTAG`, Hinweis, Löschlauf | gebaut, Probelauf über den Endpunkt offen |
+| B4 | Stichtag `ALT_SYNC_STICHTAG`, Hinweis, Löschlauf | gebaut, Umzugs-Pfad probegelaufen |
 | B5 | Lesen + Export 30 Tage nach Kündigung | gebaut, s. „Grenzen“ |
 | B6 | R7 gemergt | erledigt |
 | B7 | R8 Rechtstexte + Anwalt | **offen** (Anfrage per Outlook läuft) |
@@ -27,9 +27,8 @@ Tageslauf den Nutzer in `loeschplan` eingetragen hat (bis zu 24 h). **Das Änder
 
 - [ ] Anwalt-Freigabe schriftlich (User)
 - [x] Whop-DPA liegt vor
-- [ ] Preview-Branch: `branch-setup.sql` (alle `supabase/migrations/*.sql` in Reihenfolge) im SQL
-      Editor, dann `node scripts/probelauf-alt-sync.js` mit URL und Service-Key des Branches,
-      danach Branch löschen (User + Session)
+- [x] Probelauf Alt-Sync-Löschung 2026-12-12: 6/6 über den Endpunkt, alle Migrationen liefen auf einem
+      frischen Branch durch (danach gelöscht). Vercel Blob war Attrappe, Stichtag-Pfad nicht geprüft.
 - [ ] `origin/master` erneut in `feat/r9-freigabe` mergen (15 Commits voraus), Tests 0 × FAIL
 - [ ] Browser-Test hinter dem Whop-Gate auf Preview (User loggt ein, Claude in Chrome)
 

@@ -2,15 +2,29 @@
 // Supabase-Preview-Branch. Nur erfundene Daten.
 //
 //   $env:SUPABASE_URL = 'https://<branch-ref>.supabase.co'
-//   $env:SUPABASE_SERVICE_ROLE_KEY = '<Service-Key des Branches, nie in Dateien oder Chat>'
-//   node scripts/probelauf-alt-sync.js
+//   node scripts/probelauf-alt-sync.js      (fragt verdeckt nach dem service_role-Key des Branches)
 //
 // Voraussetzung: auf dem Branch laufen Basis-Migrationen (sync, storage, ...) und das Prod-Delta.
 'use strict';
 
 var url = process.env.SUPABASE_URL || '', key = process.env.SUPABASE_SERVICE_ROLE_KEY || '';
-if (!url || !key) { console.log('SUPABASE_URL und SUPABASE_SERVICE_ROLE_KEY fehlen.'); process.exit(1); }
+if (!url) { console.log('SUPABASE_URL fehlt.'); process.exit(1); }
 if (url.indexOf('usrhhjwvoefjdgrwovkg') !== -1) { console.log('Abbruch: das ist die Produktion.'); process.exit(1); }
+
+// Key verdeckt abfragen, damit er weder in der Shell-Historie noch auf dem Schirm landet
+function frage() {
+    return new Promise(function (fertig) {
+        var rl = require('readline').createInterface({ input: process.stdin, output: process.stdout, terminal: true });
+        process.stdout.write('service_role-Key des Branches einfuegen, dann Enter: ');
+        rl._writeToOutput = function () {};
+        rl.question('', function (a) { rl.close(); process.stdout.write('\n'); fertig(a.trim()); });
+    });
+}
+
+(async function () {
+if (!key) key = await frage();
+if (!key) { console.log('Kein Key eingegeben.'); process.exit(1); }
+process.env.SUPABASE_SERVICE_ROLE_KEY = key;
 
 process.env.STORAGE_BACKEND = 'supabase';
 process.env.BLOB_BACKEND = 'supabase';
@@ -36,7 +50,6 @@ function lauf() {
 async function scopes() { return (await store.listScopesAlle(U)) || []; }
 async function offen() { return ((await db.rpc('sync_umgezogene_firmen', {})) || []).map(function (r) { return r.company_id; }); }
 
-(async function () {
     for (var s of ['__account', ALT, NEU]) {
         await store.claimScope(U, s, 20);
         await store.put(U, s, { version: 1, ct: 'probe' });

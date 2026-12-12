@@ -21,7 +21,7 @@ function frage() {
     });
 }
 
-// Key aus der Zwischenablage (Windows); danach wird sie geleert. Nur ein service_role-Key genau
+// Key aus der Zwischenablage (Windows); nach einem vollen Durchlauf wird sie geleert. Nur ein service_role-Key genau
 // dieses Branches wird angenommen, der Wert wird nie ausgegeben.
 function ausZwischenablage() {
     var cp = require('child_process');
@@ -32,7 +32,6 @@ function ausZwischenablage() {
         console.log('In der Zwischenablage liegt nicht der service_role-Key dieses Branches. Bitte neu kopieren.');
         process.exit(1);
     }
-    cp.execSync('powershell -NoProfile -Command "Set-Clipboard -Value $null"');
     return k;
 }
 
@@ -68,7 +67,7 @@ async function offen() { return ((await db.rpc('sync_umgezogene_firmen', {})) ||
 
     for (var s of ['__account', ALT, NEU]) {
         await store.claimScope(U, s, 20);
-        await store.put(U, s, { version: 1, ct: 'probe' });
+        await store._backends.supabase.put(U, s, { version: 1, ct: 'probe' });
     }
     var r = await fetch(url.replace(/\/+$/, '') + '/rest/v1/alt_sync_umzug', {
         method: 'POST',
@@ -89,5 +88,7 @@ async function offen() { return ((await db.rpc('sync_umgezogene_firmen', {})) ||
     check('Scharf: zweite Firma und Kontoliste bleiben', danach.indexOf(NEU) !== -1 && !!(await store.get(U, '__account')));
 
     console.log('\n' + ok + '/' + alle + ' bestanden. Danach Branch loeschen.');
-    process.exit(ok === alle ? 0 : 1);
-})().catch(function (e) { console.log('✗ Abbruch: ' + e.message); process.exit(1); });
+    if (ok === alle && process.argv.indexOf('--zwischenablage') !== -1)
+        require('child_process').execSync('powershell -NoProfile -Command "Set-Clipboard -Value $null"');
+    process.exitCode = ok === alle ? 0 : 1;
+})().catch(function (e) { console.log('✗ Abbruch: ' + e.message); process.exitCode = 1; });

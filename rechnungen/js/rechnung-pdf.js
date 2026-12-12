@@ -337,6 +337,12 @@ var RechPdf = (function () {
         if (zahlung.notizen) block('Hinweise', [zahlung.notizen]);
         block((layout.hinweise || []).length ? 'Steuerliche Hinweise' : '', (layout.hinweise || []).map(s));
 
+        // ---- Wasserzeichen (z. B. STORNIERT) auf JEDER Seite, ueber dem Inhalt ----
+        if (layout.wasserzeichen) {
+            var wz = c(layout.wasserzeichen);
+            pages.forEach(function (pg) { pg.ops.push({ k: 'wasser', s: wz, size: 72, breite: mess('b', 72)(wz) }); });
+        }
+
         // ---- Fusszeile + Seitenzahl auf JEDER Seite ----
         var total = pages.length;
         pages.forEach(function (pg, i) {
@@ -370,6 +376,28 @@ var RechPdf = (function () {
         return PDFLib.rgb(((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255);
     }
 
+    // pdf-lib kann nur PNG/JPEG: GIF, SVG und WebP im Browser per Canvas nach PNG wandeln.
+    // Ohne Canvas (Node) oder bei Ladefehler bleibt das Logo weg.
+    function logoAlsPng(url) {
+        if (!/^data:image\/(gif|svg\+xml|webp)[;,]/i.test(url)) return Promise.resolve(url);
+        if (typeof document === 'undefined' || typeof Image === 'undefined') return Promise.resolve('');
+        return new Promise(function (ok) {
+            var img = new Image();
+            img.onload = function () {
+                try {
+                    var b = img.naturalWidth || 300, h = img.naturalHeight || 150;
+                    var f = Math.max(1, 600 / Math.max(b, h)); // SVG nicht grob rastern
+                    var c = document.createElement('canvas');
+                    c.width = Math.round(b * f); c.height = Math.round(h * f);
+                    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+                    ok(c.toDataURL('image/png'));
+                } catch (e) { ok(''); }
+            };
+            img.onerror = function () { ok(''); };
+            img.src = url;
+        });
+    }
+
     async function erzeuge(layout, vorlage, libs) {
         libs = libs || await RechPdfLader.laden();
         var PDFLib = libs.PDFLib;
@@ -386,7 +414,7 @@ var RechPdf = (function () {
 
         var logo = null, logoImg = null;
         try {
-            var d = datenAusDataUrl(layout && layout.kopf && layout.kopf.logo);
+            var d = datenAusDataUrl(await logoAlsPng(s(layout && layout.kopf && layout.kopf.logo)));
             if (d) {
                 logoImg = d.typ === 'png' ? await doc.embedPng(d.bytes) : await doc.embedJpg(d.bytes);
                 logo = { w: logoImg.width, h: logoImg.height };
@@ -401,6 +429,13 @@ var RechPdf = (function () {
                     page.drawRectangle({ x: op.x, y: H - op.y - op.h, width: op.w, height: op.h, color: farbeRgb(PDFLib, op.farbe) });
                 } else if (op.k === 'text') {
                     page.drawText(op.s, { x: op.x, y: H - op.y, size: op.size, font: op.f === 'b' ? semibold : regular, color: farbeRgb(PDFLib, op.farbe) });
+                } else if (op.k === 'wasser') {
+                    var w = 35 * Math.PI / 180;
+                    page.drawText(op.s, {
+                        x: W / 2 - op.breite / 2 * Math.cos(w) + op.size / 3 * Math.sin(w),
+                        y: H / 2 - op.breite / 2 * Math.sin(w) - op.size / 3 * Math.cos(w),
+                        size: op.size, font: semibold, rotate: PDFLib.degrees(35), color: farbeRgb(PDFLib, '#DC2626'), opacity: 0.14
+                    });
                 } else if (op.k === 'img' && logoImg) {
                     page.drawImage(logoImg, { x: op.x, y: H - op.y - op.h, width: op.w, height: op.h });
                 }
@@ -422,8 +457,9 @@ var RechPdf = (function () {
         var P = 'rech-vorschau-';
         var h = [];
         h.push('<div class="' + P + 'blatt ' + P + 'vorlage-' + vn + '">');
+        if (layout.wasserzeichen) h.push('<div class="' + P + 'wasserzeichen">' + esc(layout.wasserzeichen) + '</div>');
         h.push('<div class="' + P + 'kopfband"><div class="' + P + 'kopf">');
-        if (/^data:image\/(png|jpe?g);base64,[A-Za-z0-9+\/=\s]+$/i.test(s(kopf.logo))) h.push('<img class="' + P + 'logo" alt="Logo" src="' + esc(kopf.logo) + '">');
+        if (/^data:image\/(png|jpe?g|gif|webp|svg\+xml);base64,[A-Za-z0-9+\/=\s]+$/i.test(s(kopf.logo))) h.push('<img class="' + P + 'logo" alt="Logo" src="' + esc(kopf.logo) + '">');
         h.push('<div class="' + P + 'firma">' + esc(kopf.firmenname) + '</div></div>');
         h.push('<div class="' + P + 'akzent"></div>');
         h.push('<h1 class="' + P + 'titel">' + esc(kopf.typLabel) + '</h1></div>');

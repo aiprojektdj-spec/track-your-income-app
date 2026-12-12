@@ -5,7 +5,7 @@ const path = require('path');
 const { ladeModule } = require('./_lade-module');
 
 const Utils = { todayISO: () => '2026-06-15', escapeHtml: s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'),
-    formatCurrency: n => Number(n).toFixed(2) + ' €', formatDate: d => d || '-' };
+    formatCurrency: n => Number(n).toFixed(2) + ' €', formatDate: d => d ? d.split('-').reverse().join('.') : '-' };
 const pos = preis => [{ beschreibung: 'x', menge: 1, einzelpreis: preis, mwstSatz: 19 }];
 const doc = (id, mehr) => Object.assign({ id, typ: 'rechnung', nummer: 'RE-' + id, status: 'offen', isKlein: true, datum: '2026-06-01', faelligkeit: '2026-07-01', kundeId: 'k1', positionen: pos(100) }, mehr);
 const DOCS = [
@@ -86,3 +86,51 @@ assert.ok(/'dokumente':\s+RechListe/.test(lies('rechnungen/js/app.js')));
 });
 assert.ok(!/style="|onclick=/.test(lies('rechnungen/js/rechnung-einstellungen.js')));
 console.log('ok Verdrahtung');
+
+// I2: Datum wie angezeigt
+assert.strictEqual(ids(f('alle', '01.06.2026')), '123456789');
+assert.strictEqual(ids(L.filtern([doc('a', { datum: '2026-03-09' }), doc('b')], { suche: '09.03.2026' })), 'a');
+// M3: nach Datum, Badge/Status-Filter/Chip gleich
+const alt = doc('x', { status: 'ueberfaellig', faelligkeit: '2026-07-01' });
+assert.strictEqual(L.statusVon(alt, '2026-06-15'), 'offen');
+assert.strictEqual(L.statusVon(DOCS[1], '2026-06-15'), 'ueberfaellig');
+assert.strictEqual(ids(L.filtern(DOCS, { status: 'ueberfaellig', kunden })), ids(f('ueberfaellig')));
+assert.strictEqual(DOCS[1].status, 'versendet', 'gespeicherter Status bleibt');
+// M5/M6
+assert.ok(/id="rlTreffer" role="status" aria-live="polite">9 Belege</.test(html));
+assert.ok(!/id="rlErgebnis" aria-live/.test(html));
+const voll = DOCS.splice(0);
+assert.ok(L.render().includes('Erste Rechnung schreiben'));
+DOCS.push(...voll);
+assert.ok(/RechListe\.zuruecksetzen\(\)/.test(lies('rechnungen/js/app.js')), 'M4');
+console.log('ok Datumssuche, Ueberfaellig nach Datum, Trefferzeile, Leerzustand');
+
+// I1 + M2: Wasserzeichen im Layout/Vorschau, eigene Rechnungsfarbe
+const c2 = ladeModule(['js/rechnung-summen.js', 'js/rechnung-hinweise.js', 'rechnungen/js/rechnung-layout.js', 'rechnungen/js/rechnung-pdf.js'], { Utils });
+const bau = (inv, firma) => c2.RechLayout.bauen(inv, firma || {}, null, {});
+assert.strictEqual(bau(DOCS[4]).wasserzeichen, 'STORNIERT');
+assert.strictEqual(bau(DOCS[0]).wasserzeichen, '');
+assert.ok(c2.RechPdf.vorschauHtml(bau(DOCS[4]), 'schlicht').includes('rech-vorschau-wasserzeichen">STORNIERT<'));
+assert.ok(!c2.RechPdf.vorschauHtml(bau(DOCS[0]), 'schlicht').includes('wasserzeichen'));
+const mess = { widthOfTextAtSize: (t, g) => t.length * g * 0.5 };
+const lang = bau(doc('w', { status: 'storniert', positionen: Array.from({ length: 80 }, () => pos(1)[0]) }));
+const plan = c2.RechPdf._planen(lang, 'schlicht', { regular: mess, semibold: mess });
+assert.ok(plan.seiten.length > 1 && plan.seiten.every(s => s.ops.some(o => o.k === 'wasser' && o.s === 'STORNIERT')), 'alle Seiten');
+for (const [farbe, soll] of [['#123456', '#123456'], ['#10B981', ''], ['#4f46e5', ''], ['', ''], [undefined, '']]) {
+    assert.strictEqual(bau(DOCS[0], { invoicePrimaryColor: farbe }).kopf.farbe, soll, String(farbe));
+}
+assert.strictEqual(c2.RechPdf.vorschauFarbe(bau(DOCS[0], { invoicePrimaryColor: '#10b981' })), '#E8FF4A');
+console.log('ok Wasserzeichen STORNIERT und Rechnungsfarbe');
+
+(async () => {
+    const PDFLib = require('../js/vendor/pdf-lib.min.js');
+    const fontkit = require('../js/vendor/fontkit.umd.min.js');
+    const font = n => fs.readFileSync(path.join(__dirname, '..', 'js/vendor/fonts', n));
+    const libs = { PDFLib, fontkit, fonts: { regular: font('Inter-Regular.ttf'), semibold: font('Inter-SemiBold.ttf') } };
+    const gif = 'data:image/gif;base64,R0lGODlhAQABAAAAACw=';
+    const bytes = await c2.RechPdf.erzeuge(bau(DOCS[4], { logoBase64: gif }), 'schlicht', libs);
+    assert.strictEqual(Buffer.from(bytes.slice(0, 5)).toString('latin1'), '%PDF-');
+    const mitGif = c2.RechLayout.bauen(DOCS[0], {}, null, { logo: gif });
+    assert.ok((await c2.RechPdf.erzeuge(mitGif, 'modern', libs)).length > 100, 'GIF ohne Canvas still uebersprungen');
+    console.log('ok PDF mit Wasserzeichen; GIF-Logo ohne Canvas');
+})().catch(e => { console.error(e); process.exit(1); });

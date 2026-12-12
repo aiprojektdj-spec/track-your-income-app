@@ -47,6 +47,13 @@ var RechLayout = (function () {
     }
 
     var TYP_LABEL = { stornorechnung: 'STORNORECHNUNG', rechnung: 'RECHNUNG', angebot: 'ANGEBOT' };
+    // Programm-Standardwerte der alten Farbfelder: zaehlen nicht als eigene Wahl des Nutzers
+    var STANDARDFARBEN = ['#10b981', '#4f46e5'];
+    function eigeneFarbe(f) {
+        f = s(f).trim().toLowerCase();
+        return /^#[0-9a-f]{6}$/.test(f) && STANDARDFARBEN.indexOf(f) === -1 ? f : '';
+    }
+
     function bauen(inv, firma, kunde, optionen) {
         inv = inv || {};
         firma = firma || {};
@@ -61,7 +68,7 @@ var RechLayout = (function () {
             typLabel: TYP_LABEL[typ] || 'GUTSCHRIFT',
             typ: typ,
             vorlage: optionen.vorlage || 'schlicht',
-            farbe: optionen.farbe || '',
+            farbe: optionen.farbe || eigeneFarbe(firma.invoicePrimaryColor),
             logo: optionen.logo || '',
             firmenname: firmenname
         };
@@ -174,6 +181,7 @@ var RechLayout = (function () {
 
         return {
             storno: storno,
+            wasserzeichen: inv.status === 'storniert' ? 'STORNIERT' : '',
             kopf: kopf, absender: absender, empfaenger: empfaenger, meta: meta,
             positionen: positionen, summen: sum, zahlung: zahlung,
             hinweise: RechnungHinweise.fuer(inv, kunde, isKlein, euLaender()),

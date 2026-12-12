@@ -9,13 +9,21 @@ var RechListe = (function () {
     var TYPEN = { rechnung: 'Rechnung', angebot: 'Angebot', gutschrift: 'Gutschrift', stornorechnung: 'Stornorechnung' };
 
     // Bleibt ueber das Neuzeichnen nach einer Aktion erhalten
-    var stand = { filter: 'alle', suche: '', typ: '', status: '', von: '', bis: '', kundeId: '' };
+    function leererStand() { return { filter: 'alle', suche: '', typ: '', status: '', von: '', bis: '', kundeId: '' }; }
+    var stand = leererStand();
+    function zuruecksetzen() { stand = leererStand(); }
 
     function esc(v) { return Utils.escapeHtml(v === undefined || v === null ? '' : String(v)); }
 
     function offen(inv) { return inv.typ === 'rechnung' && OFFEN.indexOf(inv.status) !== -1; }
     function ueberfaellig(inv, heute) {
-        return offen(inv) && (inv.status === 'ueberfaellig' || (!!inv.faelligkeit && inv.faelligkeit < heute));
+        // Nach Datum; der gespeicherte Status zaehlt nur ohne Faelligkeit
+        return offen(inv) && (inv.faelligkeit ? inv.faelligkeit < heute : inv.status === 'ueberfaellig');
+    }
+    // Angezeigter Status: gemeinsam fuer Badge, Status-Filter und Dashboard
+    function statusVon(inv, heute) {
+        if (ueberfaellig(inv, heute)) return 'ueberfaellig';
+        return inv.status === 'ueberfaellig' ? 'offen' : inv.status;
     }
     function brutto(inv, settings) { return RechnungSummen.fuerRechnung(inv, settings).brutto; }
     function gezahlt(inv) {
@@ -50,12 +58,12 @@ var RechListe = (function () {
             if (filter === 'ueberfaellig' && !ueberfaellig(inv, heute)) return false;
             if (filter === 'bezahlt' && !(inv.status === 'bezahlt' && inv.typ !== 'stornorechnung')) return false;
             if (opts.typ && inv.typ !== opts.typ) return false;
-            if (opts.status && inv.status !== opts.status) return false;
+            if (opts.status && statusVon(inv, heute) !== opts.status) return false;
             if (opts.kundeId && inv.kundeId !== opts.kundeId) return false;
             if (opts.von && (inv.datum || '') < opts.von) return false;
             if (opts.bis && (inv.datum || '') > opts.bis) return false;
             if (suche) {
-                var heu = [inv.nummer || (istEntwurf ? 'entwurf' : ''), kunden[inv.kundeId] || '']
+                var heu = [inv.nummer || (istEntwurf ? 'entwurf' : ''), kunden[inv.kundeId] || '', inv.datum ? Utils.formatDate(inv.datum) : '']
                     .concat(betragTexte(brutto(inv, settings))).join(' ').toLowerCase();
                 if (heu.indexOf(suche) === -1) return false;
             }
@@ -119,7 +127,7 @@ var RechListe = (function () {
     }
 
     function statusBadge(inv, heute) {
-        var s = ueberfaellig(inv, heute) ? 'ueberfaellig' : inv.status;
+        var s = statusVon(inv, heute);
         var b = { entwurf: ['badge-neutral', 'Entwurf'], bezahlt: ['badge-success', 'Bezahlt'], ueberfaellig: ['badge-danger is-alert', 'Überfällig'],
             storniert: ['badge-neutral', 'Storniert'], versendet: ['badge-warning', 'Versendet'] }[s] || ['badge-info', 'Offen'];
         return '<span class="badge ' + b[0] + '">' + b[1] + '</span>';
@@ -165,7 +173,9 @@ var RechListe = (function () {
 
     function ergebnisHtml(erg, anzahl) {
         if (!erg.zeilen.length) {
-            return '<p class="rl-leer">' + (anzahl ? 'Kein Beleg passt zu Filter und Suche.' : 'Noch keine Rechnungen oder Angebote. Lege mit „Neu“ los.') + '</p>';
+            if (anzahl) return '<p class="rl-leer">Kein Beleg passt zu Filter und Suche.</p>';
+            return '<div class="rl-leer"><p>Noch keine Rechnungen oder Angebote.</p>' + (nurLesen() ? '' :
+                '<button type="button" class="btn rl-knopf rl-neu" data-action="rech-navigate" data-rech-page="rechnung-neu">Erste Rechnung schreiben</button>') + '</div>';
         }
         var kunden = kundenNamen(), settings = Store.getSettings(), heute = Utils.todayISO();
         return '<ul class="rl-zeilen">' + erg.zeilen.map(function (i) { return zeile(i, kunden, settings, heute); }).join('') + '</ul>';
@@ -221,15 +231,20 @@ var RechListe = (function () {
         h += '<button type="button" class="btn btn-outline rl-knopf" data-rl="zuruecksetzen">Filter zurücksetzen</button>';
         h += '</div></details>';
 
-        h += '<div id="rlErgebnis" aria-live="polite">' + ergebnisHtml(erg, docs.length) + '</div></div>';
+        h += '<p class="rl-treffer" id="rlTreffer" role="status" aria-live="polite">' + trefferText(erg) + '</p>';
+        h += '<div id="rlErgebnis">' + ergebnisHtml(erg, docs.length) + '</div></div>';
         return h;
     }
+
+    function trefferText(erg) { return erg.zeilen.length === 1 ? '1 Beleg' : erg.zeilen.length + ' Belege'; }
 
     function neuZeichnen() {
         var box = document.getElementById('rlErgebnis');
         if (!box) return;
         var docs = alleDokumente();
-        box.innerHTML = ergebnisHtml(auswerten(docs), docs.length);
+        var erg = auswerten(docs);
+        box.innerHTML = ergebnisHtml(erg, docs.length);
+        document.getElementById('rlTreffer').textContent = trefferText(erg);
     }
 
     // ---- Ereignisse ----
@@ -265,7 +280,7 @@ var RechListe = (function () {
             });
             neuZeichnen();
         } else if (was === 'zuruecksetzen') {
-            stand = { filter: 'alle', suche: '', typ: '', status: '', von: '', bis: '', kundeId: '' };
+            zuruecksetzen();
             RechApp.navigate('dokumente');
         } else if (was === 'neu-rechnung') {
             RechApp.navigate('rechnung-neu');
@@ -291,6 +306,12 @@ var RechListe = (function () {
         menu.firstElementChild.focus();
     }
 
+    // Menue per Tab verlassen. Ohne relatedTarget nicht schliessen (Safari fokussiert Knoepfe beim Klick nicht).
+    function fokusWeg(e) {
+        var menu = e.target.closest('.rl-menue');
+        if (menu && e.relatedTarget && !menu.contains(e.relatedTarget)) schliesseMenues();
+    }
+
     var dokumentGebunden = false;
     function init() {
         var wurzel = document.getElementById('rechListe');
@@ -299,12 +320,13 @@ var RechListe = (function () {
         wurzel.addEventListener('input', eingabe);
         wurzel.addEventListener('change', eingabe);
         wurzel.addEventListener('keydown', taste);
+        wurzel.addEventListener('focusout', fokusWeg);
         if (!dokumentGebunden) {
             dokumentGebunden = true;
             document.addEventListener('click', function (e) { if (!e.target.closest('.rl-menue')) schliesseMenues(); });
         }
     }
 
-    return { filtern: filtern, render: render, init: init };
+    return { filtern: filtern, render: render, init: init, zuruecksetzen: zuruecksetzen, ueberfaellig: ueberfaellig, statusVon: statusVon };
 })();
 if (typeof window !== 'undefined') window.RechListe = RechListe;

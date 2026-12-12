@@ -130,6 +130,9 @@ var RechApp = (function() {
         // Erst NACH der Rueckfrage: bleibt der Nutzer auf der Seite, darf nichts aufgeraeumt werden.
         if (page !== currentPage) _runLeaveHook();
 
+        // Vom Formular zur Liste: alter Filterstand darf den neuen Beleg nicht verstecken
+        if (page === 'dokumente' && ['beleg-neu', 'rechnung-neu', 'angebot-neu', 'rechnung-edit'].indexOf(currentPage) !== -1) RechListe.zuruecksetzen();
+
         currentPage = page;
         currentParams = params;
 

@@ -23,7 +23,9 @@ var RechDashboard = (function() {
         var ud = Store.getRechUnternehmen();
         var hasUd = !!(ud.firmenname);
 
-        var offeneRechnungen = invoices.filter(function(i) { return i.typ === 'rechnung' && i.status === 'offen'; });
+        // Ueberfaellig nach Datum wie in der Liste (RechListe.statusVon), gespeicherte Status bleiben
+        var heute = Utils.todayISO();
+        var offeneRechnungen = invoices.filter(function(i) { return i.typ === 'rechnung' && RechListe.statusVon(i, heute) === 'offen'; });
         var offeneSum = offeneRechnungen.reduce(function(s, i) { return s + restbetrag(i); }, 0);
 
         var today = Utils.todayISO();
@@ -33,7 +35,7 @@ var RechDashboard = (function() {
         });
         var bezahlteSum = bezahlteRechnungen.reduce(function(s, i) { return s + calcBrutto(i); }, 0);
 
-        var ueberfaellige = invoices.filter(function(i) { return i.typ === 'rechnung' && i.status === 'ueberfaellig'; });
+        var ueberfaellige = invoices.filter(function(i) { return RechListe.ueberfaellig(i, heute); });
         var ueberfaelligeSum = ueberfaellige.reduce(function(s, i) { return s + restbetrag(i); }, 0);
 
         var offeneAngebote = invoices.filter(function(i) { return i.typ === 'angebot' && i.status === 'offen'; });
@@ -206,7 +208,7 @@ var RechDashboard = (function() {
                     offen:       { label: 'Offen',      bg: 'rgba(59,130,246,.10)', color: 'var(--info,#3b82f6)'    },
                     versendet:   { label: 'Versendet',  bg: 'rgba(245,158,11,.12)', color: 'var(--warning,#d97706)' },
                 };
-                var st = statusMap[inv.status] || statusMap['offen'];
+                var st = statusMap[RechListe.statusVon(inv, heute)] || statusMap['offen'];
 
                 html += '<tr style="border-top:1px solid var(--border);">';
                 html += '<td style="padding:10px 14px;font-weight:700;font-size:13px;">' + Utils.escapeHtml(inv.nummer || '—') + '</td>';

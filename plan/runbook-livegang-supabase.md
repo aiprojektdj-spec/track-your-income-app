@@ -18,8 +18,7 @@ Nichts davon ist live. Jeder Schritt an Prod, `master` oder Vercel braucht das O
 | B7 | R8 Rechtstexte + Anwalt | **offen** (Anfrage per Outlook läuft) |
 
 Grenzen B5: Export-Knopf nur auf dem Kaufbildschirm, nur eigene Firmen. Zugriff erst, wenn der
-Tageslauf den Nutzer in `loeschplan` eingetragen hat (bis zu 24 h). **Das Änderungsprotokoll
-(`audit_log`) ist nicht im Export.** Nicht im Browser getestet.
+Tageslauf den Nutzer in `loeschplan` eingetragen hat (bis zu 24 h). Das Änderungsprotokoll ist seit `e136734` im Export. Nicht im Browser getestet.
 
 ## Checkliste (in dieser Reihenfolge abhaken)
 
@@ -29,7 +28,7 @@ Tageslauf den Nutzer in `loeschplan` eingetragen hat (bis zu 24 h). **Das Änder
 - [x] Whop-DPA liegt vor
 - [x] Probelauf Alt-Sync-Löschung 2026-12-12: 6/6 über den Endpunkt, alle Migrationen liefen auf einem
       frischen Branch durch (danach gelöscht). Vercel Blob war Attrappe, Stichtag-Pfad nicht geprüft.
-- [ ] `origin/master` erneut in `feat/r9-freigabe` mergen (15 Commits voraus), Tests 0 × FAIL
+- [x] `origin/master` gemergt 2026-12-12 (`10938b9`), Tests 0 × FAIL; vor Tag L erneut prüfen
 - [ ] Browser-Test hinter dem Whop-Gate auf Preview (User loggt ein, Claude in Chrome)
 
 ### B. Migrationen (L − 2, User)

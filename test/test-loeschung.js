@@ -257,6 +257,18 @@ const geloescht = (w, u) => w.ops.some(x => x.indexOf('clearScopes ' + u) === 0)
           /grant execute on function server_loeschen\(text\)\s+to service_role/.test(nb) &&
           /grant execute on function sync_server_rest_loeschen\(text\)\s+to service_role/.test(nb));
 
+    // 11 Whop-ID in admin_status_events (20261212000001): leeren, Zeile behalten
+    const se = fs.readFileSync(path.join(ROOT, 'supabase/migrations/20261212000001_status_events_anonym.sql'), 'utf8').replace(/--[^\n]*/g, '');
+    const seRest = (se.match(/create or replace function sync_server_rest_loeschen[\s\S]*?\$\$;/)[0] || '');
+    check('11a Kontoloeschung leert die ID und loescht keine Ereigniszeile',
+          /update admin_status_events set whop_user_id = '' where whop_user_id = p_user;/.test(seRest) && !/delete from admin_status_events/.test(se));
+    check('11b neue Fassung behaelt alle Schritte der alten',
+          ['integrations', 'server_nutzer', 'admin_members', 'admin_notes', 'admin_member_tags', 'admin_payments', 'admin_abuse_flags',
+           'admin_bulk_items', 'auth_cache', 'alt_sync_umzug', 'alt_sync_vorwarnung'].every(t => seRest.indexOf(t) !== -1));
+    check('11c Abgleich nach der Loeschung traegt die ID nicht neu ein (Rueckkehrer ausgenommen)',
+          /create trigger sync_admin_status_events_anonym before insert on admin_status_events/.test(se) &&
+          /new\.to_status not in \('active', 'trialing', 'past_due'\)/.test(se));
+
     console.log('\n' + pass + '/' + total + ' bestanden');
     process.exit(pass === total ? 0 : 1);
 })().catch(e => { console.log('✗ Abbruch: ' + (e && e.stack)); process.exit(1); });

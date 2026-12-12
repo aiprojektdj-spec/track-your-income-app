@@ -724,7 +724,8 @@ var RechFormularUi = (function () {
         neuerZustand: neuerZustand, zustandAusEntwurf: zustandAusEntwurf, dokumentAusZustand: dokumentAusZustand,
         felderFuer: felderFuer, zeigeBefreiung: zeigeBefreiung, schrittPruefung: schrittPruefung,
         datumsFrage: datumsFrage, schrittFuerFeld: schrittFuerFeld, feldId: feldId, positionLeer: positionLeer,
-        gewaehlteVorlage: gewaehlteVorlage
+        gewaehlteVorlage: gewaehlteVorlage,
+        firmaDaten: firmaDaten
     };
 })();
 if (typeof window !== 'undefined') window.RechFormularUi = RechFormularUi;

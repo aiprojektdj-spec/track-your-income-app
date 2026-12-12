@@ -78,12 +78,17 @@
         'rechnungen/js/protokoll.js',
         'rechnungen/js/unternehmensdaten.js',
         'rechnungen/js/wiederkehrend.js',
-        // Neues Rechnungsformular (Vorschau braucht Layout + Vorschau-HTML; pdf-lader nur auf der Standalone-Seite, wegen relativer Pfade)
+        // Neues Rechnungsformular (Layout, Vorschau, PDF). pdf-lader laedt '../js/vendor/...': von /app aus kappt der Browser
+        // das '..' an der Wurzel, der Pfad stimmt also in beiden Einstiegen.
         'rechnungen/js/rechnung-layout.js',
         'rechnungen/js/rechnung-nummer.js',
+        'rechnungen/js/pdf-lader.js',
         'rechnungen/js/rechnung-pdf.js',
         'rechnungen/js/rechnung-formular.js',
         'rechnungen/js/rechnung-formular-ui.js',
+        'rechnungen/js/rechnung-teilen.js',
+        'rechnungen/js/rechnung-liste.js',
+        'rechnungen/js/rechnung-einstellungen.js',
         'rechnungen/js/app.js',
 
         // Belegerkennung (Heuristik + Unterbau; tesseract kommt erst beim Klick) und ZIP-Schreiber

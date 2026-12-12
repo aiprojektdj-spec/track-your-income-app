@@ -1,6 +1,6 @@
 var RechApp = (function() {
 
-    var currentPage = 'rech-dashboard';
+    var currentPage = 'dokumente';
     var currentParams = {};
 
     var pageMap = {
@@ -9,7 +9,8 @@ var RechApp = (function() {
         'rechnung-neu':      RechFormularUi,
         'angebot-neu':       RechFormularUi,
         'rechnung-edit':     Rechnung,
-        'dokumente':         Dokumente,
+        'dokumente':         RechListe,
+        'einstellungen':     RechEinstellungen,
         'erechnung-empfang': ERechnungImport,
         'kunden':            Kunden,
         'produkte':          Produkte,
@@ -22,18 +23,22 @@ var RechApp = (function() {
 
     // Embedded-Modus (in app.html eingebettet als Finanzen-Sub-Tab):
     // RechApp-Nav wird zweite Sub-Nav-Zeile (#rechSubnav) statt eigener Sidebar.
+    // Drei Reiter; alle anderen Seiten stehen versteckt in der Leiste, weil redesign-shell
+    // die aktive Unterseite dort abliest. "Neu" sitzt als ein Knopf in der Liste.
     var NAV_PAGES = [
-        { page:'rech-dashboard',    icon:'ti-layout-dashboard', label:'Dashboard' },
-        { page:'rechnung-neu',      icon:'ti-plus',             label:'Neue Rechnung' },
-        { page:'angebot-neu',       icon:'ti-file-text',        label:'Neues Angebot' },
-        { page:'dokumente',         icon:'ti-folder',           label:'Dokumente' },
-        { page:'erechnung-empfang', icon:'ti-file-download',    label:'E-Rechnung' },
+        { page:'dokumente',         icon:'ti-folder',           label:'Rechnungen' },
         { page:'kunden',            icon:'ti-users',            label:'Kunden' },
-        { page:'produkte',          icon:'ti-package',          label:'Produkte' },
-        { page:'mahnungen',         icon:'ti-alert-triangle',   label:'Mahnungen' },
-        { page:'wiederkehrend',     icon:'ti-repeat',           label:'Wiederkehrend' },
-        { page:'protokoll',         icon:'ti-notebook',         label:'Protokoll' },
-        { page:'unternehmensdaten', icon:'ti-building',         label:'Unternehmensdaten' },
+        { page:'einstellungen',     icon:'ti-settings',         label:'Einstellungen' },
+        { page:'rech-dashboard',    icon:'ti-layout-dashboard', label:'Dashboard',          versteckt:true },
+        { page:'rechnung-neu',      icon:'ti-plus',             label:'Neue Rechnung',      versteckt:true },
+        { page:'angebot-neu',       icon:'ti-file-text',        label:'Neues Angebot',      versteckt:true },
+        { page:'erechnung-empfang', icon:'ti-file-download',    label:'E-Rechnung',         versteckt:true },
+        { page:'produkte',          icon:'ti-package',          label:'Produkte',           versteckt:true },
+        { page:'mahnungen',         icon:'ti-alert-triangle',   label:'Mahnungen',          versteckt:true },
+        { page:'wiederkehrend',     icon:'ti-repeat',           label:'Wiederkehrend',      versteckt:true },
+        { page:'protokoll',         icon:'ti-notebook',         label:'Protokoll',          versteckt:true },
+        { page:'unternehmensdaten', icon:'ti-building',         label:'Unternehmensdaten',  versteckt:true },
+        { page:'testrechnung',      icon:'ti-flask',            label:'Testrechnung',       versteckt:true },
     ];
 
     function renderSubnav() {
@@ -45,7 +50,7 @@ var RechApp = (function() {
                 '<div class="module-subnav-tabs">' +
                 NAV_PAGES.map(function (p) {
                     return '<button class="msub-tab' + (p.page === currentPage ? ' active' : '') + '" type="button" ' +
-                        'data-rech-page="' + p.page + '" data-action="rech-navigate">' +
+                        'data-rech-page="' + p.page + '" data-action="rech-navigate"' + (p.versteckt ? ' hidden' : '') + '>' +
                         '<i class="ti ' + p.icon + '"></i><span>' + p.label + '</span></button>';
                 }).join('') +
                 '</div>' +
@@ -64,7 +69,7 @@ var RechApp = (function() {
             setTimeout(function () { Wiederkehrend.processDueRules(); }, 500);
         }
         renderSubnav();
-        navigate('rech-dashboard');
+        navigate('dokumente');
     }
 
     // ── Unsaved-Changes-Tracking (Muster aus js/app.js) ────────────────────────
@@ -378,8 +383,8 @@ var RechApp = (function() {
             mobileOverlay.addEventListener('click', closeMobileMenu);
         }
 
-        // Navigate to dashboard
-        navigate('rech-dashboard');
+        // Start ist die Rechnungsliste
+        navigate('dokumente');
     }
 
     // Initialize on DOM ready — IndexedDB MUSS vor allem anderen fertig sein,

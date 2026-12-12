@@ -1,0 +1,72 @@
+/* Rechnungsliste und Einstellungen-Reiter (rechnungen/js/rechnung-liste.js).
+   Unter 720 px werden Zeilen zu Karten; kein Querscrollen. Akzent #E8FF4A. */
+.sidebar-link[hidden], .msub-tab[hidden] { display: none !important; }
+
+.rl { --rl-akzent: #E8FF4A; --rl-akzent-text: #111; }
+.rl [hidden] { display: none !important; }
+.rl-kopf { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; }
+.rl-kopf-knoepfe { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.rl .rl-knopf { min-height: 44px; min-width: 44px; justify-content: center; }
+.rl .rl-erechnung { font-size: 13px; }
+.rl .rl-neu { background: var(--rl-akzent); color: var(--rl-akzent-text); border-color: var(--rl-akzent); font-weight: 700; padding-left: 20px; padding-right: 20px; }
+.rl-hinweis { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+
+.rl-filter { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 12px; }
+.rl-chip { min-height: 44px; padding: 8px 16px; border: 1px solid var(--border, #ddd); border-radius: 999px;
+    background: var(--bg-card, #fff); color: var(--text-primary, #111); font: inherit; cursor: pointer; }
+.rl-chip[aria-pressed="true"] { background: var(--rl-akzent); color: var(--rl-akzent-text); border-color: var(--rl-akzent); font-weight: 600; }
+.rl-summe { font-size: 12px; margin-left: 4px; }
+.rl-chip:focus-visible, .rl-eintrag:focus-visible, .rl-karte:focus-visible { outline: 3px solid var(--text-primary, #111); outline-offset: 2px; }
+.rl .rl-suche { width: 100%; box-sizing: border-box; min-height: 44px; margin-bottom: 8px; }
+
+.rl-weitere { margin-bottom: 14px; }
+.rl-weitere > summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; font-weight: 600; }
+.rl-weitere-felder { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; align-items: end; }
+.rl-feld { display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 600; min-width: 0; }
+.rl-feld .form-input, .rl-feld .form-select { width: 100%; min-height: 44px; box-sizing: border-box; }
+
+.rl-zeilen, .rl-einstellungen, .rl-liste-menue { list-style: none; margin: 0; padding: 0; }
+.rl-zeile { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1.3fr) minmax(0, 1fr) 100px auto; gap: 8px 14px; align-items: center;
+    padding: 12px 14px; background: var(--bg-card, #fff); border: 1px solid var(--border, #ddd); border-radius: var(--radius, 10px); margin-bottom: 8px; }
+.rl-nr, .rl-kunde, .rl-betrag { min-width: 0; overflow-wrap: anywhere; }
+.rl-nr > strong { display: block; }
+.rl-betrag { text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
+.rl-zusatz { display: block; font-size: 11px; font-weight: 400; color: var(--text-muted, #777); }
+.rl-storniert .rl-nr, .rl-storniert .rl-kunde, .rl-storniert .rl-betrag { opacity: 0.55; }
+.rl-aktionen { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
+.rl .rl-mahnen { background: var(--danger, #dc2626); border-color: var(--danger, #dc2626); color: #fff; }
+.rl-leer { padding: 24px; text-align: center; color: var(--text-muted, #777); }
+
+.rl-menue { position: relative; }
+.rl-liste-menue { position: absolute; right: 0; top: calc(100% + 4px); z-index: 30; min-width: 240px; max-width: calc(100vw - 32px);
+    background: var(--bg-card, #fff); border: 1px solid var(--border, #ddd); border-radius: var(--radius-sm, 8px); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25); padding: 4px; }
+.rl-eintrag { display: block; width: 100%; min-height: 44px; padding: 8px 12px; border: 0; background: none; text-align: left;
+    color: var(--text-primary, #111); font: inherit; cursor: pointer; border-radius: 6px; }
+.rl-eintrag:hover { background: var(--accent-subtle, #f2f2f2); }
+.rl-eintrag.rl-gefahr { color: var(--danger, #dc2626); }
+.rl-gesperrt { display: block; padding: 8px 12px; font-size: 12px; color: var(--text-muted, #777); }
+
+.rl-einstellungen { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; }
+.rl-karte { display: flex; gap: 12px; align-items: center; width: 100%; height: 100%; min-height: 64px; padding: 12px 14px; text-align: left; cursor: pointer;
+    background: var(--bg-card, #fff); color: var(--text-primary, #111); border: 1px solid var(--border, #ddd); border-radius: var(--radius, 10px); font: inherit; }
+.rl-karte > i { font-size: 22px; }
+.rl-karte small { display: block; color: var(--text-muted, #777); }
+
+@media (max-width: 1100px) and (min-width: 720px) {
+    .rl-zeile { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr) 100px; }
+    .rl-aktionen { grid-column: 1 / -1; }
+}
+@media (max-width: 719px) {
+    .rl-zeile { grid-template-columns: minmax(0, 1fr) auto; }
+    .rl-kunde { grid-column: 1; grid-row: 2; }
+    .rl-betrag { grid-column: 2; grid-row: 1; }
+    .rl-status { grid-column: 2; grid-row: 2; text-align: right; }
+    .rl-aktionen { grid-column: 1 / -1; justify-content: flex-start; }
+    .rl-menue { position: static; }
+    .rl-aktionen .rl-menue { position: static; }
+    .rl-zeile { position: relative; }
+    .rl-liste-menue { left: 8px; right: 8px; top: 100%; min-width: 0; }
+    .rl-kopf .rl-menue { position: relative; }
+    .rl-kopf .rl-liste-menue { left: 0; right: auto; top: calc(100% + 4px); min-width: 200px; }
+    .rl-weitere-felder { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+}

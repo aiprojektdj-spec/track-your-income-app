@@ -1367,7 +1367,8 @@ const Buchungen = {
                     <td>${Utils.escapeHtml(artikel)} ${Utils.escapeHtml(s.beschreibung || '')}</td>
                     <td style="text-align:right">${Utils.formatCurrency(s.verkaufspreis)}</td>
                     <td>${platBadge}</td>
-                    <td class="table-actions">${this._recordActions(s.id, 'sale', s.datum, s.storniert, s.stornoGrund, !!s._invoiceId)}</td>
+                    <td class="table-actions">${this._recordActions(s.id, 'sale', s.datum, s.storniert, s.stornoGrund, !!s._invoiceId)}
+                        ${s.storniert || s._invoiceId ? '' : `<button class="btn btn-small" type="button" data-rechnung-aus="verkauf" data-id="${s.id}">Rechnung erstellen</button>`}</td>
                 </tr>`;
             }).join('');
         }

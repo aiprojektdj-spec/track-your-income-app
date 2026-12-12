@@ -576,6 +576,9 @@ const Lager = {
         if (saleId) {
             b += `<button class="action-btn action-btn-accent" data-edit-sale="${saleId}" aria-label="Verkauf bearbeiten / stornieren" title="Verkauf bearbeiten / stornieren"><i class="ti ti-receipt"></i></button>`;
         }
+        if (saleId || p.status === 'verfuegbar') {
+            b += `<button class="action-btn" data-rechnung-aus="lager" data-id="${p.id}" aria-label="Rechnung erstellen" title="Rechnung erstellen"><i class="ti ti-file-invoice" aria-hidden="true"></i></button>`;
+        }
         if (locked) {
             b += `<span title="${Utils.escapeHtml(Store.lockReason(p) || 'Festgeschrieben')} — nicht mehr bearbeitbar" style="font-size:12px;opacity:.7;"><i class="ti ti-lock" aria-hidden="true"></i></span>`;
             b += `<button class="action-btn action-btn-danger" data-storno-lager="${p.id}" aria-label="Stornieren" title="Stornieren"><i class="ti ti-ban"></i></button>`;
@@ -894,6 +897,7 @@ const Lager = {
                     <span style="font-weight:600;">${selectedCount} Artikel ausgewählt</span>
                     <button class="btn btn-small" style="background:rgba(255,255,255,.2);color:#fff;border:1px solid rgba(255,255,255,.4);" id="lagerBulkStatus"><i class="ti ti-bolt"></i> Status ändern</button>
                     <button class="btn btn-small" style="background:rgba(255,255,255,.2);color:#fff;border:1px solid rgba(255,255,255,.4);" id="lagerBulkVerkauf"><i class="ti ti-shopping-cart"></i> Paketverkauf</button>
+                    <button class="btn btn-small" type="button" data-rechnung-aus="lager-auswahl"><i class="ti ti-file-invoice" aria-hidden="true"></i> Rechnung erstellen</button>
                     <button class="btn btn-small" style="background:rgba(255,255,255,.15);color:#fff;border:1px solid rgba(255,255,255,.3);" id="lagerBulkDeselect"><i class="ti ti-x"></i> Abbrechen</button>
                 </div>
             ` : '';

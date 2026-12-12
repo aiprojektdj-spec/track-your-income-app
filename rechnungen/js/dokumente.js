@@ -286,6 +286,11 @@ var Dokumente = (function() {
     // L2). Vorher ging es beim Übergang zur Schlusszahlung verloren und `bezahltAm` wurde
     // stillschweigend "heute" — ein Zufluss vom 31.12. landete so im Folgejahr.
     function showBezahltModal(inv, vorgabeDatum) {
+        if (typeof RechAusVerkauf !== 'undefined' && RechAusVerkauf.istVerknuepft(inv.id)) {
+            if (RechAusVerkauf.bezahltSetzen(inv)) Utils.showToast('Als bezahlt markiert. Die Einnahme ist schon über den Verkauf gebucht.', 'success');
+            RechApp.navigate('dokumente');
+            return;
+        }
         var platforms = Store.getPlatforms();
         var purchases = Store.getPurchases();
         var invPlattform = inv.verkaufsplattform || '';
@@ -481,6 +486,7 @@ var Dokumente = (function() {
         var invoices = Store.getRechInvoices();
         var inv = invoices.find(function(i) { return i.id === id; });
         if (!inv) return;
+        if (typeof RechAusVerkauf !== 'undefined' && RechAusVerkauf.istVerknuepft(id)) { showBezahltModal(inv); return; }
 
         var brutto = calcBrutto(inv);
         var bezahltBisher = teilzahlungSumme(inv);
@@ -552,6 +558,8 @@ var Dokumente = (function() {
             case 'vorschau': showPreview(id); break;
             case 'pdf': RechTeilen.herunterladen(inv); break;
             case 'teilen': RechTeilen.teile(inv); break;
+            case 'versendetZurueck': RechTeilen.meldeUndZeichne(RechTeilen.versendetZuruecknehmen(id)); break;
+            case 'bezahltZurueck': RechTeilen.meldeUndZeichne(RechTeilen.bezahltZuruecknehmen(id)); break;
             case 'bearbeiten':
                 if (inv.status === 'bezahlt' || inv.status === 'storniert' || inv.status === 'versendet') {
                     var statusLabel = { bezahlt:'Bezahlt', storniert:'Storniert', versendet:'Versendet' }[inv.status] || inv.status;

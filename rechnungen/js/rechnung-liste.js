@@ -112,6 +112,8 @@ var RechListe = (function () {
             e.push('<span class="rl-gesperrt"><i class="ti ti-lock" aria-hidden="true"></i> Gestellt: nur per Storno korrigierbar (§14 UStG)</span>');
         }
         if (zahlbar) e.push(eintrag('bezahlt', id, 'Als bezahlt markieren'));
+        if (inv.status === 'bezahlt' && (inv.typ === 'rechnung' || inv.typ === 'gutschrift')) e.push(eintrag('bezahltZurueck', id, '„Bezahlt“ zurücknehmen'));
+        if (inv.versendet && inv.status !== 'storniert') e.push(eintrag('versendetZurueck', id, '„Versendet“ zurücknehmen'));
         if (inv.typ === 'rechnung' && zahlbar) {
             e.push(eintrag('teilzahlung', id, 'Teilzahlung erfassen'));
             e.push(eintrag('mahnung', id, 'Mahnung erstellen'));

@@ -94,6 +94,13 @@ var RechFormular = (function () {
         var fehler = pruefe(dok, isKlein);
         if (fehler.length) return Promise.resolve({ ok: false, fehler: fehler[0].text, fehlerListe: fehler.map(function (e) { return e.text; }), fehlerDetails: fehler });
 
+        // Aus einem Verkauf: vor dem Nummernzug pruefen, sonst entstuende eine Luecke
+        var ausVerkauf = !!(dok.verkaufIds || []).length;
+        if (ausVerkauf) {
+            var abweichung = typeof RechAusVerkauf === 'undefined' ? 'Der Verkaufsbezug kann hier nicht geprüft werden.' : RechAusVerkauf.pruefeVerknuepfung(dok, isKlein);
+            if (abweichung) return Promise.resolve(nein(abweichung));
+        }
+
         return Promise.resolve(Store.nextRechInvoiceNumber(dok.typ)).then(function (nummer) {
             // Frisch lesen: zwischen Nummernzug und Speichern darf niemand fertiggestellt haben
             var aktuell = alle().find(function (d) { return d.id === id; });
@@ -107,10 +114,13 @@ var RechFormular = (function () {
                 positionen: isKlein ? aktuell.positionen.map(function (p) { return Object.assign({}, p, { mwstSatz: 0 }); }) : aktuell.positionen,
                 verknuepfteEigenbelege: aktuell.verknuepfteEigenbelege || []
             });
+            // Bereits bezahlter Verkauf: Beleg ist sofort "bezahlt", ohne neue Buchung
+            if (ausVerkauf) { fertig.status = 'bezahlt'; fertig.bezahltAm = RechAusVerkauf.zahlDatum(fertig); }
             // saveRechInvoice schreibt den Protokolleintrag ("Entwurf fertiggestellt: <Nummer>") und
             // feuert den Webhook; null = abgewiesen (z. B. nur lesen)
             var gespeichert = Store.saveRechInvoice(fertig);
             if (!gespeichert) return nein('Nicht gespeichert - das Dokument ist gesperrt.');
+            if (ausVerkauf) RechAusVerkauf.verknuepfe(gespeichert);
             return { ok: true, dokument: gespeichert };
         }, function (e) {
             return nein((e && e.message) || 'Rechnungsnummer konnte nicht vergeben werden. Es wurde nichts gespeichert.');

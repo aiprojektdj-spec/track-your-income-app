@@ -2591,6 +2591,18 @@ const Store = {
         this._addAuditEntry('status_geaendert', 'dokument', invoiceId, null, inv, 'Als versendet markiert');
     },
 
+    // Reiner Statuswechsel (Ruecknahme von "versendet"/"bezahlt", rechnung-teilen.js): kein Inhalt,
+    // deshalb ohne die Sperre aus saveRechInvoice()
+    setRechStatus(inv, text) {
+        const invoices = this._rechGet('dokumente') || [];
+        const idx = invoices.findIndex(i => i.id === inv.id);
+        if (idx < 0) return;
+        const old = invoices[idx];
+        invoices[idx] = this._stampRecord(inv);
+        this._rechSet('dokumente', invoices);
+        this._addAuditEntry('status_geaendert', 'dokument', inv.id, old, inv, text);
+    },
+
     // ---- Rechnungsbuch Settings ----
     getRechSettings() {
         return this._rechGet('einstellungen') || {};
@@ -2685,6 +2697,9 @@ const Store = {
 
     createSaleFromInvoice(invoice, platform, purchaseId, manualEK, opts) {
         opts = opts || {};
+        // Rechnung aus einem gebuchten Verkauf: die Einnahme steht schon, nie ein zweites Mal buchen
+        const verknuepft = this.getSales(true).find(s => s._invoiceId === invoice.id && s._verknuepft && !s.storniert);
+        if (verknuepft) return verknuepft;
         const settings = this.getSettings();
         const isKlein = invoice.isKlein !== undefined ? invoice.isKlein
             : (typeof SteuerStatus !== 'undefined' ? SteuerStatus.modeAm(invoice.lieferdatum || invoice.datum, settings) === 'klein' : settings.ustMode === 'klein');

@@ -87,6 +87,7 @@
         'rechnungen/js/rechnung-formular.js',
         'rechnungen/js/rechnung-formular-ui.js',
         'rechnungen/js/rechnung-teilen.js',
+        'rechnungen/js/rechnung-aus-verkauf.js',
         'rechnungen/js/rechnung-liste.js',
         'rechnungen/js/rechnung-einstellungen.js',
         'rechnungen/js/app.js',

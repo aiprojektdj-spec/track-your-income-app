@@ -9,6 +9,7 @@
 // ============================================
 var RechFormularUi = (function () {
     var VORLAGEN = [['schlicht', 'Schlicht'], ['modern', 'Modern'], ['klassisch', 'Klassisch']];
+    var VORLAGE_KEY = 'stackr_rech_vorlage';   // einziger Ort des localStorage-Schluessels
     var INTERVALLE = [['monatlich', 'Monatlich'], ['quartal', 'Quartalsweise'], ['halbjaehrlich', 'Halbjährlich'], ['jaehrlich', 'Jährlich'], ['woechentlich', 'Wöchentlich']];
     var EINHEITEN = ['Stück', 'Std.', 'pauschal'];
     var SCHRITTE = [{ nr: 1, titel: 'Wer?' }, { nr: 2, titel: 'Was?' }, { nr: 3, titel: 'Fertig?' }];
@@ -194,8 +195,14 @@ var RechFormularUi = (function () {
         };
     }
 
+    // Gewaehlte Rechnungsvorlage ('schlicht'|'modern'|'klassisch'), Fallback 'schlicht'
+    function gewaehlteVorlage() {
+        try { var v = localStorage.getItem(VORLAGE_KEY); if (v && VORLAGEN.some(function (x) { return x[0] === v; })) return v; } catch (e) { /* egal */ }
+        return 'schlicht';
+    }
+
     function ladeVorlage() {
-        try { var v = localStorage.getItem('stackr_rech_vorlage'); if (v && VORLAGEN.some(function (x) { return x[0] === v; })) vorlage = v; } catch (e) { /* egal */ }
+        vorlage = gewaehlteVorlage();
     }
 
     // ---- Aufbau ----
@@ -575,15 +582,20 @@ var RechFormularUi = (function () {
         if (lagerFehler.length) { setzeBeschaeftigt(false); zeigeFehler(lagerFehler); return; }
         RechFormular.fertigstellen(z.id).then(function (res) {
             setzeBeschaeftigt(false);
-            if (!res.ok) { RechApp.markClean(); zeigeFehler(res.fehlerDetails || [{ text: res.fehler, feld: null }]); return; }
+            if (!res.ok) { zeigeFehler(res.fehlerDetails || [{ text: res.fehler, feld: null }]); return; }
             var d = res.dokument;
-            if (!res.bereitsFertig) (d.positionen || []).forEach(function (p) { markiereLagerVerkauft(p.lagerArtikelId); });
+            var hinweise = [];
+            if (!res.bereitsFertig) (d.positionen || []).forEach(function (p) {
+                if (!markiereLagerVerkauft(p.lagerArtikelId)) hinweise.push({ text: 'Ein Artikel aus dem Lager ist nicht mehr verfügbar. Bitte Lager prüfen.', typ: 'warning' });
+            });
             var wk = '';
             if (z.wiederholen && z.typ === 'rechnung' && !res.bereitsFertig && typeof Wiederkehrend !== 'undefined' && Wiederkehrend.regelAnlegen) {
-                Wiederkehrend.regelAnlegen(d, z.intervall); wk = ' Wiederholung eingerichtet.';
+                try { Wiederkehrend.regelAnlegen(d, z.intervall); wk = ' Wiederholung eingerichtet.'; }
+                catch (e) { hinweise.push({ text: 'Wiederholung konnte nicht eingerichtet werden.', typ: 'error' }); }
             }
             RechApp.markClean();
             Utils.showToast((z.typ === 'angebot' ? 'Angebot ' : 'Rechnung ') + d.nummer + ' erstellt.' + wk, 'success');
+            hinweise.forEach(function (h) { Utils.showToast(h.text, h.typ); });
             RechApp.navigate('dokumente');
         }, function () {
             setzeBeschaeftigt(false);
@@ -591,12 +603,14 @@ var RechFormularUi = (function () {
         });
     }
 
-    // Lager erst beim Fertigstellen als verkauft markieren, nie beim Entwurf (Entwurf ist kein Beleg)
+    // Lager erst beim Fertigstellen als verkauft markieren, nie beim Entwurf (Entwurf ist kein Beleg).
+    // Liefert false, wenn der Artikel nicht mehr verfuegbar ist (dann wird nichts markiert).
     function markiereLagerVerkauft(artId) {
-        if (!artId) return;
+        if (!artId) return true;
         var art = Store.getPurchases(true).find(function (a) { return a.id === artId; });
-        if (!art || art.status !== 'verfuegbar') return;
+        if (!art || art.status !== 'verfuegbar') return false;
         Store.savePurchase(Object.assign({}, art, { status: 'verkauft', verkaufsdatum: art.verkaufsdatum || heute() }));
+        return true;
     }
 
     // ---- Lager-Auswahl ----
@@ -698,7 +712,7 @@ var RechFormularUi = (function () {
         Array.prototype.forEach.call(root.querySelectorAll('input[name="rfVorlage"]'), function (r) {
             r.addEventListener('change', function () {
                 vorlage = this.value;
-                try { localStorage.setItem('stackr_rech_vorlage', vorlage); } catch (e) { /* egal */ }
+                try { localStorage.setItem(VORLAGE_KEY, vorlage); } catch (e) { /* egal */ }
                 aktualisiereVorschau();
             });
         });
@@ -709,7 +723,8 @@ var RechFormularUi = (function () {
         // reine Funktionen (Tests)
         neuerZustand: neuerZustand, zustandAusEntwurf: zustandAusEntwurf, dokumentAusZustand: dokumentAusZustand,
         felderFuer: felderFuer, zeigeBefreiung: zeigeBefreiung, schrittPruefung: schrittPruefung,
-        datumsFrage: datumsFrage, schrittFuerFeld: schrittFuerFeld, feldId: feldId, positionLeer: positionLeer
+        datumsFrage: datumsFrage, schrittFuerFeld: schrittFuerFeld, feldId: feldId, positionLeer: positionLeer,
+        gewaehlteVorlage: gewaehlteVorlage
     };
 })();
 if (typeof window !== 'undefined') window.RechFormularUi = RechFormularUi;

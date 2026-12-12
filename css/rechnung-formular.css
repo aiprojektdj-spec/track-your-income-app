@@ -58,7 +58,7 @@
 /* Fehler (aria-live) */
 .rf-fehler { margin-bottom: 14px; padding: 12px 14px; border-radius: var(--radius-sm, 8px); background: var(--danger-bg, #fdecec); border: 1px solid var(--danger, #dc2626); }
 .rf-fehler ul { margin: 0; padding-left: 18px; }
-.rf-fehler-link { background: none; border: 0; padding: 4px 6px; color: inherit; text-decoration: underline; cursor: pointer; font: inherit; min-height: 32px; }
+.rf-fehler-link { background: none; border: 0; padding: 4px 6px; color: inherit; text-decoration: underline; cursor: pointer; font: inherit; min-height: 44px; }
 .rf [aria-invalid="true"] { border-color: var(--danger, #dc2626); outline: 2px solid var(--danger, #dc2626); }
 
 /* Fokus immer sichtbar */

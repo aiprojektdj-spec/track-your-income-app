@@ -230,3 +230,14 @@ html:has(.landing){scroll-behavior:smooth;scroll-padding-top:32px;color-scheme:d
 .landing .ad-chart .ad-area{fill:rgb(232 255 74 / 10%)}
 :root[data-theme=light] .landing .ad-chart .ad-area{fill:rgb(232 255 74 / 40%)}
 .landing .ad-brand::after{margin-left:-4px}
+.landing .voices{padding-block:80px;border-top:1px solid var(--line)}
+.landing .voices h2{margin:0 0 40px}
+.landing .voices-grid{display:grid;grid-template-columns:1.4fr 1fr;gap:20px}
+.landing .voice{margin:0;padding:28px;background:var(--surface);border:1px solid var(--line);border-radius:12px;display:flex;flex-direction:column;justify-content:space-between;gap:24px}
+.landing .voice blockquote{margin:0}
+.landing .voice figcaption{font-size:14px;color:var(--muted)}
+.landing .voice figcaption strong{display:block;color:var(--text)}
+.landing .voice-lead{border-top:3px solid var(--brand)}
+.landing .voice-lead blockquote{font-size:24px;line-height:1.5}
+.landing .voices-note{margin:20px 0 0;font-size:13px;color:var(--muted)}
+@media(max-width:760px){.landing .voices{padding-block:56px}.landing .voices-grid{grid-template-columns:1fr}.landing .voice-lead blockquote{font-size:20px}}

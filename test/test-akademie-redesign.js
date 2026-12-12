@@ -73,6 +73,7 @@ function load(options = {}) {
         window: { scrollTo() {} },
         App: { navigate() {} }
     });
+    vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'js', 'backup-merker.js'), 'utf8'), context);
     const A = vm.runInContext(source + '\nAkademie;', context);
     return {
         A, calls, state, storage,

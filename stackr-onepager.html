@@ -29,9 +29,9 @@
     --surface:   #101312;
     --card:      #161a18;
     --border:    rgba(255,255,255,.07);
-    --border-hi: rgba(16,185,129,.28);
-    --accent:    #10b981;
-    --accent2:   #0da271;
+    --border-hi: rgba(232,255,74,.28);
+    --accent:    #E8FF4A;
+    --accent2:   #D9F02E;
     --text:      #eef2f0;
     --muted:     #71807a;
     --subtle:    #9ba8a1;
@@ -56,7 +56,7 @@ body {
     width: 100%;
     max-width: 800px;
     background:
-        radial-gradient(ellipse 680px 340px at 50% -8%, rgba(16,185,129,.13), transparent 70%),
+        radial-gradient(ellipse 680px 340px at 50% -8%, rgba(232,255,74,.13), transparent 70%),
         var(--bg);
     border: 1px solid var(--border);
     border-radius: 22px;
@@ -71,8 +71,8 @@ body {
 .brand-tag {
     margin-left: auto;
     font-size: 11px;
-    color: #34d399;
-    background: rgba(16,185,129,.1);
+    color: #E8FF4A;
+    background: rgba(232,255,74,.1);
     border: 1px solid var(--border-hi);
     padding: 4px 12px;
     border-radius: 999px;
@@ -88,7 +88,7 @@ body {
     margin-bottom: 14px;
 }
 .hero-h1 .grad {
-    background: linear-gradient(135deg, #34d399, #10b981, #059669);
+    background: linear-gradient(135deg, #E8FF4A, #E8FF4A, #D9F02E);
     -webkit-background-clip: text;
     -webkit-text-fill-color: transparent;
     background-clip: text;
@@ -112,7 +112,7 @@ body {
     font-weight: 700;
     letter-spacing: 1px;
     text-transform: uppercase;
-    color: #34d399;
+    color: #E8FF4A;
     margin-bottom: 14px;
 }
 
@@ -134,8 +134,8 @@ body {
     height: 19px;
     margin-top: 2px;
     border-radius: 6px;
-    background: rgba(16,185,129,.12);
-    border: 1px solid rgba(16,185,129,.28);
+    background: rgba(232,255,74,.12);
+    border: 1px solid rgba(232,255,74,.28);
     color: var(--accent);
     display: flex;
     align-items: center;
@@ -169,7 +169,7 @@ body {
     border: 1px solid var(--border-hi);
     border-radius: 18px;
     overflow: hidden;
-    background: linear-gradient(135deg, rgba(16,185,129,.07), rgba(5,150,105,.03));
+    background: linear-gradient(135deg, rgba(232,255,74,.07), rgba(232,255,74,.03));
 }
 .offer-price {
     padding: 26px 28px;
@@ -196,7 +196,7 @@ body {
     align-items: center;
     gap: 11px;
     background: linear-gradient(135deg, var(--accent), var(--accent2));
-    color: #fff;
+    color: #111;
     border-radius: 11px;
     padding: 12px 16px;
     text-decoration: none;
@@ -248,6 +248,7 @@ body {
     .offer { grid-template-columns: 1fr; }
     .offer-price { border-right: none; border-bottom: 1px solid var(--border); }
 }
+.brand-icon{background:linear-gradient(#E8FF4A 50%,#fff 50%);-webkit-background-clip:text;background-clip:text;color:transparent}
 </style>
 </head>
 <body>

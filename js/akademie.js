@@ -1838,7 +1838,7 @@ const Akademie = {
 
         const flags = {
             eurExported: localStorage.getItem('akademie_flag_eur_exported') === '1',
-            hasBackup:   !!localStorage.getItem('_fs_backup_last') || !!localStorage.getItem('last_backup_date')
+            hasBackup:   !!BackupMerker.lesen('_fs_backup_last') || !!BackupMerker.lesen('last_backup_date')
         };
 
         const progress = this._getProgress();

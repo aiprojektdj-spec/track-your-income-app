@@ -1155,8 +1155,11 @@ const Euer = {
         if (typeof ApexCharts !== 'undefined') {
             const d = this._lastRenderData;
             const isDark = document.documentElement.getAttribute('data-theme') !== 'light';
-            const textMuted = isDark ? '#71717a' : '#9ca3af';
-            const borderColor = isDark ? '#27272a' : '#e4e4e7';
+            const css = getComputedStyle(document.documentElement);
+            const token = name => css.getPropertyValue(name).trim();
+            const textMuted = token('--muted');
+            const borderColor = token('--line');
+            const serien = [1, 2, 3, 4, 5, 6].map(n => token('--chart-' + n));
 
             // Monats-Balken
             const monthEl = document.getElementById('euerMonthChart');
@@ -1170,7 +1173,7 @@ const Euer = {
                     ],
                     xaxis: { categories: months, labels: { style: { fontSize: '10px', colors: textMuted } }, axisBorder: { show: false }, axisTicks: { show: false } },
                     yaxis: { labels: { formatter: v => v >= 1000 ? (v/1000).toLocaleString('de-DE',{maximumFractionDigits:1})+'k€' : v+'€', style: { fontSize: '10px', colors: textMuted } } },
-                    colors: ['#22c55e', '#ef4444'],
+                    colors: serien.slice(0, 2),
                     plotOptions: { bar: { borderRadius: 3, columnWidth: '65%', borderRadiusApplication: 'end' } },
                     dataLabels: { enabled: false },
                     grid: { borderColor, strokeDashArray: 3, padding: { left: 0, right: 0 } },
@@ -1184,13 +1187,16 @@ const Euer = {
             // Donut Ausgaben
             const donutEl = document.getElementById('euerDonutChart');
             if (donutEl && d.donutLabels && d.donutValues) {
+                // Sechs Diagrammfarben: Posten ohne Betrag weglassen, ab dem siebten zusammenfassen
+                const posten = d.donutLabels.map((l, i) => [l, d.donutValues[i]]).filter(p => p[1] > 0).sort((a, b) => b[1] - a[1]);
+                if (posten.length > 6) posten.push(['Übrige', posten.splice(5).reduce((sum, p) => sum + p[1], 0)]);
                 const total = d.donutValues.reduce((a,b) => a+b, 0);
                 if (total > 0) {
                     const donutChart = new ApexCharts(donutEl, {
                         chart: { type: 'donut', height: 200, background: 'transparent', fontFamily: 'inherit', animations: { enabled: true, speed: 500 } },
-                        series: d.donutValues,
-                        labels: d.donutLabels,
-                        colors: ['#ef5350','#f5a623','#3b82f6','#8b93f8','#ec4899','#10b981','#6b7280','#f97316'],
+                        series: posten.map(p => p[1]),
+                        labels: posten.map(p => p[0]),
+                        colors: serien,
                         dataLabels: { enabled: false },
                         plotOptions: { pie: { donut: { size: '68%', labels: { show: true, total: { show: true, label: 'Gesamt', color: textMuted, fontSize: '11px', formatter: () => total.toLocaleString('de-DE',{style:'currency',currency:'EUR'}) } } } } },
                         legend: { position: 'bottom', fontSize: '10px', labels: { colors: textMuted }, itemMargin: { horizontal: 5, vertical: 2 } },

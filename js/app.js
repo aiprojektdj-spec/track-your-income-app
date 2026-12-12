@@ -272,7 +272,7 @@ const App = {
         `;
 
         const footer = `
-            ${hasData ? `<button class="btn" id="updateBackupNow"><i class="ti ti-device-floppy"></i> Backup jetzt herunterladen</button>` : ''}
+            ${hasData ? `<button class="btn" id="updateBackupNow"><i class="ti ti-device-floppy"></i> Backup herunterladen (nur „${Utils.escapeHtml(BackupMerker.firmaName())}“)</button>` : ''}
             <button class="btn btn-primary" data-action="close-modal">Verstanden</button>
         `;
 
@@ -283,7 +283,7 @@ const App = {
             const data = Store.exportAll();
             const filename = `reselling_backup_v${newV}_${Utils.todayISO()}.json`;
             Utils.downloadFile(data, filename, 'application/json');
-            localStorage.setItem('last_backup_date', new Date().toISOString());
+            BackupMerker.exportiert();
             Utils.showToast('Backup heruntergeladen', 'success');
         });
     },
@@ -1237,17 +1237,17 @@ const App = {
         // Auto-Backup läuft jetzt vollautomatisch via IndexedDB (Store._triggerAutoBackup)
         // Hier nur Erinnerung für manuelles JSON-Export alle 30 Tage
         if (typeof CloudSync !== 'undefined' && CloudSync.isHealthy()) return; // Cloud-Sync übernimmt bereits nachweislich das Backup
-        const lastBackup = localStorage.getItem('last_backup_date');
+        const lastBackup = BackupMerker.lesen('last_backup_date');
         if (!lastBackup) {
             setTimeout(() => {
-                Utils.showToast('Tipp: Regelmäßig Backup herunterladen — Backup & Daten im Menü', 'info');
+                Utils.showToast(`Tipp: Regelmäßig Backup für „${BackupMerker.firmaName()}“ herunterladen — Backup & Daten im Menü`, 'info');
             }, 4000);
             return;
         }
         const daysSince = Math.floor((Date.now() - new Date(lastBackup).getTime()) / 86400000);
         if (daysSince >= 30) {
             setTimeout(() => {
-                Utils.showToast(`Letztes Backup vor ${daysSince} Tagen — bitte herunterladen!`, 'warning');
+                Utils.showToast(`Letztes Backup für „${BackupMerker.firmaName()}“ vor ${daysSince} Tagen — bitte herunterladen!`, 'warning');
             }, 3000);
         }
     },
@@ -2072,11 +2072,11 @@ const App = {
 
     showBackupModal() {
         const si = this._getStorageInfo();
-        const lastBackup = localStorage.getItem('last_backup_date');
+        const lastBackup = BackupMerker.lesen('last_backup_date');
         const lastBackupStr = lastBackup ? Utils.formatDate(lastBackup.split('T')[0]) : 'Noch kein Backup';
         const fsFolder = Store.getFsBackupFolderName();
-        const fsLastFile = localStorage.getItem('_fs_backup_last_file') || '—';
-        const fsLastTs   = localStorage.getItem('_fs_backup_last');
+        const fsLastFile = BackupMerker.lesen('_fs_backup_last_file') || '—';
+        const fsLastTs   = BackupMerker.lesen('_fs_backup_last');
         const fsLastStr  = fsLastTs ? new Date(fsLastTs).toLocaleString('de-DE') : '—';
         const fsSupported = !!window.showDirectoryPicker;
 
@@ -2093,6 +2093,7 @@ const App = {
             </div>
             <div class="section" style="border:2px solid var(--success);border-radius:8px;padding:14px;background:rgba(34,197,94,0.04);margin-bottom:4px;">
                 <div class="section-title" style="color:var(--success);"><i class="ti ti-device-floppy"></i> Datei-Backup — Ordner auf deinem PC</div>
+                <p style="margin-bottom:8px;color:var(--text-secondary);font-size:12px;">Jede Datei enthält nur die gerade aktive Firma (<strong>${Utils.escapeHtml(BackupMerker.firmaName())}</strong>).</p>
                 ${!fsSupported ? `
                     <div style="background:rgba(220,38,38,0.1);border-radius:6px;padding:10px;font-size:13px;color:var(--danger);">
                         <i class="ti ti-alert-triangle"></i> Dein Browser unterstützt kein Datei-Backup. Bitte <strong>Chrome</strong> oder <strong>Edge</strong> verwenden.
@@ -2153,8 +2154,9 @@ const App = {
                 <div id="idbSnapshotsList" style="font-size:13px;color:var(--text-secondary);">Lade Snapshots…</div>
             </div>
             <div class="section">
-                <div class="section-title">Manuelles Backup herunterladen</div>
-                <p style="margin-bottom:8px;color:var(--text-secondary);font-size:13px;">Letztes manuelles Backup: <strong>${lastBackupStr}</strong></p>
+                <div class="section-title">Manuelles Backup — nur „${Utils.escapeHtml(BackupMerker.firmaName())}“</div>
+                <p style="margin-bottom:8px;color:var(--text-secondary);font-size:13px;">Enthält ausschließlich die aktive Firma. Weitere Firmen einzeln exportieren oder das Komplett-Backup unten nutzen.</p>
+                <p style="margin-bottom:8px;color:var(--text-secondary);font-size:13px;">Letztes Backup dieser Firma: <strong>${lastBackupStr}</strong></p>
                 <div style="display:flex;gap:10px;flex-wrap:wrap;">
                     <button class="btn btn-primary" id="exportBackupBtn"><i class="ti ti-package-export"></i> Backup herunterladen</button>
                     <button class="btn btn-secondary" id="exportEncryptedBtn"><i class="ti ti-lock"></i> Verschlüsseltes Backup</button>
@@ -2608,7 +2610,7 @@ const App = {
             const data = Store.exportAll();
             const filename = 'reselling_backup_' + Utils.todayISO() + '.json';
             Utils.downloadFile(data, filename, 'application/json');
-            localStorage.setItem('last_backup_date', new Date().toISOString());
+            BackupMerker.exportiert();
             Utils.showToast('Backup heruntergeladen', 'success');
         });
 
@@ -2624,7 +2626,7 @@ const App = {
             this._encryptBackup(Store.exportAll(), pw).then(enc => {
                 const filename = 'reselling_backup_' + Utils.todayISO() + '.enc.json';
                 Utils.downloadFile(JSON.stringify(enc), filename, 'application/json');
-                localStorage.setItem('last_backup_date', new Date().toISOString());
+                BackupMerker.exportiert();
                 Utils.showToast('Verschlüsseltes Backup heruntergeladen', 'success');
             }).catch(err => Utils.showToast('Verschlüsseltes Backup fehlgeschlagen: ' + Utils.errorText(err, 'Bitte erneut versuchen.'), 'error'));
         });

@@ -446,7 +446,7 @@ var BackupCrypto = (function () {
             a.download = name;
             document.body.appendChild(a); a.click();
             setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 0);
-            try { localStorage.setItem('last_backup_date', new Date().toISOString()); } catch (e) {}
+            BackupMerker.alleExportiert();
             _toast('Verschlüsseltes Backup gespeichert: ' + name, 'success', 5000);
         } catch (e) {
             console.error('[Backup] export', e);

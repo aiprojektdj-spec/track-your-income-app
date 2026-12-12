@@ -1,0 +1,64 @@
+// Probelauf der Alt-Sync-Loeschung ueber den echten Endpunkt api/blob-cleanup.js gegen einen
+// Supabase-Preview-Branch. Nur erfundene Daten.
+//
+//   $env:SUPABASE_URL = 'https://<branch-ref>.supabase.co'
+//   $env:SUPABASE_SERVICE_ROLE_KEY = '<Service-Key des Branches, nie in Dateien oder Chat>'
+//   node scripts/probelauf-alt-sync.js
+//
+// Voraussetzung: auf dem Branch laufen Basis-Migrationen (sync, storage, ...) und das Prod-Delta.
+'use strict';
+
+var url = process.env.SUPABASE_URL || '', key = process.env.SUPABASE_SERVICE_ROLE_KEY || '';
+if (!url || !key) { console.log('SUPABASE_URL und SUPABASE_SERVICE_ROLE_KEY fehlen.'); process.exit(1); }
+if (url.indexOf('usrhhjwvoefjdgrwovkg') !== -1) { console.log('Abbruch: das ist die Produktion.'); process.exit(1); }
+
+process.env.STORAGE_BACKEND = 'supabase';
+process.env.BLOB_BACKEND = 'supabase';
+process.env.CRON_SECRET = 'probelauf';
+['STORAGE_MIRROR', 'ALERT_WEBHOOK_URL', 'WHOP_API_KEY', 'BLOB_READ_WRITE_TOKEN', 'ALT_SYNC_STICHTAG',
+ 'ALT_SYNC_LOESCHUNG', 'SYNC_LOESCHUNG'].forEach(function (k) { delete process.env[k]; });
+
+var store   = require('../api/_sync-store.js');
+var db      = require('../api/_db.js');
+var cleanup = require('../api/blob-cleanup.js');
+
+var U = 'user_probelauf_' + Date.now(), ALT = 'co_probealt' + Date.now(), NEU = 'co_probeneu' + Date.now();
+var ok = 0, alle = 0;
+function check(name, bed) { alle++; if (bed) ok++; console.log((bed ? '✓ ' : '✗ ') + name); }
+
+function lauf() {
+    return new Promise(function (fertig) {
+        var res = { setHeader: function () {}, status: function (s) { return {
+            json: function (j) { fertig({ status: s, body: j }); }, end: function () { fertig({ status: s }); } }; } };
+        cleanup({ method: 'GET', url: '/api/blob-cleanup', query: {}, headers: { authorization: 'Bearer probelauf' } }, res);
+    });
+}
+async function scopes() { return (await store.listScopesAlle(U)) || []; }
+async function offen() { return ((await db.rpc('sync_umgezogene_firmen', {})) || []).map(function (r) { return r.company_id; }); }
+
+(async function () {
+    for (var s of ['__account', ALT, NEU]) {
+        await store.claimScope(U, s, 20);
+        await store.put(U, s, { version: 1, ct: 'probe' });
+    }
+    var r = await fetch(url.replace(/\/+$/, '') + '/rest/v1/alt_sync_umzug', {
+        method: 'POST',
+        headers: { apikey: key, Authorization: 'Bearer ' + key, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ company_id: ALT, user_id: U, umgezogen_am: new Date(Date.now() - 31 * 86400000).toISOString() })
+    });
+    check('Testdaten angelegt (Umzug vor 31 Tagen)', r.ok && (await scopes()).indexOf(ALT) !== -1);
+
+    var a = await lauf();
+    check('Probelauf: Endpunkt 200', a.status === 200);
+    check('Probelauf: nichts geloescht, Firma bleibt offen', (await scopes()).indexOf(ALT) !== -1 && (await offen()).indexOf(ALT) !== -1);
+
+    process.env.ALT_SYNC_LOESCHUNG = 'aktiv';
+    var b = await lauf();
+    var danach = await scopes();
+    check('Scharf: Endpunkt 200', b.status === 200);
+    check('Scharf: umgezogene Firma geloescht und erledigt', danach.indexOf(ALT) === -1 && (await offen()).indexOf(ALT) === -1);
+    check('Scharf: zweite Firma und Kontoliste bleiben', danach.indexOf(NEU) !== -1 && !!(await store.get(U, '__account')));
+
+    console.log('\n' + ok + '/' + alle + ' bestanden. Danach Branch loeschen.');
+    process.exit(ok === alle ? 0 : 1);
+})().catch(function (e) { console.log('✗ Abbruch: ' + e.message); process.exit(1); });

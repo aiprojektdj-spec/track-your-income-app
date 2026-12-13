@@ -1685,6 +1685,8 @@ const Store = {
             if (idx >= 0) {
                 const old = Object.assign({}, sales[idx]);
                 if (this.isLocked(old)) return sale; // GoBD: festgeschriebene/stornierte Verkäufe nicht bearbeitbar
+                const beleg = typeof RechAusVerkauf !== 'undefined' ? RechAusVerkauf.aenderungGesperrt(old, sale) : '';
+                if (beleg) return { blocked: true, reason: 'beleg', text: beleg };
                 this._ustStempel(sale, old);
                 this._addAuditEntry('bearbeitet', 'verkauf', sale.id, old, sale, 'Verkauf bearbeitet');
                 sales[idx] = this._stampRecord(sale);
@@ -1769,6 +1771,11 @@ const Store = {
         return sale;
     },
 
+    // Verkauf mit gestelltem Rechnungsbeleg (rechnungen/js/rechnung-aus-verkauf.js): '' = frei
+    _belegSperre(saleId) {
+        return typeof RechAusVerkauf !== 'undefined' ? RechAusVerkauf.verkaufGesperrt(saleId) : '';
+    },
+
     // _allowInvoiceLinked: nur von der internen Rechnung-Stornieren-Kaskade (siehe stornoInvoice) gesetzt.
     // Direkte/externe Aufrufe (z.B. Storno-Button in Buchungen) dürfen einen rechnungsverknüpften
     // Verkauf nicht isoliert stornieren — das muss über die Rechnung laufen, sonst zeigt die Rechnung
@@ -1778,6 +1785,8 @@ const Store = {
         const s = sales.find(x => x.id === id);
         if (!s || s.storniert || s.gegengebucht) return { ok: false };
         if (s._invoiceId && !_allowInvoiceLinked) return { blocked: true, reason: 'invoice' };
+        const beleg = this._belegSperre(id);
+        if (beleg) return { blocked: true, reason: 'beleg', text: beleg };
         if (this.isPeriodLocked(s.datum)) {
             // F6: Gegenbuchung statt rückwirkendem Storno (s. _gegenbuchen). Die Ware geht wie
             // bisher ins Lager zurück; die Gegenbuchung selbst verknüpft keine Einkäufe.
@@ -1819,6 +1828,8 @@ const Store = {
         const s = this.getAllSalesRaw().find(x => x.id === id);
         if (!s) return { ok: false };
         if (s._invoiceId) return { blocked: true, reason: 'invoice' }; // stammt aus Rechnung → über die Rechnung stornieren
+        const beleg = this._belegSperre(id);
+        if (beleg) return { blocked: true, reason: 'beleg', text: beleg };
         if (this.isLocked(s)) {
             if (!s.storniert && !s.gegengebucht) this.stornoSale(id, 'Storno statt Löschung — Periode abgeschlossen');
             return { storno: true };
@@ -3227,6 +3238,11 @@ const Store = {
         // R7: „Server führt“ → die Nummer holt der Aufrufer vorab vom Server (ServerStore.nummer)
         if (neu && !r.nummer && typeof ServerStore !== 'undefined' && ServerStore.vergibtNummer(this._companyId)) {
             if (typeof Utils !== 'undefined' && Utils.showToast) Utils.showToast('Retoure nicht gespeichert: Nummer vom Server fehlt.', 'error');
+            return null;
+        }
+        const beleg = neu && r.saleId ? this._belegSperre(r.saleId) : '';
+        if (beleg) {
+            if (typeof Utils !== 'undefined' && Utils.showToast) Utils.showToast(beleg, 'error');
             return null;
         }
         if (!r.id) { r.id = this.generateId(); r.createdAt = new Date().toISOString(); r.nummer = r.nummer || this.nextRetourenNumber(); }

@@ -638,7 +638,8 @@ const Lager = {
         if (stornoBtn) stornoBtn.addEventListener('click', () => {
             const grund = prompt('Stornogrund angeben (Pflicht für Revisionssicherheit):');
             if (!grund) return;
-            Store.stornoSale(s.id, grund);
+            const res = Store.stornoSale(s.id, grund);
+            if (res && res.blocked) { Utils.showToast(res.text || 'Dieser Verkauf stammt aus einer Rechnung — bitte über die Rechnung stornieren.', 'error'); return; }
             App.closeModal();
             Utils.showToast('Verkauf storniert', 'success');
             refresh();
@@ -648,7 +649,7 @@ const Lager = {
         if (saveBtn) saveBtn.addEventListener('click', () => {
             let plat = (document.getElementById('se_plattform') || {}).value || s.verkaufsplattform;
             if (plat && plat !== 'Sonstiges') Store.addPlatform(plat);
-            Store.saveSale({
+            const res = Store.saveSale({
                 ...s,
                 datum: Utils.getDateInputValue('se_datum'),
                 verkaufsplattform: plat,
@@ -660,6 +661,7 @@ const Lager = {
                 kaeufer: document.getElementById('se_kaeufer').value.trim(),
                 notizen: document.getElementById('se_notizen').value.trim()
             });
+            if (res && res.blocked) { Utils.showToast(res.text, 'error'); return; }
             App.closeModal();
             Utils.showToast('Verkauf aktualisiert', 'success');
             refresh();

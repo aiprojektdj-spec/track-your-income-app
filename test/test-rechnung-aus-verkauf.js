@@ -168,6 +168,42 @@ async function durchlauf(o) {
         S.getClosedYears = () => [2026];
         assert.ok(!c.RechTeilen.bezahltZuruecknehmen(rid).ok);
     });
+    await check('Sperre: Verkauf mit gestelltem Beleg nicht stornierbar/loeschbar/retournierbar/aenderbar', async () => {
+        const c = welt(), S = c.Store;
+        const v = S.saveSale({ datum: '2026-03-01', verkaufspreis: 119 });
+        const e = c.RechAusVerkauf.entwurfAus([v.id]).dokument;
+        assert.strictEqual(S._belegSperre(v.id), '', 'Entwurf zaehlt nicht');
+        c.RechFormular.speichereEntwurf(Object.assign({}, e, { kundeId: 'de' }));
+        assert.ok((await c.RechFormular.fertigstellen(e.id)).ok);
+        const vorher = JSON.stringify(S.getAllSalesRaw());
+        for (const r of [S.stornoSale(v.id, 'x'), S.deleteSale(v.id), S.saveSale(Object.assign({}, v, { verkaufspreis: 100 })),
+            S.saveSale(Object.assign({}, v, { datum: '2026-03-02' }))]) {
+            assert.ok(r.blocked && /Storniere zuerst die Rechnung/.test(r.text), JSON.stringify(r));
+        }
+        assert.strictEqual(S.saveRetoure({ datum: '2026-04-01', saleId: v.id, erstattungBetrag: 10 }), null);
+        assert.strictEqual(S.getRetouren().length, 0);
+        assert.strictEqual(JSON.stringify(S.getAllSalesRaw()), vorher, 'Verkauf unveraendert');
+        const n = S.saveSale(Object.assign({}, v, { notizen: 'ok' }));
+        assert.ok(!n.blocked && S.getSales()[0].notizen === 'ok', 'andere Felder bleiben aenderbar');
+        assert.ok((await c.StornoVorgang.ausfuehren({ invoiceId: e.id, grund: 'fehler' })).ok);
+        assert.ok(S.stornoSale(v.id, 'x').storniert, 'nach Rechnungsstorno frei');
+    });
+    await check('Entwurf zu geaendertem/geloeschtem Verkauf wird beim Fertigstellen abgelehnt', async () => {
+        const c = welt(), S = c.Store;
+        for (const aendere of [v => S.saveSale(Object.assign({}, v, { verkaufspreis: 50 })), v => S.deleteSale(v.id), v => S.stornoSale(v.id, 'x')]) {
+            const v = S.saveSale({ datum: '2026-03-01', verkaufspreis: 119 });
+            const e = c.RechAusVerkauf.entwurfAus([v.id]).dokument;
+            c.RechFormular.speichereEntwurf(Object.assign({}, e, { kundeId: 'de' }));
+            aendere(v);
+            assert.ok(!(await c.RechFormular.fertigstellen(e.id)).ok);
+            assert.strictEqual(dok(S, e.id).nummer, '');
+        }
+    });
+    await check('Seiten mit Verkaufsbearbeitung laden die Sperre', () => {
+        const fs = require('fs'), path = require('path');
+        ['js/app-loader.js', 'lager/index.html', 'rechnungen/index.html'].forEach(f =>
+            assert.ok(fs.readFileSync(path.join(__dirname, '..', f), 'utf8').includes('rechnung-aus-verkauf.js'), f));
+    });
     await check('mailto kodiert', () => {
         const c = welt();
         c.RechFormularUi = { firmaDaten: () => ({ firmenname: 'A & B' }) };

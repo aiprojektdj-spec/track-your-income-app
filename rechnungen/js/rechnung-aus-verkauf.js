@@ -50,6 +50,27 @@ var RechAusVerkauf = (function () {
         return b;
     }
 
+    // Steht ein gestellter, nicht stornierter Beleg zum Verkauf? Dann darf der Verkauf nicht storniert,
+    // gelöscht, retourniert oder im Betrag geändert werden. Entwürfe zählen nicht. Braucht nur Store.
+    var SPERRTEXT = 'Zu diesem Verkauf gibt es eine Rechnung. Storniere zuerst die Rechnung.';
+    function verkaufGesperrt(saleId) {
+        var da = (Store.getRechInvoices() || []).some(function (d) {
+            return d.typ === 'rechnung' && d.status !== 'storniert' && !d._storniert && !d.geloescht
+                && (d.ausVerkaufIds || []).indexOf(saleId) >= 0;
+        });
+        return da ? SPERRTEXT : '';
+    }
+
+    // Bearbeiten: gesperrt ist nur, was der Beleg spiegelt (Betrag, Datum, Land, Artikel).
+    // Gebühren, Kosten, Notizen usw. bleiben änderbar.
+    function kern(s) {
+        return JSON.stringify([Number(s.verkaufspreis) || 0, Number(s.versandkostenKaeufer) || 0, s.datum || '',
+            s.land || 'DE', !!s.ausfuhrnachweis, einkaufIds(s)]);
+    }
+    function aenderungGesperrt(alt, neu) {
+        return kern(alt) === kern(neu) ? '' : verkaufGesperrt(alt.id);
+    }
+
     // Warum darf zu diesem Verkauf keine (weitere) Rechnung entstehen? null = frei
     function sperrgrund(sale, ausserId) {
         if (!aktiv(sale)) return 'Der Verkauf ist storniert.';
@@ -249,6 +270,6 @@ var RechAusVerkauf = (function () {
     }
     if (typeof document !== 'undefined' && document.addEventListener) document.addEventListener('click', klick);
 
-    return { entwurfAus: entwurfAus, pruefeVerknuepfung: pruefeVerknuepfung, zahlDatum: zahlDatum, kleinBei: kleinBei };
+    return { entwurfAus: entwurfAus, pruefeVerknuepfung: pruefeVerknuepfung, zahlDatum: zahlDatum, kleinBei: kleinBei, verkaufGesperrt: verkaufGesperrt, aenderungGesperrt: aenderungGesperrt };
 })();
 if (typeof window !== 'undefined') window.RechAusVerkauf = RechAusVerkauf;

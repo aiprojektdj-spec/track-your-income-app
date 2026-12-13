@@ -109,6 +109,7 @@ function load(options = {}) {
     };
     const media = eventTarget({ matches: true });
     const window = eventTarget({ matchMedia: () => media });
+    if (options.search) window.location = { search: options.search };
     if (options.cookieApi !== false) window.CookieBanner = { reset: () => { resets++; } };
     const context = { document, window, localStorage };
     if (options.otherPage) document.querySelector = () => null;
@@ -136,6 +137,15 @@ function assertMenu(page, open) {
     assert.strictEqual(page.get('.menu-toggle').getAttribute('aria-label'), open ? 'Menü schließen' : 'Menü öffnen');
     assert.strictEqual(page.get('#navigation').classList.contains('is-open'), open);
 }
+
+test('Bio-Links ?k=ig / ?k=tt tauschen nur den Monatscheckout', () => {
+    const ig = load({ search: '?k=ig' });
+    assertCheckout(ig, 'https://whop.com/checkout/plan_frrwppY9QxwDd');
+    ig.year().dispatch('click');
+    assertCheckout(ig, YEAR);
+    assertCheckout(load({ search: '?utm=x&k=tt' }), 'https://whop.com/checkout/plan_kznHnpQ2Sx6Ym');
+    assertCheckout(load({ search: '?k=constructor' }), MONTH);
+});
 
 test('Ohne JavaScript bleiben Inhalt, Anmeldung und korrekt beschrifteter Monatscheckout erreichbar', () => {
     const document = createDocument();

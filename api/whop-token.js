@@ -19,6 +19,9 @@ var RATE_MAX    = 8; // Requests pro Minute pro IP — Login passiert nicht öft
 var REDIRECT_URIS = {
     'getstackr.de':                     'https://getstackr.de/app.html',
     'track-your-income-app.vercel.app': 'https://track-your-income-app.vercel.app/app.html',
+    // Preview fuer den Browser-Test R9, danach entfernen
+    'track-your-income-app-git-fea-70c5c4-aiprojektdj-specs-projects.vercel.app':
+        'https://track-your-income-app-git-fea-70c5c4-aiprojektdj-specs-projects.vercel.app/app.html',
 };
 function _redirectUri(req) {
     var host = String(req.headers['x-forwarded-host'] || req.headers['host'] || '').toLowerCase();

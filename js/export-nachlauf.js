@@ -2,12 +2,13 @@
 // ExportNachlauf — reiner Lese-Export für Gekündigte in der 30-Tage-Löschfrist
 // ============================================================================
 // Entscheidung User (plan/02-ENTSCHEIDUNGEN.md): je Firma alle Serverdaten als JSON, dazu
-// eine CSV je Datenart und die Belege als Dateien, zusammen in einem ZIP (js/zip.js).
+// eine CSV je Datenart und die Belege als Dateien, dazu das Änderungsprotokoll (protokoll.json
+// unverändert samt Hash-Kette, protokoll.csv), zusammen in einem ZIP (js/zip.js).
 //
 // Wer darf, entscheidet allein der Server (api/data.js: pull ohne Abo nur mit Eintrag im
 // loeschplan). Dieses Modul zeigt den Knopf nur, wenn der Server eigene Firmen liefert.
 // Es startet die App nicht, schreibt nichts (weder Server noch localStorage) und ruft nur
-// 'pull' und 'changes' auf. Eingehängt wird es vom Kaufbildschirm in js/whop-auth.js.
+// 'pull' und 'audit' auf. Eingehängt wird es vom Kaufbildschirm in js/whop-auth.js.
 // ============================================================================
 var ExportNachlauf = (function () {
     'use strict';
@@ -28,7 +29,7 @@ var ExportNachlauf = (function () {
     }
 
     // Zeilen aus pull → Dateiliste fürs ZIP. werkzeug = { buildCSV, ausDataUrl }
-    function dateien(firma, zeilen, werkzeug) {
+    function dateien(firma, zeilen, werkzeug, protokoll) {
         var belege = [], fehlend = 0;
 
         // Data-URLs als eigene Datei ablegen und durch den Dateinamen ersetzen
@@ -75,6 +76,18 @@ var ExportNachlauf = (function () {
             }));
             out.push({ name: 'csv/' + sicher(art) + '.csv', data: werkzeug.buildCSV(rows) });
         });
+        if (protokoll) {
+            out.push({ name: 'protokoll.json', data: JSON.stringify(protokoll, null, 2) });
+            var felder = ['seq', 'ts', 'user_id', 'aktion', 'art', 'entity_id', 'details', 'alt', 'neu', 'prev_hash', 'hash'];
+            out.push({ name: 'protokoll.csv', data: werkzeug.buildCSV([felder].concat(protokoll.map(function (p) {
+                // Belege stehen schon als Dateien bzw. in protokoll.json, in der CSV nur ein Hinweis
+                return felder.map(function (k) {
+                    var v = p[k];
+                    if (v && typeof v === 'object') v = JSON.stringify(v, function (_, w) { return typeof w === 'string' && DATA_URL.test(w) ? '[Datei]' : w; });
+                    return zelle(v);
+                });
+            }))) });
+        }
         return { dateien: out.concat(belege), belege: belege.length, fehlend: fehlend };
     }
 
@@ -101,11 +114,12 @@ var ExportNachlauf = (function () {
     }
 
     // Alle Zeilen einer Firma. Wird eine Antwort zu groß (Belege inline), kleinere Seiten.
-    async function ladeZeilen(company, holen) {
+    // action: 'pull' (Daten) oder 'audit' (Änderungsprotokoll), beide nur lesend.
+    async function ladeZeilen(company, holen, action) {
         var zeilen = [], seq = 0, limit = 100;
         for (;;) {
             var s;
-            try { s = await _api({ action: 'pull', company: company, seq: seq, limit: limit }, holen); }
+            try { s = await _api({ action: action || 'pull', company: company, seq: seq, limit: limit }, holen); }
             catch (e) {
                 if (limit > 1 && e.status !== 403 && e.status !== 401) { limit = Math.max(1, Math.floor(limit / 5)); continue; }
                 throw e;
@@ -131,7 +145,10 @@ var ExportNachlauf = (function () {
     async function exportiere(firma, status) {
         status.textContent = 'Lade Daten von ' + (firma.name || firma.id) + ' …';
         await _zip();
-        var erg = dateien(firma, await ladeZeilen(firma.id), { buildCSV: Utils.buildCSV, ausDataUrl: StackrZip.ausDataUrl });
+        var zeilen = await ladeZeilen(firma.id);
+        status.textContent = 'Lade Änderungsprotokoll …';
+        var protokoll = await ladeZeilen(firma.id, null, 'audit');
+        var erg = dateien(firma, zeilen, { buildCSV: Utils.buildCSV, ausDataUrl: StackrZip.ausDataUrl }, protokoll);
         Utils.downloadBytes(StackrZip.build(erg.dateien),
             'stackr-export-' + sicher(firma.name || firma.id) + '.zip', 'application/zip');
         status.textContent = 'Export erstellt. Belege als Dateien: ' + erg.belege + '.' +

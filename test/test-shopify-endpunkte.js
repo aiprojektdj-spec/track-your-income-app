@@ -42,6 +42,8 @@ const RPC = {
         a.p_eintraege.forEach(e => eingang.set(a.p_shop + '|' + e.order_id, { payload: e.payload, status: 'geladen' }));
         return a.p_eintraege.length;
     },
+    // 20261022000002_server_datenmodell.sql: nur user_pro ist Owner von co_abc
+    firma_rolle: a => (a.p_user === 'user_pro' && a.p_company === 'co_abc' ? 'owner' : null),
     sync_shopify_import_cursor: a => { const i = integrations.get(a.p_shop); if (i && i.status === 'aktiv') i.import_cursor = a.p_cursor; }
 };
 let dbKaputt = false;
@@ -192,6 +194,18 @@ async function check(name, fn) {
         assert.deepStrictEqual(S.pruefeState(state, nonce, SHOP, SECRET, Date.now()), { u: 'user_pro', c: 'co_abc' });
     });
 
+    await check('Install: Firma, die dem Nutzer nicht gehört → 403, DB-Ausfall → 502 (R9)', async () => {
+        let res = mockRes();
+        await install({ method: 'POST', headers: { host: 'getstackr.de', authorization: 'Bearer tok_pro' }, body: { shop: SHOP, companyId: 'co_fremd' } }, res);
+        assert.strictEqual(res.statusCode, 403);
+        assert.strictEqual(res.body.error, 'not_company_owner');
+        dbKaputt = true;
+        res = mockRes();
+        await install({ method: 'POST', headers: { host: 'getstackr.de', authorization: 'Bearer tok_pro' }, body: { shop: SHOP, companyId: 'co_abc' } }, res);
+        dbKaputt = false;
+        assert.strictEqual(res.statusCode, 502);
+    });
+
     await check('Install: fremder Host bekommt die Hauptdomain als Redirect-Ziel', async () => {
         const res = mockRes();
         await install({ method: 'POST', headers: { host: 'evil.example', authorization: 'Bearer tok_pro' }, body: { shop: SHOP, companyId: 'co_abc' } }, res);
@@ -316,6 +330,19 @@ async function check(name, fn) {
         assert.strictEqual(res.statusCode, 200);
         assert.ok(!integrations.has(SHOP));
         assert.ok(![...eingang.keys()].some(k => k.startsWith(SHOP)));
+    });
+
+    await check('Webhook: IP-Rate-Limit 429 vor HMAC/DB (B3)', async () => {
+        const store = require('../api/_sync-store.js');
+        const alt = { configProblem: store.configProblem, rateHit: store.rateHit };
+        store.configProblem = () => null;
+        store.rateHit = async () => 601;
+        const vorher = aufrufe.length;
+        const res = mockRes();
+        await webhook(webhookReq('orders/paid', { id: 999 }, { hmac: 'egal' }), res);
+        Object.assign(store, alt);
+        assert.strictEqual(res.statusCode, 429);
+        assert.strictEqual(aufrufe.length, vorher);
     });
 
     console.log(`\n${pass} bestanden, ${fail} fehlgeschlagen`);

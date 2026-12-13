@@ -101,7 +101,7 @@ function pruefeOp(op) {
         if (!op.geloescht && (!op.data || typeof op.data !== 'object')) return 'data';
     } else if (op.t === 's') {
         if (!Abbild.KEY_RE.test(String(op.key || ''))) return 'key';
-        if (op.data === null || op.data === undefined) return 'data';
+        if (!op.geloescht && (op.data === null || op.data === undefined)) return 'data';
     } else return 't';
     if (op.version != null && !(Number.isInteger(op.version) && op.version > 0)) return 'version';
     return null;
@@ -109,6 +109,13 @@ function pruefeOp(op) {
 
 async function schreibeOp(userId, company, op, umzug) {
     if (op.t === 's') {
+        if (op.geloescht) {
+            var rl = await db.rpc('einstellung_loeschen', {
+                p_user: userId, p_company: company, p_key: op.key,
+                p_version: umzug ? null : (op.version || null)
+            });
+            return Object.assign({ t: 's', key: op.key }, rl);
+        }
         var rs = await db.rpc('einstellung_schreiben', {
             p_user: userId, p_company: company, p_key: op.key, p_data: op.data,
             p_version: umzug ? null : (op.version || null)
@@ -184,7 +191,7 @@ async function serverPruefsumme(userId, company) {
         var s = await db.rpc('aenderungen_seit', { p_user: userId, p_company: company, p_seq: seq, p_limit: 1000 });
         (s.rows || []).forEach(function (z) {
             if (z.t === 'r') records.push({ art: z.art, id: z.id, data: z.data, geloescht: z.geloescht });
-            else settings.push({ key: z.key, data: z.data });
+            else settings.push({ key: z.key, data: z.data, geloescht: !!z.geloescht });
         });
         if (!s.mehr || ++runde > 10000) break;
         seq = s.bis;
@@ -192,7 +199,7 @@ async function serverPruefsumme(userId, company) {
     return {
         pruefsumme: sha256(Abbild.pruefzeilen(records, settings)),
         records: records.filter(function (r) { return !r.geloescht; }).length,
-        settings: settings.filter(function (s) { return !Abbild.istOrd(s.key); }).length
+        settings: settings.filter(function (s) { return !s.geloescht && !Abbild.istOrd(s.key); }).length
     };
 }
 
@@ -226,6 +233,15 @@ module.exports = async function handler(req, res) {
         return res.status(503).json({ error: 'data_not_configured' });
     }
 
+    // R9: Freigabe des Umzugs kommt vom Server (ENV, zugleich der Rollback-Weg). Ohne Freigabe
+    // und ohne Testschalter (body.test) endet die Startabfrage hier, vor Auth und Datenbank —
+    // aber nur, solange die ENV nie gesetzt wurde. Rücknahme heißt '0', nicht löschen: dann muss
+    // ein Zweitgerät weiter erfahren, dass die Firma schon umgezogen ist.
+    var freigabe = process.env.SERVER_UMZUG_FREIGABE === '1';
+    var kopf = req.body && typeof req.body === 'object' && !Buffer.isBuffer(req.body) ? req.body : null;
+    if (!process.env.SERVER_UMZUG_FREIGABE && kopf && kopf.action === 'status' && kopf.umzug === true && !kopf.test)
+        return res.status(200).json({ freigabe: false });
+
     var rateOk = !store.configProblem();
     if (rateOk) {
         try {
@@ -257,11 +273,11 @@ module.exports = async function handler(req, res) {
         return res.status(400).json({ error: 'bad_company' });
 
     // StB-Zugang bleibt kostenlos (02-ENTSCHEIDUNGEN.md): stb_einloesen und lesendes
-    // pull/changes/status fuer Rolle stb_lesen brauchen kein Pro-Abo.
+    // pull/changes/audit/status fuer Rolle stb_lesen brauchen kein Pro-Abo.
     var stbFirmen = null;
-    // Gekuendigt, aber in der Loeschfrist (loeschplan, Entscheidung 2026-12-02): nur pull/changes.
+    // Gekuendigt, aber in der Loeschfrist (loeschplan, Entscheidung 2026-12-02): nur pull/changes/audit.
     var inFrist = false;
-    if (!a.pro && (action === 'pull' || action === 'changes')) {
+    if (!a.pro && (action === 'pull' || action === 'changes' || action === 'audit')) {
         try { inFrist = (await db.rpc('sync_loeschplan_eintrag', { p_user: userId })) === true; }
         catch (e) { return rpcFehler(res, e, 'LOESCHPLAN'); }
     }
@@ -275,7 +291,7 @@ module.exports = async function handler(req, res) {
                     stbLesen = true;
                 }
             } catch (e) { return rpcFehler(res, e, 'FIRMEN_LESEN'); }
-        } else if (!stbLesen && (action === 'pull' || action === 'changes' || action === 'status')) {
+        } else if (!stbLesen && (action === 'pull' || action === 'changes' || action === 'audit' || action === 'status')) {
             try {
                 var rolle = await db.rpc('firma_rolle', { p_user: userId, p_company: company });
                 if (rolle === 'stb_lesen') stbLesen = true;
@@ -293,6 +309,13 @@ module.exports = async function handler(req, res) {
             if (!Number.isInteger(seq) || seq < 0) return res.status(400).json({ error: 'bad_seq' });
             var lim = Math.min(Math.max(parseInt(body.limit, 10) || 500, 1), 1000);
             return antworte(req, res, await db.rpc('aenderungen_seit', { p_user: userId, p_company: company, p_seq: seq, p_limit: lim }));
+        }
+
+        if (action === 'audit') {
+            var aseq = body.seq == null ? 0 : Number(body.seq);
+            if (!Number.isInteger(aseq) || aseq < 0) return res.status(400).json({ error: 'bad_seq' });
+            var alim = Math.min(Math.max(parseInt(body.limit, 10) || 500, 1), 1000);
+            return antworte(req, res, await db.rpc('audit_lesen', { p_user: userId, p_company: company, p_seq: aseq, p_limit: alim }));
         }
 
         if (action === 'push' || action === 'migrate') {
@@ -320,12 +343,13 @@ module.exports = async function handler(req, res) {
         if (action === 'status') {
             var firmen = await db.rpc('firmen_lesen', { p_user: userId }) || [];
             var fa = firmen.filter(function (x) { return x.id === company; })[0];
-            if (!fa) return res.status(200).json({ firma: false });
+            var stichtag = process.env.ALT_SYNC_STICHTAG || null; // Hinweis im Umzugsdialog, loescht nichts
+            if (!fa) return res.status(200).json({ firma: false, freigabe: freigabe, stichtag: stichtag });
             var st = fa.rolle === 'owner'
                 ? await db.rpc('umzug_stand', { p_user: userId, p_company: company, p_mit_audit: false }) : {};
             var mo = await db.rpc('firma_modus', { p_user: userId, p_company: company, p_server_fuehrt: null });
             return res.status(200).json({ firma: true, rolle: fa.rolle, seq: fa.seq, umgezogen_am: (st && st.umgezogen_am) || null,
-                                          server_fuehrt: !!(mo && mo.server_fuehrt) });
+                                          server_fuehrt: !!(mo && mo.server_fuehrt), freigabe: freigabe, stichtag: stichtag });
         }
 
         if (action === 'modus') {

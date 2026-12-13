@@ -1,7 +1,6 @@
 # Stackr Web 1.7 — Gesamtstand
 
-**Stand: 2026-12-01** (Kopf, „In 60 Sekunden“ und „Was Stackr ist“ gegen Code und Git
-nachgezogen; Audit-Teil unten unverändert vom 2026-08-14).
+**Stand: 2026-12-08** (Kopf und „In 60 Sekunden“ nachgezogen; Audit-Teil unten unverändert vom 2026-08-14).
 Diese Datei ist der **Einstiegspunkt**. Sie sagt, wo das Projekt steht und wo was liegt.
 
 ---
@@ -14,9 +13,11 @@ Diese Datei ist der **Einstiegspunkt**. Sie sagt, wo das Projekt steht und wo wa
   „Local-First“, „kein Supabase“ oder „Schlüssel verlässt das Gerät nie“ als Ziel nennt, ist
   **überholt** — als Beschreibung des *heutigen Produktivstands* stimmt sie noch (siehe nächster Punkt).
 - **Umbau-Stand** ([`server-umbau-2026-10-22.md`](server-umbau-2026-10-22.md), Abschnitt 7):
-  R1–R6 gebaut (Datenmodell + RLS, `api/data.js`, Spiegel `js/server-store.js`, Umzugsdialog
-  `js/server-umzug.js`, „Server führt“ je Firma umschaltbar). **Offen: R7** (Regeln je Modul,
-  StB-Rolle), **R8** (Rechtstexte, Anwalt), **R9** (Livegang: prod-Migration, Ankündigung).
+  R1–R7 (Datenmodell + RLS, `api/data.js`, Spiegel `js/server-store.js`, Umzugsdialog
+  `js/server-umzug.js`, „Server führt“ je Firma umschaltbar, Modulregeln, StB-Rolle,
+  Nachlaufexport/Löschung + Restfixes E1–E5) gebaut; **R8** (Rechtstexte, auf Livegang-Branch
+  `feat/r8-rechtstexte-bereit` vorbereitet, Anwalt-Freigabe offen) und **R9** (Livegang:
+  Prod-Migrationen, Schalter/Env, Ankündigung) offen.
   Bis R9 laufen Kunden weiter local-first mit Chiffrat-Sync; Landing/AGB/DSE werden **erst am
   Tag des Livegangs** umgestellt.
 - **Nur `Web 1.7` wird gepflegt.** `Local 1.7` ist seit 2026-08-11 eingestellt (Entscheidung des

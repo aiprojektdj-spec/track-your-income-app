@@ -590,7 +590,7 @@ var AuthUI = (function () {
         try {
             // Alle bekannten App-Datenbanken + sämtlichen localStorage dieses Ursprungs löschen —
             // NICHT vorher exportieren: die Daten gehören dem vorherigen Konto, nicht dem neuen.
-            var dbNames = ['oyi_maindata', 'oyi_autobackup', 'oyi_fs_handles'];
+            var dbNames = ['oyi_maindata', 'oyi_autobackup', 'oyi_fs_handles', 'stackr_server_store'];
             await Promise.all(dbNames.map(function (name) {
                 return new Promise(function (resolve) {
                     try {

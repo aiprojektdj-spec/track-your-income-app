@@ -26,7 +26,7 @@ const umgeordnet = (o) => (o && typeof o === 'object' && !Array.isArray(o))
 const S = { seq: 0, rows: new Map(), fuehrt: false };
 function schreibe(op) {
     const k = op.t === 's' ? 's/' + op.key : 'r/' + op.art + '/' + op.id, alt = S.rows.get(k);
-    if ((alt && op.version !== alt.version) || (!alt && op.version)) return { status: 'konflikt', version: alt ? alt.version : null, data: alt ? alt.data : null };
+    if ((alt && op.version !== alt.version) || (!alt && op.version)) return { status: 'konflikt', version: alt ? alt.version : null, data: alt ? alt.data : null, geloescht: !!(alt && alt.geloescht) };
     if (op.geloescht && !op.data && !alt) return { status: 'fehlt' };
     const data = umgeordnet(op.geloescht && !op.data ? alt.data : op.data);
     const z = { t: op.t, art: op.art, id: op.id, key: op.key, data, version: alt ? alt.version + 1 : 1, geloescht: !!op.geloescht, seq: ++S.seq };
@@ -53,7 +53,7 @@ function server(b) {
 const kopie = (x) => JSON.parse(JSON.stringify(x));
 function geraet() {
     const ls = new Map(), mem = { meta: {}, out: {} }, toasts = [], nav = { onLine: true };
-    const ctx = ladeModule(['js/store.js', 'js/server-abbild.js', 'js/server-store.js'], {
+    const ctx = ladeModule(['js/store.js', 'js/server-meldungen.js', 'js/server-abbild.js', 'js/server-store.js'], {
         localStorage: { getItem: (k) => (ls.has(k) ? ls.get(k) : null), setItem: (k, v) => ls.set(k, String(v)), removeItem: (k) => ls.delete(k) },
         fetch: async (url, o) => {
             const b = JSON.parse(o.body), json = server(b);
@@ -121,8 +121,10 @@ const ok = (m) => { pass++; console.log('✓ ' + m); };
     await aendere(A, (l) => { l.find((x) => x.id === 's2').preis = 99; });
     assert.strictEqual(liste(A).find((x) => x.id === 's2').preis, 22, 'A übernimmt den Server-Stand');
     assert.strictEqual(S.rows.get('r/sales/s2').data.preis, 22);
-    assert.ok(A.toasts.some((t) => /Server-Stand übernommen/.test(t)));
+    assert.ok(A.toasts.some((t) => /als Entwurf gesichert/.test(t)));
     assert.strictEqual(Object.keys(A.mem.out).length, 0);
+    assert.ok(!S.rows.has('s/verworfene_aenderungen'), 'verworfene_aenderungen wird nie zum Server gesendet');
+    assert.ok((await A.SS.pruefen('co_f')).gleich, 'verworfene_aenderungen verfaelscht Pruefsumme nicht');
     ok('Konflikt: Server-Stand gilt und wird lokal übernommen');
 
     // 4. Umsortieren und Löschen
@@ -160,5 +162,20 @@ const ok = (m) => { pass++; console.log('✓ ' + m); };
     assert.ok(/zuSyncen = companies\.filter\([\s\S]{0,200}ServerStore\.fuehrt\(c\.id\)/.test(cs));
     ok('Cloud-Sync lässt serverführende Firmen aus');
 
-    console.log('\n' + pass + '/7 Prüfungen bestanden ✅');
+    // 8. E2: Gelöschte Einstellung auf A wird auf B per hole() ebenfalls lokal gelöscht
+    A.Store._cache['co_f__reselling_brands'] = JSON.stringify(['Nike', 'Adidas']);
+    A.SS.notiere('co_f__reselling_brands');
+    await A.SS.verarbeite();
+    await B.SS.hole('co_f', false);
+    assert.strictEqual(JSON.parse(B.Store._cache['co_f__reselling_brands']).length, 2);
+    delete A.Store._cache['co_f__reselling_brands'];
+    A.SS.notiere('co_f__reselling_brands');
+    await A.SS.verarbeite();
+    await B.SS.hole('co_f', false);
+    assert.strictEqual(B.Store._cache['co_f__reselling_brands'], undefined, 'auf B lokal entfernt');
+    assert.strictEqual(Object.keys(B.mem.out).length, 0, 'B schickt kein Delete zurueck');
+    assert.ok((await A.SS.pruefen('co_f')).gleich && (await B.SS.pruefen('co_f')).gleich);
+    ok('E2: gelöschtes Setting auf A wird auf Zweitgerät B lokal gelöscht (Prüfsumme gleich)');
+
+    console.log('\n' + pass + '/8 Prüfungen bestanden ✅');
 })().catch((e) => { console.error(e); process.exit(1); });

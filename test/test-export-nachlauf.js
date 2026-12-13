@@ -60,6 +60,17 @@ const ok = (m) => { pass++; console.log('✓ ' + m); };
     await assert.rejects(E.ladeZeilen('co_1', async () => ({ ok: false, status: 403 })), /403/);
     ok('Abruf blättert, nur lesend, 403 bricht ab');
 
+    // Änderungsprotokoll: eigener Abruf, JSON unverändert, CSV ohne Base64 und ohne Formeln
+    const prot = [{ seq: 1, ts: '2026-01-01T00:00:00Z', aktion: 'aendern', details: '=1+1', alt: null, neu: { foto: bild }, prev_hash: '', hash: 'abc' }];
+    const mit = E.dateien({ id: 'co_1' }, zeilen, { buildCSV, ausDataUrl: Zip.ausDataUrl }, prot);
+    const von = (n) => mit.dateien.find((d) => d.name === n).data;
+    assert.deepStrictEqual(JSON.parse(von('protokoll.json')), prot);
+    assert.ok(von('protokoll.csv').includes('[Datei]') && !von('protokoll.csv').includes('base64') && von('protokoll.csv').includes('\'=1+1'));
+    const audit = [];
+    await E.ladeZeilen('co_1', async (u, o) => { audit.push(JSON.parse(o.body).action); return { ok: true, status: 200, json: async () => ({ rows: [], mehr: false }) }; }, 'audit');
+    assert.deepStrictEqual(audit, ['audit']);
+    ok('Änderungsprotokoll im Export');
+
     const src = read('js/export-nachlauf.js');
     assert.ok(!/setItem|removeItem|action: '(?!pull)/.test(src), 'kein Schreiben');
     assert.ok(/ExportNachlauf\.anbieten/.test(read('js/whop-auth.js')));
@@ -67,5 +78,5 @@ const ok = (m) => { pass++; console.log('✓ ' + m); };
         assert.ok(read(seite).includes('js/export-nachlauf.js'), seite);
     ok('kein Schreibzugriff, im Kaufbildschirm auf allen Gate-Seiten eingehängt');
 
-    console.log('\n' + pass + '/5 bestanden');
+    console.log('\n' + pass + '/6 bestanden');
 })().catch((e) => { console.error(e); process.exit(1); });

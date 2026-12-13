@@ -97,7 +97,7 @@ async function call(body) { const res = mkRes(); await handler({ method: 'POST',
 // ── 4. Browser ────────────────────────────────────────────────────────────────
 function geraet(serverAntwort) {
     const ls = new Map(), mem = { meta: {}, out: {} }, toasts = [], nav = { onLine: true }, anfragen = [];
-    const ctx = ladeModule(['js/store.js', 'js/server-abbild.js', 'js/server-store.js'], {
+    const ctx = ladeModule(['js/store.js', 'js/server-meldungen.js', 'js/server-abbild.js', 'js/server-store.js'], {
         localStorage: { getItem: (k) => (ls.has(k) ? ls.get(k) : null), setItem: (k, v) => ls.set(k, String(v)), removeItem: (k) => ls.delete(k) },
         fetch: async (url, o) => {
             const b = JSON.parse(o.body); anfragen.push(b);
@@ -174,8 +174,8 @@ function geraet(serverAntwort) {
     // ohne Antwort: Fehler, keine lokale Ersatznummer
     G = geraet(() => ({ status: 502, json: { error: 'db_fehler' } }));
     G.ls.set('stackr_server_fuehrt', JSON.stringify(['co_f']));
-    await assert.rejects(() => G.Store.nextRechInvoiceNumber('rechnung'), /nicht erhalten/);
-    assert.ok(G.toasts.some(t => /Nichts gespeichert/.test(t)));
+    await assert.rejects(() => G.Store.nextRechInvoiceNumber('rechnung'), /konnte nicht vergeben werden/);
+    assert.ok(G.toasts.some(t => /Nichts wurde gespeichert/.test(t)));
     assert.strictEqual(G.Store._cache['co_f__rechnungsbuch_invoice_counter'], undefined, 'kein lokaler Zähler verbraucht');
     G.nav.onLine = false;
     await assert.rejects(() => G.Store.nextRechInvoiceNumber('rechnung'), /Offline/);
@@ -197,7 +197,7 @@ function geraet(serverAntwort) {
     const doc = JSON.parse(G.Store._cache['co_f__rechnungsbuch_dokumente'])[0];
     assert.strictEqual(doc.status, 'storniert');
     assert.strictEqual(doc.positionen[0].menge, 1, 'Server-Stand übernommen');
-    assert.ok(G.toasts.some(t => /Gesperrt \(GoBD\)/.test(t)));
+    assert.ok(G.toasts.some(t => /storniert/.test(t)), 'Alltagstext statt GoBD-Rohtext');
     ok('Browser: gesperrte Änderung → Server-Stand übernommen, mit Hinweis');
 
     // rechnungen/index.html lädt den Server-Spiegel (sonst vergäbe die Seite lokal)

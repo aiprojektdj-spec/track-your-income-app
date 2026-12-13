@@ -89,6 +89,7 @@
         'js/blob-attachments.js',
         'js/cloud-sync.js',
         'js/stb-share.js',
+        'js/server-meldungen.js',
         'js/server-abbild.js',
         'js/server-store.js',
         'js/server-umzug.js',

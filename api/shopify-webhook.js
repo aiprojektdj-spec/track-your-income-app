@@ -14,9 +14,11 @@
 var _log = require('./_log.js');
 var db   = require('./_db.js');
 var S    = require('./_shopify.js');
+var store = require('./_sync-store.js');
 var alertOps = require('./_alert.js').alertOps;
 
 var MAX_BODY = 1024 * 1024;
+var RATE_MAX = 600;
 
 // Vercel parst req.body erst beim Zugriff (Getter) — deshalb zuerst den Stream lesen und
 // req.body nicht anfassen. Nur wenn der Stream leer ist, ein schon gepuffertes req.body als
@@ -55,6 +57,13 @@ module.exports = async function handler(req, res) {
     if (!secret || !process.env.SHOPIFY_TOKEN_KEY || !db.isConfigured()) {
         _log.logError('shopify-webhook', 'SHOPIFY_ENV_MISSING');
         return res.status(503).end();
+    }
+
+    if (!store.configProblem()) {
+        try {
+            var ip = req.headers['x-vercel-forwarded-for'] || (req.headers['x-forwarded-for'] || '').split(',')[0].trim() || (req.socket && req.socket.remoteAddress) || 'unknown';
+            if (await store.rateHit('shopify:wh_iprl:' + ip, 60) > RATE_MAX) return res.status(429).end();
+        } catch (e) { await alertOps('shopify-webhook', 'ip-rate-limit-open', e && e.message); }
     }
 
     var body;

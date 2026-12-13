@@ -27,7 +27,7 @@ function firma(c) { return DB.firmen[c] || (DB.firmen[c] = { recs: new Map(), se
 const RPC = {
     sync_auth_cache_get: () => ({ user_id: 'u1', pro: true }),
     firmen_lesen: () => Object.keys(DB.firmen).map((id) => ({ id, rolle: 'owner', seq: 1 })),
-    firma_anlegen: (a) => (DB.firmen[a.p_company] ? { status: 'vorhanden' } : (firma(a.p_company), { status: 'angelegt' })),
+    firma_anlegen: (a) => (DB.firmen[a.p_company] ? { status: 'vorhanden', rechtsform: DB.firmen[a.p_company].rechtsform } : (firma(a.p_company).rechtsform = a.p_rechtsform || null, { status: 'angelegt' })),
     datensatz_schreiben: (a) => {
         const f = firma(a.p_company), k = a.p_art + '/' + a.p_id, alt = f.recs.get(k);
         if ((alt && a.p_version !== alt.version) || (!alt && a.p_version != null)) return { status: 'konflikt', version: alt ? alt.version : null, data: alt ? alt.data : null };
@@ -43,6 +43,7 @@ const RPC = {
         return { status: 'ok', version: f.sets.get(a.p_key).version };
     },
     datensatz_lesen: () => null,
+    firma_modus: (a) => { const f = firma(a.p_company); if (a.p_server_fuehrt != null) f.fuehrt = a.p_server_fuehrt; return { server_fuehrt: !!f.fuehrt }; },
     audit_uebernehmen: (a) => {
         const f = firma(a.p_company); let n = 0;
         a.p_eintraege.forEach((t) => { const id = JSON.parse(t).id; if (!f.audit.some((x) => JSON.parse(x).id === id)) { f.audit.push(t); n++; } });
@@ -89,7 +90,7 @@ async function browserFetch(url, opts) {
     return { status: res.code, json: async () => res.body };
 }
 const modale = [];
-const ctx = ladeModule(['js/store.js', 'js/server-abbild.js', 'js/server-store.js', 'js/server-umzug.js'], {
+const ctx = ladeModule(['js/store.js', 'js/server-meldungen.js', 'js/server-abbild.js', 'js/server-store.js', 'js/server-umzug.js'], {
     localStorage, fetch: browserFetch, setTimeout: () => 0, clearTimeout: () => {}, crypto: crypto.webcrypto, TextEncoder,
     CompressionStream, Response, Blob,
     navigator: { onLine: true }, document: { addEventListener() {}, readyState: 'complete', getElementById: () => null },
@@ -123,8 +124,15 @@ const ok = (m) => { pass++; console.log('✓ ' + m); };
 (async () => {
     // 1. Schalter und Bestätigung
     befuelle('co_u');
+    DB.rpcs.length = 0;
     assert.strictEqual(await ServerUmzug.pruefe(), null);
-    assert.strictEqual(browserAufrufe.length, 0, 'ohne Testschalter keine Anfrage');
+    assert.strictEqual(DB.rpcs.length, 0, 'ohne Freigabe und Testschalter keine Datenbankanfrage');
+    assert.strictEqual(modale.length, 0, 'und kein Dialog');
+    process.env.SERVER_UMZUG_FREIGABE = '1';
+    await ServerUmzug.pruefe();
+    assert.strictEqual(modale.pop().t, 'Umzug in die Stackr-Cloud', 'Freigabe zeigt den Dialog');
+    delete process.env.SERVER_UMZUG_FREIGABE;
+    browserAufrufe.length = 0;
     ServerUmzug._bestaetigt = false;
     assert.strictEqual(JSON.stringify((await ServerUmzug.starte()).fehler), '["Bestätigung fehlt"]');
     assert.strictEqual(browserAufrufe.length, 0, 'ohne Bestätigung kein Upload');
@@ -150,6 +158,7 @@ const ok = (m) => { pass++; console.log('✓ ' + m); };
 
     // 3. Umzug
     Store._companyId = 'co_u';
+    Store._cache['co_u__gbr_einstellungen'] = JSON.stringify({ firmenform: 'OHG' });
     ServerUmzug.MAX_OPS = 2;
     ServerUmzug.MAX_AUDIT = 2;
     ServerUmzug.bestaetigen({ checked: true });
@@ -164,7 +173,9 @@ const ok = (m) => { pass++; console.log('✓ ' + m); };
     const text = DB.firmen.co_u.eintraege[0];
     assert.ok(text.includes('4 Datensätze, 1 Einstellungen, 3 Protokolleinträge; Kette intakt') && text.includes(e.pruefsumme), text);
     assert.strictEqual(DB.firmen.co_u.recs.get('sales/s2').data.storniert, true);
+    assert.strictEqual(DB.firmen.co_u.rechtsform, 'OHG', 'E1: rechtsform in firma_anlegen');
     assert.ok(ServerStore.aktiv('co_u'));
+    assert.ok(ServerStore.fuehrt('co_u'), 'nach dem Umzug führt der Server');
     browserAufrufe.length = 0;
     await ServerStore.abgleich('co_u');
     assert.strictEqual(browserAufrufe.filter((b) => b.action === 'push').length, 0, 'Spiegel kennt den Stand schon');
@@ -216,7 +227,7 @@ const ok = (m) => { pass++; console.log('✓ ' + m); };
     DB.verfaelsche = (data) => (data.preis === 30 ? Object.assign({}, data, { preis: 31 }) : data);
     e = await ServerUmzug.starte();
     DB.verfaelsche = null;
-    assert.ok(!e.ok && /Prüfsumme weicht ab/.test(e.fehler[0]), JSON.stringify(e));
+    assert.ok(!e.ok && /Unterschied zwischen diesem Gerät/.test(e.fehler[0]), JSON.stringify(e));
     assert.strictEqual(DB.firmen.co_y.eintraege.length, 0, 'kein Datenübernahme-Eintrag');
     assert.strictEqual(modale.pop().t, 'Umzug nicht abgeschlossen');
     ok('großer Anhang gzip-komprimiert; zu groß / Prüfsummen-Abweichung → kein Datenübernahme-Eintrag');

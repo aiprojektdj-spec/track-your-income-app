@@ -154,6 +154,32 @@ const main = async () => {
     assert.ok(!/id="rfWiederholen"/.test(U.render({ typ: 'angebot' })), 'Angebot ohne Wiederholen');
     assert.ok(pHtml.length > 0);
 
+    // ---- Gutschrift: Weg ueber "Neu", eigene Nummer erst beim Fertigstellen, kein Lager
+    const liste = lies('rechnungen/js/rechnung-liste.js');
+    assert.ok(/eintrag\('neu-gutschrift', '', 'Gutschrift'\)/.test(liste) && /navigate\('beleg-neu', \{ typ: 'gutschrift' \}\)/.test(liste));
+    const gh = U.render({ typ: 'gutschrift' });
+    assert.ok(gh.includes('Neue Gutschrift') && !gh.includes('Aus dem Lager'));
+    const g = R.speichereEntwurf(U.dokumentAusZustand(Object.assign(U.neuerZustand('gutschrift', '2026-12-11', false), { kundeId: 'k1', positionen: [pos()] }), {}));
+    const gf = await R.fertigstellen(g.dokument.id);
+    assert.ok(gf.ok && gf.dokument.typ === 'gutschrift', JSON.stringify(gf));
+
+    // ---- Wiederholen/Intervall und Plattform bleiben im Entwurf
+    const zw = Object.assign(U.neuerZustand('rechnung', '2026-12-11', false), { kundeId: 'k1', positionen: [pos()], wiederholen: true, intervall: 'quartal', verkaufsplattform: 'eBay' });
+    const we = R.speichereEntwurf(U.dokumentAusZustand(zw, {}));
+    const zurueck = U.zustandAusEntwurf(we.dokument, '2026-12-11', false);
+    assert.ok(zurueck.wiederholen === true && zurueck.intervall === 'quartal' && zurueck.verkaufsplattform === 'eBay');
+    const wf = await R.fertigstellen(we.dokument.id);
+    assert.ok(wf.ok && wf.dokument.verkaufsplattform === 'eBay' && wf.dokument.wiederholen === undefined && wf.dokument.intervall === undefined);
+
+    // ---- Produktvorlage und Plattformfeld
+    Store.getRechProducts = () => [{ id: 'p1', name: 'Beratung <x>', preis: 80, einheit: 'Std.', mwstSatz: 7 }];
+    Store.getPlatforms = () => ['eBay', 'Vinted'];
+    const ph = U.render({ typ: 'rechnung' });
+    assert.ok(ph.includes('id="rfProdukt"') && ph.includes('Beratung &lt;x&gt;') && ph.includes('id="rfPlattform"') && ph.includes('Vinted'));
+    const pp = U.positionAusProdukt(Store.getRechProducts()[0], false);
+    assert.ok(pp.einzelpreis === 80 && pp.einheit === 'Std.' && pp.mwstSatz === 7);
+    assert.strictEqual(U.positionAusProdukt(Store.getRechProducts()[0], true).mwstSatz, 0);
+
     // ---- Einbindung
     const idx = lies('rechnungen/index.html');
     const reihenfolge = ['rechnung-pruefung.js', 'rechnung.js"', 'rechnung-layout.js', 'rechnung-pdf.js', 'rechnung-formular.js', 'rechnung-formular-ui.js', 'js/app.js'].map(n => idx.indexOf('js/' + n.replace(/^js\//, '')));

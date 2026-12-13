@@ -52,6 +52,7 @@
     background: var(--bg-card, #fff); color: var(--text-primary, #111); border: 1px solid var(--border, #ddd); border-radius: var(--radius, 10px); font: inherit; }
 .rl-karte > i { font-size: 22px; }
 .rl-karte small { display: block; color: var(--text-muted, #777); }
+.rl-nummern { margin-top: 24px; }
 
 @media (max-width: 1100px) and (min-width: 720px) {
     .rl-zeile { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr) 100px; }

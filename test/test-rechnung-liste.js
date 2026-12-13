@@ -76,7 +76,7 @@ console.log('ok Zeilenaktionen, Escaping, CSP, aria-pressed');
 // Jede Aktion der Liste hat einen Zweig in Dokumente.aktion
 const lies = p => fs.readFileSync(path.join(__dirname, '..', p), 'utf8');
 const dok = lies('rechnungen/js/dokumente.js');
-new Set(aktionen(html).filter(a => !['menue', 'filter', 'zuruecksetzen', 'neu-rechnung', 'neu-angebot'].includes(a))).forEach(a => {
+new Set(aktionen(html).filter(a => !['menue', 'filter', 'zuruecksetzen', 'neu-rechnung', 'neu-angebot', 'neu-gutschrift'].includes(a))).forEach(a => {
     assert.ok(dok.includes("case '" + a + "':") || dok.includes("name === '" + a + "'"), 'Aktion fehlt: ' + a);
 });
 assert.ok(/'dokumente':\s+RechListe/.test(lies('rechnungen/js/app.js')));

@@ -45,7 +45,7 @@ var RechFormularUi = (function () {
     function zustandAusEntwurf(dok, heute, isKlein) {
         var z = neuerZustand(dok.typ, heute, isKlein);
         ['id', 'typ', 'kundeId', 'datum', 'datumsOption', 'faelligkeit', 'lieferdatum', 'lieferVon', 'lieferBis',
-            'zahlungsbedingungen', 'notizen', 'steuerbefreiung', 'leitwegId'].forEach(function (k) {
+            'zahlungsbedingungen', 'notizen', 'steuerbefreiung', 'leitwegId', 'verkaufsplattform', 'wiederholen', 'intervall'].forEach(function (k) {
             if (dok[k] !== undefined && dok[k] !== null) z[k] = dok[k];
         });
         if (Array.isArray(dok.positionen) && dok.positionen.length) {
@@ -110,10 +110,22 @@ var RechFormularUi = (function () {
             zahlungsbedingungen: String(z.zahlungsbedingungen || '').trim(),
             notizen: String(z.notizen || '').trim(),
             steuerbefreiung: String(z.steuerbefreiung || '').trim() || undefined,
-            leitwegId: String(z.leitwegId || '').trim()
+            leitwegId: String(z.leitwegId || '').trim(),
+            verkaufsplattform: z.verkaufsplattform || '',
+            wiederholen: z.typ === 'rechnung' && !!z.wiederholen,
+            intervall: z.intervall || 'monatlich'
         };
         if (z.id) dok.id = z.id;
         return dok;
+    }
+
+    // Position aus einer Produktvorlage (wie im alten Formular, rechnung.js)
+    function positionAusProdukt(prod, isKlein) {
+        return {
+            beschreibung: prod.name + (prod.beschreibung ? ' - ' + prod.beschreibung : ''),
+            menge: 1, einheit: prod.einheit || 'Stück', einzelpreis: prod.preis,
+            mwstSatz: isKlein ? 0 : (prod.mwstSatz !== undefined ? prod.mwstSatz : 19), lagerArtikelId: null
+        };
     }
 
     // Handy-Schrittlogik: Weiter nur, wenn das Pflichtfeld des Schritts in Ordnung ist
@@ -214,6 +226,8 @@ var RechFormularUi = (function () {
         var festKlein = entwurf && entwurf.ausVerkaufIds ? !!entwurf.isKlein : undefined;
         var klein = festKlein !== undefined ? festKlein : einst().ustMode === 'klein';
         z = entwurf ? zustandAusEntwurf(entwurf, heute(), klein) : neuerZustand(params.typ || 'rechnung', heute(), klein);
+        // Neuer Beleg: erste Plattform vorbelegt, wie im alten Formular
+        if (!entwurf) z.verkaufsplattform = (Store.getPlatforms ? Store.getPlatforms() : [])[0] || '';
         if (!entwurf && params.kundeId) z.kundeId = params.kundeId;
         if (!entwurf && Array.isArray(params.positionen) && params.positionen.length) z.positionen = params.positionen.map(function (p) { return Object.assign({}, p); });
         z.datumBestaetigt = '';
@@ -246,7 +260,14 @@ var RechFormularUi = (function () {
         h += '<section class="rf-karte rf-schritt" data-schritt="2" aria-labelledby="rfT2"><h3 id="rfT2">Was wurde geliefert oder geleistet?</h3>';
         h += '<div id="rfPositionen"></div>';
         h += '<div class="rf-knopfreihe"><button type="button" class="btn btn-outline rf-knopf" data-rf="pos-neu"><i class="ti ti-plus" aria-hidden="true"></i> Freie Zeile</button>';
-        h += '<button type="button" class="btn btn-outline rf-knopf" data-rf="lager"><i class="ti ti-package" aria-hidden="true"></i> Aus dem Lager</button></div>';
+        // Eine Gutschrift verkauft keine Ware: kein Lagerzugriff
+        if (z.typ !== 'gutschrift') h += '<button type="button" class="btn btn-outline rf-knopf" data-rf="lager"><i class="ti ti-package" aria-hidden="true"></i> Aus dem Lager</button>';
+        h += '</div>';
+        var produkte = Store.getRechProducts ? Store.getRechProducts() : [];
+        if (produkte.length) {
+            h += '<div class="rf-feld"><label for="rfProdukt">Aus Produktvorlage</label><select class="form-select" id="rfProdukt"><option value="">– Vorlage wählen –</option>'
+                + produkte.map(function (p) { return '<option value="' + esc(p.id) + '">' + esc(p.name) + '</option>'; }).join('') + '</select></div>';
+        }
         h += '<div class="rf-summe" id="rfSumme" aria-live="polite"></div></section>';
 
         // Schritt 3: Fertig?
@@ -265,6 +286,10 @@ var RechFormularUi = (function () {
         h += '<div class="rf-feld"><label for="rfZahlung">Zahlungsbedingungen</label><textarea class="form-textarea" id="rfZahlung" rows="2" maxlength="1000"></textarea></div>';
         h += '<div class="rf-feld" id="rfBefreiungWrap" hidden><label for="rfBefreiung">Grund für 0 % USt (nur Inland)</label><input class="form-input" id="rfBefreiung" maxlength="300" placeholder="z. B. Steuerfrei nach § 4 Nr. 14 UStG"></div>';
         h += '<div class="rf-feld"><label for="rfNotizen">Hinweise auf dem Beleg</label><textarea class="form-textarea" id="rfNotizen" rows="2" maxlength="1000"></textarea></div>';
+        var plattformen = (Store.getPlatforms ? Store.getPlatforms() : []).slice();
+        if (z.verkaufsplattform && plattformen.indexOf(z.verkaufsplattform) < 0) plattformen.push(z.verkaufsplattform);
+        h += '<div class="rf-feld"><label for="rfPlattform">Verkaufsplattform</label><select class="form-select" id="rfPlattform"><option value="">–</option>'
+            + plattformen.map(function (p) { return '<option value="' + esc(p) + '">' + esc(p) + '</option>'; }).join('') + '</select></div>';
         if (f.leitweg) h += '<div class="rf-feld"><label for="rfLeitweg">Käuferreferenz / Leitweg-ID (für die XRechnung)</label><input class="form-input" id="rfLeitweg" maxlength="80"></div>';
         h += '</div></details>';
         if (f.wiederholen) {
@@ -307,10 +332,11 @@ var RechFormularUi = (function () {
         return z.positionen.map(function (p, i) {
             var n = i + 1, id = 'rfPos' + n;
             var h = '<div class="rf-pos" role="group" aria-label="Position ' + n + '" data-i="' + i + '">';
+            var einheiten = !p.einheit || EINHEITEN.indexOf(p.einheit) >= 0 ? EINHEITEN : EINHEITEN.concat(p.einheit);
             h += '<div class="rf-feld rf-breit"><label for="' + id + 'Beschreibung">Beschreibung' + (p.lagerArtikelId ? ' (aus dem Lager)' : '') + '</label><input class="form-input" id="' + id + 'Beschreibung" maxlength="500" value="' + esc(p.beschreibung) + '" data-f="beschreibung"></div>';
             h += '<div class="rf-feld"><label for="' + id + 'Menge">Menge</label><input class="form-input" type="number" inputmode="decimal" step="any" min="0" max="999999" id="' + id + 'Menge" value="' + esc(p.menge) + '" data-f="menge"></div>';
             h += '<div class="rf-feld"><label for="' + id + 'Einheit">Einheit</label><select class="form-select" id="' + id + 'Einheit" data-f="einheit">'
-                + EINHEITEN.map(function (e) { return '<option' + (e === (p.einheit || 'Stück') ? ' selected' : '') + '>' + esc(e) + '</option>'; }).join('') + '</select></div>';
+                + einheiten.map(function (e) { return '<option' + (e === (p.einheit || 'Stück') ? ' selected' : '') + '>' + esc(e) + '</option>'; }).join('') + '</select></div>';
             h += '<div class="rf-feld"><label for="' + id + 'Einzelpreis">Einzelpreis (€)</label><input class="form-input" type="number" inputmode="decimal" step="any" min="0" max="99999999" id="' + id + 'Einzelpreis" value="' + esc(p.einzelpreis) + '" data-f="einzelpreis"></div>';
             if (p.differenzbesteuert) {
                 h += '<div class="rf-feld"><span class="rf-marke" title="Differenzbesteuerung nach § 25a UStG, kein offener USt-Ausweis">Diff. § 25a</span></div>';
@@ -366,6 +392,7 @@ var RechFormularUi = (function () {
         z.zahlungsbedingungen = v('rfZahlung') || ''; z.notizen = v('rfNotizen') || '';
         if ($('rfBefreiung')) z.steuerbefreiung = v('rfBefreiung') || '';
         if ($('rfLeitweg')) z.leitwegId = v('rfLeitweg') || '';
+        if ($('rfPlattform')) z.verkaufsplattform = v('rfPlattform') || '';
         if ($('rfWiederholen')) { z.wiederholen = $('rfWiederholen').checked; z.intervall = v('rfIntervall') || 'monatlich'; }
     }
 
@@ -373,7 +400,7 @@ var RechFormularUi = (function () {
         var s = function (id, val) { var el = $(id); if (el) el.value = val === undefined || val === null ? '' : val; };
         s('rfDatum', z.datum); s('rfDatumsOption', z.datumsOption); s('rfFaelligkeit', z.faelligkeit); s('rfLieferdatum', z.lieferdatum);
         s('rfLieferVon', z.lieferVon); s('rfLieferBis', z.lieferBis); s('rfZahlung', z.zahlungsbedingungen); s('rfNotizen', z.notizen);
-        s('rfBefreiung', z.steuerbefreiung); s('rfLeitweg', z.leitwegId); s('rfIntervall', z.intervall);
+        s('rfBefreiung', z.steuerbefreiung); s('rfLeitweg', z.leitwegId); s('rfIntervall', z.intervall); s('rfPlattform', z.verkaufsplattform);
         if ($('rfWiederholen')) $('rfWiederholen').checked = !!z.wiederholen;
         var nk = z.neuerKunde;
         s('rfNkFirma', nk.firma); s('rfNkAnsprech', nk.ansprechpartner); s('rfNkStrasse', nk.strasse); s('rfNkPlz', nk.plz);
@@ -588,7 +615,7 @@ var RechFormularUi = (function () {
             if (!res.ok) { zeigeFehler(res.fehlerDetails || [{ text: res.fehler, feld: null }]); return; }
             var d = res.dokument;
             var hinweise = [];
-            if (!res.bereitsFertig) (d.positionen || []).forEach(function (p) {
+            if (!res.bereitsFertig && d.typ !== 'gutschrift') (d.positionen || []).forEach(function (p) {
                 if (!markiereLagerVerkauft(p.lagerArtikelId)) hinweise.push({ text: 'Ein Artikel aus dem Lager ist nicht mehr verfügbar. Bitte Lager prüfen.', typ: 'warning' });
             });
             var wk = '';
@@ -597,7 +624,7 @@ var RechFormularUi = (function () {
                 catch (e) { hinweise.push({ text: 'Wiederholung konnte nicht eingerichtet werden.', typ: 'error' }); }
             }
             RechApp.markClean();
-            Utils.showToast((z.typ === 'angebot' ? 'Angebot ' : 'Rechnung ') + d.nummer + ' erstellt.' + wk, 'success');
+            Utils.showToast((z.typ === 'angebot' ? 'Angebot ' : z.typ === 'gutschrift' ? 'Gutschrift ' : 'Rechnung ') + d.nummer + ' erstellt.' + wk, 'success');
             hinweise.forEach(function (h) { Utils.showToast(h.text, h.typ); });
             RechApp.navigate('dokumente');
         }, function () {
@@ -668,6 +695,18 @@ var RechFormularUi = (function () {
         aktualisiereVorschau();
         if (typeof Utils.linkOrphanLabels === 'function') Utils.linkOrphanLabels(root);
 
+        var produktwahl = $('rfProdukt');
+        if (produktwahl) produktwahl.addEventListener('change', function () {
+            var id = this.value;
+            var prod = Store.getRechProducts().find(function (p) { return p.id === id; });
+            if (!prod) return;
+            liesFormular();
+            var p = positionAusProdukt(prod, istKlein());
+            if (z.positionen.length === 1 && positionLeer(z.positionen[0]) && !z.positionen[0].lagerArtikelId) z.positionen = [p]; else z.positionen.push(p);
+            this.value = '';
+            zeichnePositionen(); aktualisiereBedingtes(); vorschauSpaeter();
+        });
+
         root.addEventListener('click', function (e) {
             var b = e.target.closest ? e.target.closest('[data-rf]') : null;
             if (!b || !root.contains(b)) return;
@@ -727,6 +766,7 @@ var RechFormularUi = (function () {
         neuerZustand: neuerZustand, zustandAusEntwurf: zustandAusEntwurf, dokumentAusZustand: dokumentAusZustand,
         felderFuer: felderFuer, zeigeBefreiung: zeigeBefreiung, schrittPruefung: schrittPruefung,
         datumsFrage: datumsFrage, schrittFuerFeld: schrittFuerFeld, feldId: feldId, positionLeer: positionLeer,
+        positionAusProdukt: positionAusProdukt,
         gewaehlteVorlage: gewaehlteVorlage,
         firmaDaten: firmaDaten
     };

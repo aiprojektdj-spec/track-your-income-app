@@ -202,7 +202,7 @@ var RechListe = (function () {
         if (!nurLesen()) {
             h += '<div class="rl-kopf-knoepfe">' +
                 '<button type="button" class="btn btn-outline rl-knopf rl-erechnung" data-action="rech-navigate" data-rech-page="erechnung-empfang">E-Rechnung öffnen</button>' +
-                menue('rlNeu', 'Neu', 'rl-neu', '', [eintrag('neu-rechnung', '', 'Rechnung'), eintrag('neu-angebot', '', 'Angebot')]) +
+                menue('rlNeu', 'Neu', 'rl-neu', '', [eintrag('neu-rechnung', '', 'Rechnung'), eintrag('neu-angebot', '', 'Angebot'), eintrag('neu-gutschrift', '', 'Gutschrift')]) +
                 '</div>';
         }
         h += '</div>';
@@ -288,6 +288,8 @@ var RechListe = (function () {
             RechApp.navigate('rechnung-neu');
         } else if (was === 'neu-angebot') {
             RechApp.navigate('angebot-neu');
+        } else if (was === 'neu-gutschrift') {
+            RechApp.navigate('beleg-neu', { typ: 'gutschrift' });
         } else {
             Dokumente.aktion(was, id);
         }
@@ -314,10 +316,19 @@ var RechListe = (function () {
         if (menu && e.relatedTarget && !menu.contains(e.relatedTarget)) schliesseMenues();
     }
 
+    // PDF-Bibliotheken und Schriften im Leerlauf vorladen: sonst verbraucht das Nachladen beim
+    // "Teilen" die Nutzeraktion und navigator.share wird abgelehnt
+    function ladeVor() {
+        if (typeof RechPdfLader === 'undefined' || !Store.getRechInvoices().length) return;
+        var laden = function () { RechPdfLader.laden().catch(function () { /* beim Klick erneut */ }); };
+        if (typeof requestIdleCallback === 'function') requestIdleCallback(laden, { timeout: 3000 }); else setTimeout(laden, 500);
+    }
+
     var dokumentGebunden = false;
     function init() {
         var wurzel = document.getElementById('rechListe');
         if (!wurzel) return;
+        ladeVor();
         wurzel.addEventListener('click', klick);
         wurzel.addEventListener('input', eingabe);
         wurzel.addEventListener('change', eingabe);

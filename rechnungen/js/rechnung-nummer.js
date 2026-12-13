@@ -45,11 +45,11 @@ var RechNummer = (function () {
         if (muster.length > 40) return 'Muster zu lang';
         var rest = muster.replace(/\{TYP\}/g, '').replace(/\{JJJJ\}/g, '').replace(/\{LFD:[1-9]\}/g, '');
         if (/[{}]/.test(rest)) return 'Unbekannter Platzhalter';
-        if (!/^[A-Za-z0-9ÄÖÜäöüß _.\-]*$/.test(rest)) return 'Unzulaessige Zeichen';
+        if (!/^[A-Za-z0-9ÄÖÜäöüß _.\-]*$/.test(rest)) return 'Unzulässige Zeichen';
         if ((muster.match(/\{LFD:[1-9]\}/g) || []).length !== 1) return '{LFD:n} muss genau einmal vorkommen';
         if ((muster.match(/\{TYP\}/g) || []).length !== 1) return '{TYP} muss genau einmal vorkommen';
-        if ((muster.match(/\{JJJJ\}/g) || []).length !== 1) return '{JJJJ} muss genau einmal vorkommen (der Zaehler beginnt jedes Jahr neu)';
-        if (/\{TYP\}\{LFD:[1-9]\}|\{LFD:[1-9]\}\{TYP\}/.test(muster)) return 'Zwischen {TYP} und {LFD:n} ist ein Trennzeichen noetig';
+        if ((muster.match(/\{JJJJ\}/g) || []).length !== 1) return '{JJJJ} muss genau einmal vorkommen (der Zähler beginnt jedes Jahr neu)';
+        if (/\{TYP\}\{LFD:[1-9]\}|\{LFD:[1-9]\}\{TYP\}/.test(muster)) return 'Zwischen {TYP} und {LFD:n} ist ein Trennzeichen nötig';
         return '';
     }
 
@@ -62,22 +62,43 @@ var RechNummer = (function () {
             .replace(/\{LFD:([1-9])\}/, function (_, n) { return String(lfd).padStart(Number(n), '0'); });
     }
 
-    var SERVER_FEHLER = 'Im Server-Modus vergibt der Server die Nummern; das Format kann dort noch nicht geaendert werden.';
+    var SERVER_FEHLER = 'Im Server-Modus vergibt der Server die Nummern; das Format kann dort noch nicht geändert werden.';
+    var SCHON_FEHLER = 'Das Nummernformat wurde schon einmal geändert.';
     function serverVergibt() {
         return typeof ServerStore !== 'undefined' && typeof Store !== 'undefined' &&
             !!ServerStore.vergibtNummer && !!ServerStore.vergibtNummer(Store._companyId);
     }
 
+    // Warum ist ein Wechsel gerade nicht möglich? '' = möglich
+    function gesperrt() {
+        if (serverVergibt()) return SERVER_FEHLER;
+        if (Store._isReadonlyCompany && Store._isReadonlyCompany()) return 'Nur lesen: Änderungen sind gerade nicht möglich.';
+        var e = einstellungGespeichert();
+        return e && e.muster ? SCHON_FEHLER : '';
+    }
+
+    // Nächste Rechnungsnummer mit diesem Muster ab dem Stichtag (ohne den Zähler zu verbrauchen)
+    function vorschau(muster, ab) {
+        muster = String(muster || '').trim();
+        var f = pruefeMuster(muster);
+        if (f) return { ok: false, fehler: f };
+        var jetzt = Number(heute().slice(0, 4));
+        var jahr = /^\d{4}-\d{2}-\d{2}$/.test(ab || '') ? Math.max(jetzt, Number(ab.slice(0, 4))) : jetzt;
+        var z = (Store.getRechInvoiceCounter && Store.getRechInvoiceCounter()) || {};
+        var lfd = (z._year === jahr ? (z.RE || 0) : 0) + 1;
+        return { ok: true, nummer: format('rechnung', jahr, lfd, { muster: muster }) };
+    }
+
     // Einmaliger Wechsel. -> { ok, fehler }
     function wechseln(muster, ab) {
-        if (serverVergibt()) return { ok: false, fehler: SERVER_FEHLER };
+        var sperre = gesperrt();
+        if (sperre) return { ok: false, fehler: sperre };
         if (typeof muster === 'string') muster = muster.trim();
         var f = pruefeMuster(muster);
         if (f) return { ok: false, fehler: f };
-        if (!/^\d{4}-\d{2}-\d{2}$/.test(ab || '')) return { ok: false, fehler: 'Stichtag ungueltig' };
-        if (ab < heute()) return { ok: false, fehler: 'Stichtag liegt in der Vergangenheit' };
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(ab || '')) return { ok: false, fehler: 'Bitte ein gültiges Datum bei „Gültig ab“ angeben.' };
+        if (ab < heute()) return { ok: false, fehler: 'Der Stichtag liegt in der Vergangenheit.' };
         var u = Store.getRechUnternehmen();
-        if (u.nummernformat && u.nummernformat.muster) return { ok: false, fehler: 'Das Nummernformat wurde schon einmal geaendert' };
         u.nummernformat = { muster: muster, ab: ab, vorher: null };
         Store.saveRechUnternehmen(u);
         return { ok: true };
@@ -90,5 +111,5 @@ var RechNummer = (function () {
         return format(typ, jahr, lfd, einstellungFuer(heute()));
     }
 
-    return { format: format, einstellungFuer: einstellungFuer, pruefeMuster: pruefeMuster, wechseln: wechseln, nummer: nummer, praefix: praefix };
+    return { format: format, einstellungFuer: einstellungFuer, pruefeMuster: pruefeMuster, wechseln: wechseln, gesperrt: gesperrt, vorschau: vorschau, nummer: nummer, praefix: praefix };
 })();

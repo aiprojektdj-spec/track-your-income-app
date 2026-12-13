@@ -90,6 +90,33 @@ const fakeSrv = (an) => ({ vergibtNummer: (c) => an && c === 'co_x' });
     assert.strictEqual(gespeichert.extra, 1);
 }
 
+// ---- Oberflaeche unter Einstellungen (RechEinstellungen): Vorschau, Rueckfrage, Sperren
+{
+    let e = {}, frage = '', ja = false, ro = false;
+    const meldungen = [];
+    const St = { getRechUnternehmen: () => JSON.parse(JSON.stringify(e)), saveRechUnternehmen: o => { e = JSON.parse(JSON.stringify(o)); },
+        getRechInvoiceCounter: () => ({ _year: Number(heute.slice(0, 4)), RE: 7 }), _isReadonlyCompany: () => ro };
+    const c = ladeModule(['rechnungen/js/rechnung-nummer.js', 'rechnungen/js/rechnung-einstellungen.js'], { Store: St,
+        Utils: { escapeHtml: String, todayISO: () => heute, showToast: t => meldungen.push(t) }, confirm: t => { frage = t; return ja; } });
+    const E = c.RechEinstellungen, jahr = heute.slice(0, 4);
+    assert.ok(/id="rlNrMuster"/.test(E.render()) && /id="rlNrAb"/.test(E.render()), 'Felder');
+    assert.ok(!/\sstyle=|onclick/.test(E.render()));
+    assert.strictEqual(E.vorschauText('{TYP}-{JJJJ}-{LFD:4}', heute), 'Nächste Rechnungsnummer: RE-' + jahr + '-0008');
+    assert.ok(/genau einmal/.test(E.vorschauText('{TYP}-{LFD:3}', heute)), 'deutscher Fehlertext');
+    assert.strictEqual(E.wechsle('{TYP}-{JJJJ}-{LFD:4}', heute), false, 'ohne Bestaetigung nichts');
+    assert.ok(/EINMAL/.test(frage)); assert.deepStrictEqual(e, {});
+    ja = true; ro = true;
+    assert.strictEqual(E.wechsle('{TYP}-{JJJJ}-{LFD:4}', heute), false, 'nur lesen'); assert.deepStrictEqual(e, {});
+    assert.ok(/Nur lesen/.test(E.render()) && !/id="rlNrMuster"/.test(E.render()));
+    ro = false;
+    assert.strictEqual(E.wechsle('{TYP}-{JJJJ}-{LFD:4}', heute), true);
+    const h = E.render();
+    assert.ok(/schon einmal geändert/.test(h) && !/id="rlNrMuster"/.test(h), 'gesperrt mit Erklaerung');
+    const srv = ladeModule(['rechnungen/js/rechnung-nummer.js', 'rechnungen/js/rechnung-einstellungen.js'], { Store: Object.assign({ _companyId: 'x' }, St),
+        ServerStore: { vergibtNummer: () => true }, Utils: { escapeHtml: String, todayISO: () => heute, showToast() {} } });
+    assert.ok(/Server-Modus/.test(srv.RechEinstellungen.render()));
+}
+
 // ---- Store-Integration (echte Store-Logik)
 function makeLS() {
     const m = new Map();

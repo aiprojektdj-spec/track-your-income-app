@@ -234,10 +234,12 @@ module.exports = async function handler(req, res) {
     }
 
     // R9: Freigabe des Umzugs kommt vom Server (ENV, zugleich der Rollback-Weg). Ohne Freigabe
-    // und ohne Testschalter (body.test) endet die Startabfrage hier, vor Auth und Datenbank.
+    // und ohne Testschalter (body.test) endet die Startabfrage hier, vor Auth und Datenbank —
+    // aber nur, solange die ENV nie gesetzt wurde. Rücknahme heißt '0', nicht löschen: dann muss
+    // ein Zweitgerät weiter erfahren, dass die Firma schon umgezogen ist.
     var freigabe = process.env.SERVER_UMZUG_FREIGABE === '1';
     var kopf = req.body && typeof req.body === 'object' && !Buffer.isBuffer(req.body) ? req.body : null;
-    if (!freigabe && kopf && kopf.action === 'status' && kopf.umzug === true && !kopf.test)
+    if (!process.env.SERVER_UMZUG_FREIGABE && kopf && kopf.action === 'status' && kopf.umzug === true && !kopf.test)
         return res.status(200).json({ freigabe: false });
 
     var rateOk = !store.configProblem();

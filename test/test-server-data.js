@@ -297,6 +297,16 @@ async function call(body, token) {
     assert.deepStrictEqual(r.body, { firma: true, rolle: 'owner', seq: 9, umgezogen_am: '2026-10-28T10:00:00Z', server_fuehrt: false, freigabe: false, stichtag: null });
     assert.deepStrictEqual((await call({ action: 'modus', company: C, server_fuehrt: true })).body, { server_fuehrt: true });
     assert.strictEqual((await call({ action: 'modus', company: C, server_fuehrt: 'ja' })).code, 400);
+    // Startabfrage des Umzugs: ENV nie gesetzt → Ende vor DB; '0' (zurückgenommen) → Zweitgerät
+    // erfährt den Umzug trotzdem.
+    rpcs = [];
+    assert.deepStrictEqual((await call({ action: 'status', company: C, umzug: true })).body, { freigabe: false });
+    assert.strictEqual(rpcs.length, 0);
+    process.env.SERVER_UMZUG_FREIGABE = '0';
+    r = await call({ action: 'status', company: C, umzug: true });
+    assert.strictEqual(r.body.umgezogen_am, '2026-10-28T10:00:00Z');
+    assert.strictEqual(r.body.freigabe, false);
+    delete process.env.SERVER_UMZUG_FREIGABE;
     // gzip-Body (große Anhänge)
     rpcs = [];
     antwort.datensatz_schreiben = { status: 'ok', version: 1, seq: 1 };

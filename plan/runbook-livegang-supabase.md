@@ -33,11 +33,11 @@ Tageslauf den Nutzer in `loeschplan` eingetragen hat (bis zu 24 h). Das Änderun
 
 ### B. Migrationen (L − 2, User)
 
-- [ ] Supabase-Backup von heute im Dashboard sichtbar
-- [ ] `supabase/prod-delta-2026-12-12.sql` als Ganzes im SQL Editor ausführen (eine Transaktion:
+- [x] Supabase-Backup von heute im Dashboard sichtbar
+- [x] `supabase/prod-delta-2026-12-12.sql` als Ganzes im SQL Editor ausführen (eine Transaktion:
       alles oder nichts). Enthält `20261204000001`, `20261207000001` bis `…003`,
       `20261208000001`, `20261212000001`. Ersetzt `prod-delta-2026-12-08.sql` (nie im Repo).
-- [ ] Advisors (Security) ohne neue Warnung; `ops_alerts` ohne neues `alt-sync / lauf-fehler`
+- [x] Advisors (Security) ohne neue Warnung; `ops_alerts` ohne neues `alt-sync / lauf-fehler`
       (tritt seit 2026-12-09 auf, weil die Funktionen fehlen)
 
 Rollback Migrationen (nur die neuen Regeln abschalten, Daten und Spalten bleiben):
@@ -52,6 +52,10 @@ drop trigger if exists sync_admin_status_events_anonym on admin_status_events;
 Geänderte Funktionen zurück: Definition aus der jeweils älteren Migration erneut ausführen
 (`records_gobd_sperre`, `server_loeschen`: `20261203000001`; `einstellung_schreiben`,
 `aenderungen_seit`: `20261022000002`/`20261029000001`). Datenbank defekt: Tagesbackup.
+
+Geprüft 2026-12-13 (nur lesend): Objekte auf `stackr-prod` vorhanden, Backup 13.12. 01:47 UTC (liegt vor dem Lauf),
+Advisors nur „Leaked Password Protection“ (Supabase Auth, ungenutzt). Letzter `alt-sync / lauf-fehler` 13.12. 04:00,
+Bestätigung durch den Tageslauf am 14.12. steht aus. Browser-Test (A) nicht ausgeführt, PR #122 ist gemergt.
 
 ### C. ENV in Vercel, Production (gemeinsam)
 

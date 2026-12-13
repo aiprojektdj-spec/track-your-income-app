@@ -15,11 +15,8 @@ var AuthUI = (function () {
 
     var WHOP_CLIENT_ID    = 'app_dc3OND8eGv2Iim';
     // Muss zu REDIRECT_URIS in api/whop-token.js passen und in der Whop-App eingetragen sein.
-    // Dritter Host: fester Branch-Alias der Preview von feat/r9-freigabe (Browser-Test R9),
-    // nach dem Test hier und in api/whop-token.js wieder entfernen.
-    var WHOP_PREVIEW_HOST = 'track-your-income-app-git-fea-70c5c4-aiprojektdj-specs-projects.vercel.app';
-    var WHOP_REDIRECT_URI = location.hostname === 'getstackr.de' || location.hostname === WHOP_PREVIEW_HOST
-        ? 'https://' + location.hostname + '/app.html'
+    var WHOP_REDIRECT_URI = location.hostname === 'getstackr.de'
+        ? 'https://getstackr.de/app.html'
         : 'https://track-your-income-app.vercel.app/app.html';
     var WHOP_SCOPE        = 'openid profile email';
     // WICHTIG: NIE auf https://whop.com/stackr-3244/ (Company-Hub) verlinken — das ist eine

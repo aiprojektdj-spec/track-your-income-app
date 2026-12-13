@@ -43,12 +43,8 @@ async function exchangeFor(host) {
           await exchangeFor('evil.example') === 'https://track-your-income-app.vercel.app/app.html');
 
     const auth = fs.readFileSync(path.join(ROOT, 'js', 'whop-auth.js'), 'utf8');
-    const P = 'track-your-income-app-git-fea-70c5c4-aiprojektdj-specs-projects.vercel.app';
-    check('A4 Test-Preview von feat/r9-freigabe tauscht mit ihrer eigenen Adresse',
-          await exchangeFor(P) === 'https://' + P + '/app.html');
-    check('B1 whop-auth.js nutzt auf getstackr.de und der Test-Preview den eigenen Host',
-          auth.includes("var WHOP_PREVIEW_HOST = '" + P + "';") &&
-          /location\.hostname === 'getstackr\.de' \|\| location\.hostname === WHOP_PREVIEW_HOST\s*\?\s*'https:\/\/' \+ location\.hostname \+ '\/app\.html'/.test(auth));
+    check('B1 whop-auth.js nutzt auf getstackr.de dieselbe Adresse',
+          /location\.hostname === 'getstackr\.de'\s*\?\s*'https:\/\/getstackr\.de\/app\.html'/.test(auth));
     check('B2 whop-auth.js faellt sonst auf die alte Adresse zurueck',
           /:\s*'https:\/\/track-your-income-app\.vercel\.app\/app\.html'/.test(auth));
 

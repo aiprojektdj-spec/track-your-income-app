@@ -121,7 +121,7 @@ var RechAusVerkauf = (function () {
             : { datumsOption: 'lieferzeitraum', lieferdatum: '', lieferVon: von, lieferBis: bis };
     }
 
-    function ausVerkaeufen(sales) {
+    function ausVerkaeufen(sales, opts) {
         var positionen = [], erste = null;
         for (var i = 0; i < sales.length; i++) {
             var grund = sperrgrund(sales[i], '');
@@ -132,7 +132,9 @@ var RechAusVerkauf = (function () {
             positionen = positionen.concat(positionenAus(sales[i], b));
         }
         var kunden = sales.map(kundeZu);
-        return RechFormular.speichereEntwurf(Object.assign({
+        // Feste ID nur fuer automatische Entwuerfe (RechAutoEntwurf)
+        var fest = opts && opts.id ? { id: opts.id, autoEntwurf: true } : {};
+        return RechFormular.speichereEntwurf(Object.assign(fest, {
             typ: 'rechnung',
             kundeId: kunden.every(function (k) { return k === kunden[0]; }) ? kunden[0] : '',
             ausVerkaufIds: sales.map(function (s) { return s.id; }),
@@ -163,7 +165,7 @@ var RechAusVerkauf = (function () {
     }
 
     // ids: Verkaufs-IDs oder Lager-Artikel-IDs -> { ok, fehler?, dokument? } (Entwurf ohne Nummer)
-    function entwurfAus(ids) {
+    function entwurfAus(ids, opts) {
         var sales = Store.getSales(true), purchases = Store.getPurchases(true);
         var verkaeufe = [], frei = [];
         ids = ids || [];
@@ -183,7 +185,7 @@ var RechAusVerkauf = (function () {
             if (verkaeufe.indexOf(sale) < 0) verkaeufe.push(sale);
         }
         if (verkaeufe.length && frei.length) return nein('Bitte verkaufte und noch verfügbare Artikel getrennt abrechnen.');
-        if (verkaeufe.length) return ausVerkaeufen(verkaeufe);
+        if (verkaeufe.length) return ausVerkaeufen(verkaeufe, opts);
         if (frei.length) return ausLager(frei);
         return nein('Bitte zuerst einen Artikel oder Verkauf auswählen.');
     }

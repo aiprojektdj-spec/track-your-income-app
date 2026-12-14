@@ -66,7 +66,7 @@ const ServerUmzug = {
             ? '<li><strong>Alte Cloud-Kopie:</strong> Die bisherige Ende-zu-Ende-verschlüsselte Sync-Kopie wird am ' +
               sd.toLocaleDateString('de-DE') + ' gelöscht. Bis dahin solltest du umgezogen sein oder ein Backup gezogen haben.</li>' : '';
         const company = this._company();
-        const co = (typeof Companies !== 'undefined' && Companies.getAll) ? Companies.getAll().find((c) => c.id === company) : null;
+        const co = (typeof CompanyManager !== 'undefined') ? CompanyManager.getAll().find((c) => c.id === company) : null;
         const z = ServerAbbild.alleZeilen(company, Store._cache);
         const leer = !z.records.length && !z.settings.length;
         this._bestaetigt = false;
@@ -187,7 +187,7 @@ const ServerUmzug = {
 
     async _umzug(company) {
         const api = (b) => ServerStore._api(Object.assign({ company }, b));
-        const co = (typeof Companies !== 'undefined' && Companies.getAll) ? Companies.getAll().find((c) => c.id === company) : null;
+        const co = (typeof CompanyManager !== 'undefined') ? CompanyManager.getAll().find((c) => c.id === company) : null;
         const z = ServerAbbild.alleZeilen(company, Store._cache);
         if (z.fehler.length) return this._ende({ ok: false, fehler: z.fehler });
 

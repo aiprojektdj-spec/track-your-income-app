@@ -2,7 +2,7 @@
 :root, :root[data-theme="dark"], :root[data-theme="light"] {
   --font-sans: Inter, Arial, sans-serif;
   --font-display: var(--font-sans);
-  --brand: #E8FF4A; --brand-hover: #D9F02E; --on-brand: #111111; --brand-subtle: rgb(232 255 74 / 12%);
+  --brand: #007782; --brand-hover: #00646d; --on-brand: #ffffff; --brand-subtle: rgb(0 119 130 / 12%);
   --bg: #111111; --surface: #171717; --surface-muted: #242424;
   --text: #eeeeee; --muted: #adadad; --line: #333333; --control: #808080;
   --hover: #303030; --primary-bg: var(--brand); --primary-text: var(--on-brand);
@@ -27,9 +27,8 @@
   --text: #111111; --muted: #595959; --line: #dedede; --control: #808080;
   --hover: #e8e8e8; --primary-bg: var(--brand); --primary-text: var(--on-brand);
   --focus: #171717; --overlay: rgb(0 0 0 / 40%);
-  --danger: #c62828; --danger-bg: rgb(198 40 40 / 8%); --brand-subtle: rgb(232 255 74 / 35%);
-  /* Gelb ist auf Weiss nicht lesbar: im Hellen Oliv */
-  --chart-1: #8a9600; --chart-2: #d0508a; --chart-3: #2a78d6; --chart-4: #c96a12; --chart-5: #6a55c9; --chart-6: #12885f;
+  --danger: #c62828; --danger-bg: rgb(198 40 40 / 8%); --brand-subtle: rgb(0 119 130 / 14%);
+    --chart-1: #007782; --chart-2: #d0508a; --chart-3: #2a78d6; --chart-4: #c96a12; --chart-5: #6a55c9; --chart-6: #12885f;
   color-scheme: light;
 }
 html { scroll-padding-top: 80px; }
@@ -608,5 +607,5 @@ a.sr-settings-row:hover strong { text-decoration: underline; text-underline-offs
   .stackr-shell .topnav .auth-user-btn i { font-size: 16px !important; }
   .sr-storage-status { max-width: 80px; }
 }
-/* Markengelb 2026-12-08: gelber Punkt hinter dem Schriftzug */
+/* Markenfarbe Petrol: Punkt hinter dem Schriftzug */
 .stackr-shell .topnav-brand > div::after { content: '.'; color: var(--brand); }

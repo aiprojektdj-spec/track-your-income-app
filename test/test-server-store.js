@@ -61,7 +61,7 @@ async function fetch(url, opts) {
 const ctx = ladeModule(['js/store.js', 'js/server-meldungen.js', 'js/server-abbild.js', 'js/server-store.js'], {
     localStorage, fetch, setTimeout: () => 0, clearTimeout: () => {}, crypto: crypto.webcrypto, TextEncoder,
     navigator: { onLine: true }, document: { addEventListener() {}, readyState: 'complete' },
-    Companies: { getAll: () => [{ id: 'co_t', name: 'Testfirma', land: 'DE' }, { id: 'co_e1', name: 'GbR-Firma', land: 'DE' }] },
+    CompanyManager: { getAll: () => [{ id: 'co_t', name: 'Testfirma', land: 'DE' }, { id: 'co_e1', name: 'GbR-Firma', land: 'DE' }] },
     Utils: { showToast: (m, t) => toasts.push({ m, t }) }
 });
 const { Store, ServerStore } = ctx;

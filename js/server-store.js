@@ -88,7 +88,7 @@ const ServerStore = {
         if (!/^co_[a-z0-9]{1,40}$/.test(String(company || ''))) throw new Error('Firmen-ID ungültig');
         const o = optionen || {};
         if (!o.versionen) {
-            const co = (typeof Companies !== 'undefined' && Companies.getAll) ? Companies.getAll().find((c) => c.id === company) : null;
+            const co = (typeof CompanyManager !== 'undefined') ? CompanyManager.getAll().find((c) => c.id === company) : null;
             const r = await this._api({ action: 'firma_anlegen', company, name: co ? co.name : '', rechtsform: ServerAbbild.rechtsform(company), land: co ? co.land : 'DE' });
             if (r.status !== 200) throw new Error('Firma auf dem Server anlegen: HTTP ' + r.status);
         }

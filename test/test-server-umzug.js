@@ -27,7 +27,7 @@ function firma(c) { return DB.firmen[c] || (DB.firmen[c] = { recs: new Map(), se
 const RPC = {
     sync_auth_cache_get: () => ({ user_id: 'u1', pro: true }),
     firmen_lesen: () => Object.keys(DB.firmen).map((id) => ({ id, rolle: 'owner', seq: 1 })),
-    firma_anlegen: (a) => (DB.firmen[a.p_company] ? { status: 'vorhanden', rechtsform: DB.firmen[a.p_company].rechtsform } : (firma(a.p_company).rechtsform = a.p_rechtsform || null, { status: 'angelegt' })),
+    firma_anlegen: (a) => (DB.firmen[a.p_company] ? { status: 'vorhanden', rechtsform: DB.firmen[a.p_company].rechtsform } : (Object.assign(firma(a.p_company), { name: a.p_name, rechtsform: a.p_rechtsform || null }), { status: 'angelegt' })),
     datensatz_schreiben: (a) => {
         const f = firma(a.p_company), k = a.p_art + '/' + a.p_id, alt = f.recs.get(k);
         if ((alt && a.p_version !== alt.version) || (!alt && a.p_version != null)) return { status: 'konflikt', version: alt ? alt.version : null, data: alt ? alt.data : null };
@@ -94,7 +94,7 @@ const ctx = ladeModule(['js/store.js', 'js/server-meldungen.js', 'js/server-abbi
     localStorage, fetch: browserFetch, setTimeout: () => 0, clearTimeout: () => {}, crypto: crypto.webcrypto, TextEncoder,
     CompressionStream, Response, Blob,
     navigator: { onLine: true }, document: { addEventListener() {}, readyState: 'complete', getElementById: () => null },
-    Companies: { getAll: () => ['co_u', 'co_v', 'co_w', 'co_x', 'co_y', 'co_z', 'co_leer'].map((id) => ({ id, name: 'Firma ' + id, land: 'DE' })) },
+    CompanyManager: { getAll: () => ['co_u', 'co_v', 'co_w', 'co_x', 'co_y', 'co_z', 'co_leer'].map((id) => ({ id, name: 'Firma ' + id, land: 'DE' })) },
     App: { showModal: (t, b) => modale.push({ t, b }), closeModal() {} }
 });
 const { Store, ServerStore, ServerUmzug } = ctx;
@@ -143,6 +143,7 @@ const ok = (m) => { pass++; console.log('✓ ' + m); };
     await ServerUmzug.pruefe();
     let d = modale.pop();
     assert.strictEqual(d.t, 'Umzug in die Stackr-Cloud');
+    assert.ok(d.b.includes('Firma co_u'), 'Dialog nennt den Namen, nicht die ID');
     assert.ok(d.b.includes('4 Datensätze') && d.b.includes('3 Protokolleinträge'));
     assert.ok(d.b.includes('data-action-change="umzug-bestaetigen"') && /data-action="umzug-start" disabled/.test(d.b));
     assert.ok(d.b.includes('Supabase') && d.b.includes('Vercel') && d.b.includes('Lesbar auf dem Server'));
@@ -173,6 +174,7 @@ const ok = (m) => { pass++; console.log('✓ ' + m); };
     const text = DB.firmen.co_u.eintraege[0];
     assert.ok(text.includes('4 Datensätze, 1 Einstellungen, 3 Protokolleinträge; Kette intakt') && text.includes(e.pruefsumme), text);
     assert.strictEqual(DB.firmen.co_u.recs.get('sales/s2').data.storniert, true);
+    assert.strictEqual(DB.firmen.co_u.name, 'Firma co_u', 'Firmenname kommt aus CompanyManager auf den Server');
     assert.strictEqual(DB.firmen.co_u.rechtsform, 'OHG', 'E1: rechtsform in firma_anlegen');
     assert.ok(ServerStore.aktiv('co_u'));
     assert.ok(ServerStore.fuehrt('co_u'), 'nach dem Umzug führt der Server');

@@ -2030,7 +2030,7 @@ const App = {
         let errors = [];
         try { errors = JSON.parse(localStorage.getItem('stackr_error_log') || '[]'); } catch (e) {}
         const si = this._getStorageInfo();
-        const co = (typeof Companies !== 'undefined' && Companies.getActive) ? Companies.getActive() : null;
+        const co = (typeof CompanyManager !== 'undefined') ? CompanyManager.getActive() : null;
         const lines = [
             'Stackr Diagnose-Export',
             '======================',

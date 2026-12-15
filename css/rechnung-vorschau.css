@@ -22,8 +22,10 @@
 .rech-vorschau-meta dt { color: #555; }
 .rech-vorschau-meta dd { margin: 0; font-weight: 600; text-align: right; }
 .rech-vorschau-tabelle { width: 100%; border-collapse: collapse; margin-bottom: 16px; }
-.rech-vorschau-tabelle th { background: #f0f0f0; font-size: 11px; font-weight: 600; text-align: left; padding: 6px 6px; }
-.rech-vorschau-tabelle td { padding: 6px; border-bottom: 1px solid #e4e4e4; vertical-align: top; }
+.rech-vorschau-tabelle thead { position: static; background: transparent; }
+.rech-vorschau-tabelle th { height: auto; background: #f0f0f0 !important; color: #111; font-size: 11px; font-weight: 600; text-align: left; text-transform: none; letter-spacing: normal; cursor: default; padding: 6px; border-bottom: 1px solid #ccc; }
+.rech-vorschau-tabelle td { height: auto; color: #111; padding: 6px; border-bottom: 1px solid #e4e4e4; vertical-align: top; }
+.rech-vorschau-tabelle tbody tr:hover { background: transparent; }
 .rech-vorschau-besch { overflow-wrap: anywhere; word-break: break-word; }
 .rech-vorschau-tabelle .rech-vorschau-r { text-align: right; white-space: nowrap; }
 .rech-vorschau-summen { display: grid; grid-template-columns: 1fr auto; gap: 3px 16px; width: 260px; margin: 0 0 24px auto; }
@@ -40,7 +42,7 @@
 .rech-vorschau-vorlage-modern .rech-vorschau-akzent { display: none; }
 .rech-vorschau-vorlage-modern .rech-vorschau-titel { order: 1; margin: 0; }
 .rech-vorschau-vorlage-modern .rech-vorschau-kopf { order: 2; }
-.rech-vorschau-vorlage-modern .rech-vorschau-tabelle th,
+.rech-vorschau-vorlage-modern .rech-vorschau-tabelle th { background: var(--rech-akzent) !important; color: var(--rech-akzent-text); }
 .rech-vorschau-vorlage-modern .rech-vorschau-summen .rech-vorschau-gesamt { background: var(--rech-akzent); color: var(--rech-akzent-text); }
 
 /* klassisch: zentriert, Linien */
@@ -48,6 +50,6 @@
 .rech-vorschau-vorlage-klassisch .rech-vorschau-firma { margin: 0; font-size: 16px; }
 .rech-vorschau-vorlage-klassisch .rech-vorschau-akzent { height: 2px; border-top: 2px solid #111; }
 .rech-vorschau-vorlage-klassisch .rech-vorschau-titel { text-align: center; font-size: 18px; }
-.rech-vorschau-vorlage-klassisch .rech-vorschau-tabelle th { background: none; border-top: 1px solid #111; border-bottom: 1px solid #111; }
+.rech-vorschau-vorlage-klassisch .rech-vorschau-tabelle th { background: transparent !important; color: #111; border-top: 1px solid #111; border-bottom: 1px solid #111; }
 .rech-vorschau-vorlage-klassisch .rech-vorschau-summen .rech-vorschau-gesamt { background: none; border-top: 1px solid #111; border-bottom: 1px solid #111; }
 .rech-vorschau-vorlage-klassisch .rech-vorschau-fuss { text-align: center; }

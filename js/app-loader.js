@@ -83,6 +83,7 @@
         'rechnungen/js/rechnung-layout.js',
         'rechnungen/js/rechnung-nummer.js',
         'rechnungen/js/pdf-lader.js',
+        'rechnungen/js/rech-erechnung.js',
         'rechnungen/js/rechnung-pdf.js',
         'rechnungen/js/rechnung-formular.js',
         'rechnungen/js/rechnung-formular-ui.js',

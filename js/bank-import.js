@@ -386,6 +386,55 @@ var BankImport = (function () {
         return cands[0];
     }
 
+    // Steht die Rechnungsnummer als eigenes Token im (normalisierten) Zweck? RE-2026-001 darf
+    // nicht in RE-2026-0010 treffen: nach der Nummer darf keine Ziffer folgen, und beginnt sie
+    // mit einer Ziffer, darf auch davor keine stehen. (Buchstaben davor lassen sich nach der
+    // Normalisierung nicht von Textwörtern wie "ZAHLUNG" trennen.)
+    function nummerImZweck(desc, nr) {
+        if (!nr || nr.length < 4) return false;
+        var pos = desc.indexOf(nr);
+        while (pos !== -1) {
+            var davor = pos > 0 ? desc.charAt(pos - 1) : '';
+            var danach = desc.charAt(pos + nr.length);
+            var davorOk = !(/[0-9]/.test(nr.charAt(0)) && /[0-9]/.test(davor));
+            if (davorOk && !/[0-9]/.test(danach)) return true;
+            pos = desc.indexOf(nr, pos + 1);
+        }
+        return false;
+    }
+
+    /**
+     * Ist die Gutschrift genau einer offenen Rechnung zweifelsfrei zuzuordnen?
+     * Ergebnis {inv, regel:'nummer+betrag'|'name+betrag'} oder null. Bucht nichts.
+     * Im Zweifel null: dann entscheidet der Nutzer über die Vorschläge.
+     */
+    function eindeutig(tx, invoices) {
+        if (!tx || !(tx.amount > 0) || !invoices || !invoices.length) return null;
+        var desc = normRef(tx.description);
+        var treffer = invoices.filter(function (inv) { return nummerImZweck(desc, normRef(inv.nummer)); });
+        var kand = null, regel = null;
+        if (treffer.length > 1) return null;                       // zwei Nummern im Zweck
+        if (treffer.length === 1) {
+            if (Math.abs(invoiceRest(treffer[0]) - tx.amount) >= 0.005) return null;
+            kand = treffer[0]; regel = 'nummer+betrag';
+        } else {
+            // Regel 2 nur, wenn der Zweck keine fremde Rechnungsnummer nennt (treffer ist hier leer)
+            var gleich = invoices.filter(function (inv) {
+                var r = invoiceRest(inv);
+                return r > 0 && Math.abs(r - tx.amount) < 0.005;
+            });
+            if (gleich.length !== 1) return null;
+            var kunde = normRef(customerName(gleich[0]));
+            if (kunde.length < 4 || desc.indexOf(kunde) === -1) return null;
+            kand = gleich[0]; regel = 'name+betrag';
+        }
+        // Ausschlüsse
+        if (tx.date && kand.datum && tx.date < kand.datum) return null;     // Zahlung vor Rechnungsdatum
+        if ((kand.positionen || []).some(function (p) { return p && p.lagerArtikelId; })) return null;
+        if (Store.isPeriodLocked(tx.date) || Store.isPeriodLocked(kand.datum)) return null;
+        return { inv: kand, regel: regel };
+    }
+
     // ── Import UI ───────────────────────────────────────────────────────
     var _parsed = [];
 
@@ -731,5 +780,5 @@ var BankImport = (function () {
 
     // Für test/test-bankimport-dubletten.js (Audit 2026-10-13, L3)
     var _test = { vergebeSchluessel: vergebeSchluessel, setParsed: function (t) { _parsed = t; }, renderPreview: renderPreview, importSelected: importSelected };
-    return { render: render, init: init, parse: parse, parseCamt: parseCamt, parseMt940: parseMt940, _test: _test };
+    return { render: render, init: init, eindeutig: eindeutig, parse: parse, parseCamt: parseCamt, parseMt940: parseMt940, _test: _test };
 })();

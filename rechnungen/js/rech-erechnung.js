@@ -58,7 +58,7 @@ var RechErechnung = (function () {
         return RechErechnung.zugferdFreigegeben ? 'zugferd' : 'pdf';
     }
 
-    return { formatFuer: formatFuer, grenzeKleinbetrag: grenzeKleinbetrag, zugferdFreigegeben: false };
+    return { formatFuer: formatFuer, grenzeKleinbetrag: grenzeKleinbetrag, zugferdFreigegeben: true };
 })();
 
 if (typeof window !== 'undefined') window.RechErechnung = RechErechnung;

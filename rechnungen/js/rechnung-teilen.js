@@ -3,14 +3,30 @@
 // Dazu: "versendet" nach dem Teilen setzen und "versendet"/"bezahlt" zuruecknehmen.
 // ============================================
 var RechTeilen = (function () {
+    // Format je Beleg: RechErechnung.formatFuer. Bei 'zugferd' entsteht PDF/A-3 mit eingebetteter XML.
+    // Fehlen Pflichtangaben, wird NIE still ein normales PDF geliefert: der Nutzer sieht die Liste und
+    // entscheidet. Rueckgabe null = abgebrochen. 'xrechnung' (Leitweg-ID): PDF-Knopf bleibt normales PDF,
+    // die XML liegt unter "Mehr".
     async function erzeuge(inv) {
         var vorlage = RechFormularUi.gewaehlteVorlage();
         var firma = RechFormularUi.firmaDaten();
         var kunde = Store.getRechCustomers().find(function (c) { return c.id === inv.kundeId; }) || null;
         var layout = RechLayout.bauen(inv, firma, kunde, { vorlage: vorlage, farbe: '', logo: firma.logoBase64 || '' });
-        var bytes = await RechPdf.erzeuge(layout, vorlage);
         var name = String(inv.nummer || 'Beleg').replace(/[^A-Za-z0-9._-]+/g, '-') + '.pdf';
-        return { blob: new Blob([bytes], { type: 'application/pdf' }), name: name };
+        var settings = Store.getSettings();
+        var brutto = RechnungSummen.fuerRechnung(inv, settings).brutto;
+        var bytes = null, zugferd = false;
+        if (RechErechnung.formatFuer(inv, kunde, brutto) === 'zugferd') {
+            try {
+                bytes = await RechZugferd.erzeuge(layout, vorlage, { inv: inv, settings: settings, kunde: kunde });
+                zugferd = true;
+            } catch (e) {
+                var liste = e && e.fehlend && e.fehlend.length ? e.fehlend.join(', ') : 'technischer Fehler beim Erzeugen';
+                if (!confirm('Für eine E-Rechnung fehlen: ' + liste + '.\n\nOK = stattdessen ein normales PDF (ohne E-Rechnung) erzeugen.\nAbbrechen = Angaben ergänzen und erneut versuchen.')) return null;
+            }
+        }
+        if (!bytes) bytes = await RechPdf.erzeuge(layout, vorlage);
+        return { blob: new Blob([bytes], { type: 'application/pdf' }), name: name, zugferd: zugferd };
     }
 
     function speichere(pdf) {
@@ -27,7 +43,12 @@ var RechTeilen = (function () {
     function fehler() { Utils.showToast('PDF konnte nicht erzeugt werden.', 'error'); }
 
     async function herunterladen(inv) {
-        try { speichere(await erzeuge(inv)); } catch (e) { fehler(); }
+        try {
+            var pdf = await erzeuge(inv);
+            if (!pdf) return;
+            speichere(pdf);
+            if (pdf.zugferd) Utils.showToast('Als E-Rechnung (ZUGFeRD) gespeichert.', 'success');
+        } catch (e) { fehler(); }
     }
 
     function mailLink(inv) {
@@ -52,6 +73,7 @@ var RechTeilen = (function () {
     async function teile(inv) {
         var pdf;
         try { pdf = await erzeuge(inv); } catch (e) { fehler(); return; }
+        if (!pdf) return;
         var geteilt = false;
         try {
             var daten = { files: [new File([pdf.blob], pdf.name, { type: 'application/pdf' })], title: pdf.name };
@@ -65,7 +87,7 @@ var RechTeilen = (function () {
         if (!geteilt) {
             speichere(pdf);
             oeffneMail(inv);
-            Utils.showToast('PDF heruntergeladen. Bitte an die E-Mail anhängen.', 'success');
+            Utils.showToast((pdf.zugferd ? 'Als E-Rechnung (ZUGFeRD) gespeichert. ' : 'PDF heruntergeladen. ') + 'Bitte an die E-Mail anhängen.', 'success');
         }
         // Am PC (oder wenn Teilen nicht erlaubt war) ist unbekannt, ob wirklich versendet wurde: nachfragen
         if (!geteilt && !(kannVersendet(inv.id) && confirm('Die Rechnung als versendet markieren?'))) return;
@@ -175,7 +197,7 @@ var RechTeilen = (function () {
         setTimeout(function () { box.remove(); }, 15000);
     }
 
-    return { herunterladen: herunterladen, teile: teile, mailLink: mailLink, alsVersendet: alsVersendet,
+    return { erzeuge: erzeuge, herunterladen: herunterladen, teile: teile, mailLink: mailLink, alsVersendet: alsVersendet,
         versendetZuruecknehmen: versendetZuruecknehmen, bezahltZuruecknehmen: bezahltZuruecknehmen, meldeUndZeichne: meldeUndZeichne };
 })();
 if (typeof window !== 'undefined') window.RechTeilen = RechTeilen;

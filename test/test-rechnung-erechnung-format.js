@@ -10,8 +10,9 @@ const { RechErechnung: R } = ladeModule(['rechnungen/js/rech-erechnung.js'], { S
 const firma = { firma: 'Muster GmbH', land: 'DE' };
 const re = (extra) => Object.assign({ typ: 'rechnung', isKlein: false }, extra || {});
 
-// Standard: ZUGFeRD noch nicht freigegeben
-assert.strictEqual(R.zugferdFreigegeben, false);
+// Standard: ZUGFeRD freigegeben (nach externer Validierung 2026-12-15); Flag aus => pdf
+assert.strictEqual(R.zugferdFreigegeben, true);
+R.zugferdFreigegeben = false;
 assert.strictEqual(R.formatFuer(re(), firma, 1000), 'pdf', 'Flag aus: pdf statt zugferd');
 assert.strictEqual(R.formatFuer(re({ leitwegId: '04011000-1234512345-35' }), firma, 10), 'xrechnung', 'Leitweg-ID gewinnt immer');
 assert.strictEqual(R.formatFuer(re({ leitwegId: 'x', typ: 'angebot' }), firma, 10), 'pdf', 'Angebot nie xrechnung, auch mit alter Leitweg-ID');
@@ -67,4 +68,5 @@ try {
     assert.strictEqual(R.formatFuer(re({ steuerbefreiung: 'Steuerfrei nach § 4 Nr. 30 UStG' }), firma, 1000), 'zugferd', '4 Nr. 30 nicht ausgenommen');
 } finally { R.zugferdFreigegeben = false; }
 assert.strictEqual(R.formatFuer(re(), firma, 1000), 'pdf', 'Flag wieder aus');
+R.zugferdFreigegeben = true;
 console.log('test-rechnung-erechnung-format: OK');

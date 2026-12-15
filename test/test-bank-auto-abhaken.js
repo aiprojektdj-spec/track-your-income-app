@@ -9,6 +9,7 @@ const KUNDEN = [
     { id: 'k1', firma: 'Muster GmbH' },
     { id: 'k2', firma: 'Beispiel AG' },
     { id: 'k3', firma: 'Max' },
+    { id: 'k4', firma: 'Abcd' },
 ];
 const POS = (n) => [{ menge: 1, einzelpreis: n, mwstSatz: 0 }];
 function re(o) {
@@ -92,6 +93,16 @@ gesperrt = () => false;
 let tz = [re({ id: 't', nummer: 'RE-2026-0010', teilzahlungen: [{ datum: '2026-03-10', betrag: 40 }] })];
 check('Betrag = Rest nach Teilzahlung', id(B.eindeutig(tx(60, 'RE-2026-0010'), tz)) === 't/nummer+betrag');
 check('Betrag = Brutto trotz Teilzahlung = null', B.eindeutig(tx(100, 'RE-2026-0010'), tz) === null);
+
+// Zulassung
+check('bezahlte Rechnung = null', B.eindeutig(tx(100, 'RE-2026-0007'), [re({ id: 'bz', nummer: 'RE-2026-0007', status: 'bezahlt' })]) === null);
+check('Gutschrift (typ) = null', B.eindeutig(tx(100, 'RE-2026-0007'), [re({ id: 'g', nummer: 'RE-2026-0007', typ: 'gutschrift' })]) === null);
+check('Storno = null', B.eindeutig(tx(100, 'RE-2026-0007'), [re({ id: 's', nummer: 'RE-2026-0007', _storniert: true })]) === null);
+check('aus Verkauf = null', B.eindeutig(tx(100, 'RE-2026-0007'), [re({ id: 'v', nummer: 'RE-2026-0007', ausVerkaufIds: ['x'] })]) === null);
+check('unzugelassene zaehlen nicht fuer Eindeutigkeit',
+    id(B.eindeutig(tx(100, 'Muster GmbH'), [re({ id: 'ok', nummer: 'RE-5' }), re({ id: 'bz2', nummer: 'RE-6', status: 'bezahlt' })])) === 'ok/name+betrag');
+check('ohne tx.date = null', B.eindeutig({ amount: 100, description: 'RE-2026-0007' }, inv) === null);
+check('Kundenname mit 4 Zeichen = null', B.eindeutig(tx(100, 'Abcd zahlt'), [re({ id: 'k4', nummer: 'RE-9', kundeId: 'k4' })]) === null);
 
 // Ausgang/Defekte
 check('Abbuchung = null', B.eindeutig(tx(-100, 'RE-2026-0007'), inv) === null);

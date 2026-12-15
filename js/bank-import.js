@@ -407,9 +407,18 @@ var BankImport = (function () {
      * Ist die Gutschrift genau einer offenen Rechnung zweifelsfrei zuzuordnen?
      * Ergebnis {inv, regel:'nummer+betrag'|'name+betrag'} oder null. Bucht nichts.
      * Im Zweifel null: dann entscheidet der Nutzer über die Vorschläge.
+     * Vertrag: Nur zugelassene Belege zählen (typ 'rechnung', nicht storniert, Status
+     * offen/versendet/ueberfaellig, nicht aus Verkauf, Rest > 0) — alle anderen werden komplett
+     * ignoriert, auch für die Eindeutigkeit. Ohne Zahldatum (tx.date) nie automatisch.
      */
     function eindeutig(tx, invoices) {
-        if (!tx || !(tx.amount > 0) || !invoices || !invoices.length) return null;
+        if (!tx || !(tx.amount > 0) || !tx.date || !invoices || !invoices.length) return null;
+        invoices = invoices.filter(function (inv) {
+            return inv && inv.typ === 'rechnung' && !inv._storniert && !inv.ausVerkaufIds &&
+                   ['offen', 'versendet', 'ueberfaellig'].indexOf(inv.status) !== -1 &&
+                   invoiceRest(inv) > 0;
+        });
+        if (!invoices.length) return null;
         var desc = normRef(tx.description);
         var treffer = invoices.filter(function (inv) { return nummerImZweck(desc, normRef(inv.nummer)); });
         var kand = null, regel = null;
@@ -425,11 +434,11 @@ var BankImport = (function () {
             });
             if (gleich.length !== 1) return null;
             var kunde = normRef(customerName(gleich[0]));
-            if (kunde.length < 4 || desc.indexOf(kunde) === -1) return null;
+            if (kunde.length < 5 || desc.indexOf(kunde) === -1) return null;
             kand = gleich[0]; regel = 'name+betrag';
         }
         // Ausschlüsse
-        if (tx.date && kand.datum && tx.date < kand.datum) return null;     // Zahlung vor Rechnungsdatum
+        if (kand.datum && tx.date < kand.datum) return null;     // Zahlung vor Rechnungsdatum
         if ((kand.positionen || []).some(function (p) { return p && p.lagerArtikelId; })) return null;
         if (Store.isPeriodLocked(tx.date) || Store.isPeriodLocked(kand.datum)) return null;
         return { inv: kand, regel: regel };

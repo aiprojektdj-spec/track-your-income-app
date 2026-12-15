@@ -14,7 +14,11 @@ const re = (extra) => Object.assign({ typ: 'rechnung', isKlein: false }, extra |
 assert.strictEqual(R.zugferdFreigegeben, false);
 assert.strictEqual(R.formatFuer(re(), firma, 1000), 'pdf', 'Flag aus: pdf statt zugferd');
 assert.strictEqual(R.formatFuer(re({ leitwegId: '04011000-1234512345-35' }), firma, 10), 'xrechnung', 'Leitweg-ID gewinnt immer');
-assert.strictEqual(R.formatFuer(re({ leitwegId: 'x', typ: 'angebot' }), firma, 10), 'xrechnung', 'Leitweg vor Typ (Reihenfolge laut Brief)');
+assert.strictEqual(R.formatFuer(re({ leitwegId: 'x', typ: 'angebot' }), firma, 10), 'pdf', 'Angebot nie xrechnung, auch mit alter Leitweg-ID');
+for (const t of ['rechnung', 'gutschrift', 'stornorechnung']) assert.strictEqual(R.formatFuer(re({ leitwegId: 'x', typ: t }), firma, 10), 'xrechnung', t);
+assert.strictEqual(typeof R.grenzeKleinbetrag, 'function');
+assert.strictEqual(R.grenzeKleinbetrag(2025), 250);
+assert.strictEqual(R.grenzeKleinbetrag(2030), 250);
 
 R.zugferdFreigegeben = true;
 try {
@@ -45,7 +49,13 @@ try {
     assert.strictEqual(R.formatFuer(re(), firma, 0), 'pdf', 'Betrag 0');
     assert.strictEqual(R.formatFuer(re(), firma, NaN), 'pdf', 'ungueltiger Betrag: sicherer Weg');
     // Reverse Charge / Steuerbefreiung: 250-Grenze gilt nicht
-    assert.strictEqual(R.formatFuer(re({ reverseCharge: true }), firma, 100), 'zugferd', '13b Flag unter 250');
+    for (const t of ['§ 13b UStG', '§13 b UStG', 'nach 13b', '§ 6a UStG', '§ 3c UStG', '§13B']) assert.strictEqual(R.formatFuer(re({ steuerbefreiung: t }), firma, 100), 'zugferd', t);
+    assert.strictEqual(R.formatFuer(re({ reverseCharge: true }), firma, 100), 'pdf', 'totes Flag wirkt nicht');
+    // formatFuer nutzt grenzeKleinbetrag
+    const orig = R.grenzeKleinbetrag;
+    R.grenzeKleinbetrag = () => 500;
+    assert.strictEqual(R.formatFuer(re(), firma, 300), 'pdf', 'Grenze kommt aus grenzeKleinbetrag');
+    R.grenzeKleinbetrag = orig;
     assert.strictEqual(R.formatFuer(re({ steuerbefreiung: 'Steuerschuldnerschaft des Leistungsempfaengers (§ 13b UStG)' }), firma, 100), 'zugferd', '13b Text');
     assert.strictEqual(R.formatFuer(re({ steuerbefreiung: 'Steuerfreie Ausfuhrlieferung (§ 4 Nr. 1a, § 6 UStG)' }), firma, 100), 'pdf', 'Ausfuhr bei DE-Kunde unter 250: weiter pdf');
     assert.strictEqual(R.formatFuer(re({ steuerbefreiung: 'Innergemeinschaftliche Lieferung § 6a UStG' }), firma, 100), 'zugferd', '6a unter 250');

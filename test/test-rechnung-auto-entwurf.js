@@ -78,13 +78,12 @@ check('Verkauf aus Rechnung (_invoiceId) = 0', () => {
 
 check('Storno entfernt unberuehrten Entwurf', () => {
     const c = welt(), S = c.Store;
-    const storno = verkauf(S), weg = verkauf(S), bearbeitet = verkauf(S);
-    assert.strictEqual(holen(c).neu, 3);
+    const storno = verkauf(S), bearbeitet = verkauf(S);
+    assert.strictEqual(holen(c).neu, 2);
     const b = entwuerfe(c).find(d => d.id === 'auto-' + bearbeitet.id);
-    c.RechFormular.speichereEntwurf(Object.assign({}, b, { kundeId: 'k1' }));
-    S.set('sales', S.getAllSalesRaw().filter(s => s.id !== weg.id)
-        .map(s => Object.assign({}, s, { storniert: true })));
-    assert.deepStrictEqual(holen(c), { neu: 0, entfernt: 2 });
+    c.RechFormular.speichereEntwurf(Object.assign({}, b, { notizen: 'x' }));
+    S.set('sales', S.getAllSalesRaw().map(s => Object.assign({}, s, { storniert: true })));
+    assert.deepStrictEqual(holen(c), { neu: 0, entfernt: 1 });
     assert.deepStrictEqual(Array.from(entwuerfe(c), d => d.id), ['auto-' + bearbeitet.id]);
     assert.ok(storno.id);
 });
@@ -112,6 +111,38 @@ check('Nur-Lesen-Firma: nichts tun', () => {
     const c = welt(); verkauf(c.Store);
     c.Store._isReadonlyCompany = () => true;
     assert.deepStrictEqual(holen(c), { neu: 0, entfernt: 0 });
+});
+
+check('Storno entfernt unberuehrten Entwurf mit Kunden-Namenstreffer, Edit behaelt ihn', () => {
+    const c = welt(), S = c.Store;
+    S.getRechCustomers = () => [{ id: 'k1', firma: 'Anna' }];
+    const a = verkauf(S, { kaeufer: 'Anna' }), b = verkauf(S, { kaeufer: 'Anna' }), d = verkauf(S, { kaeufer: 'Anna' });
+    holen(c);
+    assert.strictEqual(entwuerfe(c).find(x => x.id === 'auto-' + a.id).kundeId, 'k1');
+    const aendere = (v, f) => c.RechFormular.speichereEntwurf(Object.assign({}, entwuerfe(c).find(x => x.id === 'auto-' + v.id), f));
+    aendere(b, { notizen: 'wichtig' });
+    aendere(d, { positionen: [{ beschreibung: 'X', menge: 2, einheit: 'Stück', einzelpreis: 1, mwstSatz: 19 }] });
+    S.set('sales', S.getAllSalesRaw().map(s => Object.assign({}, s, { storniert: true })));
+    assert.deepStrictEqual(holen(c), { neu: 0, entfernt: 1 });
+    assert.deepStrictEqual(Array.from(entwuerfe(c), x => x.id).sort(), ['auto-' + b.id, 'auto-' + d.id].sort());
+});
+
+check('Verkauf lokal nicht gefunden = Entwurf bleibt', () => {
+    const c = welt(), S = c.Store;
+    verkauf(S); holen(c);
+    S.set('sales', []);
+    assert.deepStrictEqual(holen(c), { neu: 0, entfernt: 0 });
+    assert.strictEqual(entwuerfe(c).length, 1);
+});
+
+check('createdAt fehlt = nur Datumsregel, seit lokal', () => {
+    const c = welt(), S = c.Store;
+    c.Store.saveRechSettings({ autoEntwurfSeit: new Date(2026, 11, 15, 0, 30).toISOString() });
+    const neu = verkauf(S, { datum: '2026-12-15' }), alt = verkauf(S, { datum: '2026-12-14' });
+    S.set('sales', S.getAllSalesRaw().map(s => { const k = Object.assign({}, s); delete k.createdAt; return k; }));
+    assert.deepStrictEqual(holen(c), { neu: 1, entfernt: 0 });
+    assert.strictEqual(entwuerfe(c)[0].id, 'auto-' + neu.id);
+    assert.ok(alt.id);
 });
 
 console.log(pass + '/' + total);

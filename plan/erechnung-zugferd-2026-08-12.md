@@ -107,3 +107,5 @@ Das „Nicht gebaut“ oben ist **überholt**. Alter Text bleibt zur Herkunft st
 **Bekannte Grenze:** Die Reverse-Charge-Erkennung (§ 13b usw.) ist eine Freitext-Heuristik auf `steuerbefreiung`.
 
 **Bewusst offen:** `verfahrensdokumentation.html` und die Rechtstexte (AGB, DSE, Landing) werden erst am Tag des Livegangs angepasst, nicht vorher.
+
+Entscheidung 2026-12-15: Fehlen Pflichtangaben oder scheitert die Erzeugung, wird keine Datei ausgeliefert (auch kein normales PDF). Der Nutzer sieht den Grund als Meldung.

@@ -25,7 +25,6 @@ const globals = {
     Store: { getRechCustomers: () => kunden, getSettings: () => settings.nurModus ? { ustMode: 'regel' } : settings, getRechUnternehmen: () => settings.nurModus ? settings.ud : {} },
     Utils: { showToast: (t, a) => toasts.push([t, a]) },
     RechFormularUi: { gewaehlteVorlage: () => 'modern', firmaDaten: () => settings },
-    confirm: t => { fragen.push(t); return antwort; }
 };
 const ctx = ladeModule(['js/rechnung-summen.js', 'js/rechnung-hinweise.js', 'rechnungen/js/rechnung-layout.js',
     'rechnungen/js/xrechnung.js', 'rechnungen/js/rechnung-pdf.js', 'rechnungen/js/rech-zugferd.js',
@@ -70,22 +69,17 @@ const ok = (name, c) => { assert(c, 'FAIL: ' + name); n++; console.log('✓ ' + 
 
     // Pflichtangabe fehlt (Steuernummer und USt-IdNr.): keine stille Ersatzdatei
     settings = Object.assign({}, firma, { steuernummer: '', ustId: '' });
-    antwort = false; fragen.length = 0;
+    toasts.length = 0;
     p = await RechTeilen.erzeuge(inv());
-    ok('Pflichtfeld fehlt, Nutzer lehnt ab: keine Datei', p === null);
-    ok('Meldung nennt die fehlenden Angaben', fragen.length === 1 && /^Für eine E-Rechnung fehlen: .*(Steuernummer|USt)/i.test(fragen[0]));
-    antwort = true;
-    p = await RechTeilen.erzeuge(inv());
-    ok('Nutzer waehlt normales PDF ausdruecklich', p && p.zugferd === false && text(await bytesVon(p)).startsWith('%PDF'));
+    ok('Pflichtfeld fehlt: keine Datei', p === null);
+    ok('Meldung nennt die fehlenden Angaben', toasts.length === 1 && /^Für eine E-Rechnung fehlen: .*(Steuernummer|USt)/i.test(toasts[0][0]));
 
     // Ausstellerdaten NUR in getRechUnternehmen (wie im echten Store): Datei entsteht
     settings = { nurModus: true, ud: Object.assign({}, firma) };
     p = await RechTeilen.erzeuge(inv());
     ok('Aussteller nur in getRechUnternehmen: ZUGFeRD', p.zugferd === true && text(await bytesVon(p)).includes('factur-x.xml'));
     settings = { nurModus: true, ud: Object.assign({}, firma, { steuernummer: '', ustId: '' }) };
-    antwort = false;
     ok('Daten fehlen wirklich: weiter Ablehnung', (await RechTeilen.erzeuge(inv())) === null);
-    antwort = true;
     settings = firma;
 
     // herunterladen: Abbruch = kein Download; Erfolg = Hinweis

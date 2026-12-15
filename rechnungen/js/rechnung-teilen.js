@@ -4,8 +4,8 @@
 // ============================================
 var RechTeilen = (function () {
     // Format je Beleg: RechErechnung.formatFuer. Bei 'zugferd' entsteht PDF/A-3 mit eingebetteter XML.
-    // Fehlen Pflichtangaben, wird NIE still ein normales PDF geliefert: der Nutzer sieht die Liste und
-    // entscheidet. Rueckgabe null = abgebrochen. 'xrechnung' (Leitweg-ID): PDF-Knopf bleibt normales PDF,
+    // Fehlen Pflichtangaben (oder scheitert die Erzeugung), gibt es KEINE Datei, auch kein normales PDF:
+    // der Nutzer sieht den Grund. Rueckgabe null = abgebrochen. 'xrechnung' (Leitweg-ID): PDF-Knopf bleibt normales PDF,
     // die XML liegt unter "Mehr".
     async function erzeuge(inv) {
         var vorlage = RechFormularUi.gewaehlteVorlage();
@@ -23,7 +23,8 @@ var RechTeilen = (function () {
             } catch (e) {
                 var fehlt = e && e.fehlend && e.fehlend.length;
                 var grund = fehlt ? 'Für eine E-Rechnung fehlen: ' + e.fehlend.join(', ') + '.' : 'Die E-Rechnung konnte technisch nicht erzeugt werden (' + ((e && e.message) || 'unbekannter Grund') + ').';
-                if (!confirm(grund + '\n\nOK = stattdessen ein normales PDF (ohne E-Rechnung) erzeugen.\nAbbrechen = Angaben ergänzen und erneut versuchen.')) return null;
+                Utils.showToast(grund + (fehlt ? ' Bitte ergänzen und erneut versuchen.' : ' Bitte erneut versuchen.'), 'error', 12000);
+                return null;
             }
         }
         if (!bytes) bytes = await RechPdf.erzeuge(layout, vorlage);

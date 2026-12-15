@@ -13,12 +13,12 @@ var RechTeilen = (function () {
         var kunde = Store.getRechCustomers().find(function (c) { return c.id === inv.kundeId; }) || null;
         var layout = RechLayout.bauen(inv, firma, kunde, { vorlage: vorlage, farbe: '', logo: firma.logoBase64 || '' });
         var name = String(inv.nummer || 'Beleg').replace(/[^A-Za-z0-9._-]+/g, '-') + '.pdf';
-        var settings = Store.getSettings();
-        var brutto = RechnungSummen.fuerRechnung(inv, settings).brutto;
+        // Aussteller (Adresse, Steuernummer, IBAN ...) steht in getRechUnternehmen: gleiche Zusammenfuehrung wie XRechnung.download
+        var brutto = RechnungSummen.fuerRechnung(inv, Store.getSettings()).brutto;
         var bytes = null, zugferd = false;
         if (RechErechnung.formatFuer(inv, kunde, brutto) === 'zugferd') {
             try {
-                bytes = await RechZugferd.erzeuge(layout, vorlage, { inv: inv, settings: settings, kunde: kunde });
+                bytes = await RechZugferd.erzeuge(layout, vorlage, { inv: inv, settings: XRechnung.mergeSettings(), kunde: kunde });
                 zugferd = true;
             } catch (e) {
                 var fehlt = e && e.fehlend && e.fehlend.length;

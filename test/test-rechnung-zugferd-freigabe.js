@@ -22,7 +22,7 @@ let antwort = false;
 const globals = {
     TextEncoder, TextDecoder, Uint8Array, ArrayBuffer, crypto: globalThis.crypto, atob, Buffer,
     Blob,
-    Store: { getRechCustomers: () => kunden, getSettings: () => settings },
+    Store: { getRechCustomers: () => kunden, getSettings: () => settings.nurModus ? { ustMode: 'regel' } : settings, getRechUnternehmen: () => settings.nurModus ? settings.ud : {} },
     Utils: { showToast: (t, a) => toasts.push([t, a]) },
     RechFormularUi: { gewaehlteVorlage: () => 'modern', firmaDaten: () => settings },
     confirm: t => { fragen.push(t); return antwort; }
@@ -77,6 +77,16 @@ const ok = (name, c) => { assert(c, 'FAIL: ' + name); n++; console.log('✓ ' + 
     antwort = true;
     p = await RechTeilen.erzeuge(inv());
     ok('Nutzer waehlt normales PDF ausdruecklich', p && p.zugferd === false && text(await bytesVon(p)).startsWith('%PDF'));
+
+    // Ausstellerdaten NUR in getRechUnternehmen (wie im echten Store): Datei entsteht
+    settings = { nurModus: true, ud: Object.assign({}, firma) };
+    p = await RechTeilen.erzeuge(inv());
+    ok('Aussteller nur in getRechUnternehmen: ZUGFeRD', p.zugferd === true && text(await bytesVon(p)).includes('factur-x.xml'));
+    settings = { nurModus: true, ud: Object.assign({}, firma, { steuernummer: '', ustId: '' }) };
+    antwort = false;
+    ok('Daten fehlen wirklich: weiter Ablehnung', (await RechTeilen.erzeuge(inv())) === null);
+    antwort = true;
+    settings = firma;
 
     // herunterladen: Abbruch = kein Download; Erfolg = Hinweis
     settings = firma;

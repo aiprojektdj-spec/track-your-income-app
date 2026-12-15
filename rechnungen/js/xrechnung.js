@@ -621,5 +621,5 @@ var XRechnung = (function () {
         Utils.showToast('XRechnung exportiert: ' + filename + ' — Pflichtfelder und ein Teil der EN-16931-Regeln geprüft (Beträge, Befreiungsgründe, BR-DE-15). Das ersetzt KEINE vollständige KoSIT-/Schematron-Validierung: vor dem ersten produktiven Versand einmal mit dem offiziellen KoSIT-Validator gegenprüfen.', 'success', 9000);
     }
 
-    return { generate: generate, download: download, validatePflichtfelder: validatePflichtfelder, pruefeRegeln: pruefeRegeln };
+    return { generate: generate, download: download, mergeSettings: mergeSettings, validatePflichtfelder: validatePflichtfelder, pruefeRegeln: pruefeRegeln };
 })();

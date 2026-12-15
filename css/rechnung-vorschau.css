@@ -1,11 +1,11 @@
 /* HTML-Vorschau der Rechnung (RechPdf.vorschauHtml). Akzentfarbe ueber --rech-akzent
-   (Standard #E8FF4A), nur als Linie/Flaeche, Text bleibt dunkel. */
+   (Standard #007782), nur als Linie/Flaeche, Text bleibt dunkel. */
 .rech-vorschau-wasserzeichen { position: absolute; top: 45%; left: 50%; transform: translate(-50%, -50%) rotate(-35deg);
     font-size: 64px; font-weight: 900; color: rgba(220, 38, 38, 0.14); white-space: nowrap; pointer-events: none; z-index: 1; }
 .rech-vorschau-blatt {
     position: relative;
-    --rech-akzent: #E8FF4A;
-    --rech-akzent-text: #111;
+    --rech-akzent: #007782;
+    --rech-akzent-text: #fff;
     background: #fff; color: #111; font-family: Inter, system-ui, sans-serif; font-size: 13px; line-height: 1.4;
     max-width: 794px; margin: 0 auto; padding: 48px 56px; box-sizing: border-box;
 }

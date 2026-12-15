@@ -119,7 +119,7 @@ assert.ok(plan.seiten.length > 1 && plan.seiten.every(s => s.ops.some(o => o.k =
 for (const [farbe, soll] of [['#123456', '#123456'], ['#10B981', ''], ['#4f46e5', ''], ['', ''], [undefined, '']]) {
     assert.strictEqual(bau(DOCS[0], { invoicePrimaryColor: farbe }).kopf.farbe, soll, String(farbe));
 }
-assert.strictEqual(c2.RechPdf.vorschauFarbe(bau(DOCS[0], { invoicePrimaryColor: '#10b981' })), '#E8FF4A');
+assert.strictEqual(c2.RechPdf.vorschauFarbe(bau(DOCS[0], { invoicePrimaryColor: '#10b981' })), '#007782');
 console.log('ok Wasserzeichen STORNIERT und Rechnungsfarbe');
 
 (async () => {

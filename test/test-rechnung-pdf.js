@@ -159,8 +159,8 @@ const sweepCtx = { regular: breit, semibold: breit, erlaubt: null, logo: null };
         const a = RechPdf._hex(f);
         ok('Kontrast Text/Akzent ' + (f || '(leer)') + ' >= 4.5', kd(a, RechPdf._textAuf(a)) >= 4.5);
     }
-    ok('#fff wird zu #ffffff expandiert', RechPdf._hex('#fff') === '#ffffff' && RechPdf._hex('#1a2') === '#11aa22' && RechPdf._hex('kaputt') === '#E8FF4A');
-    ok('vorschauTextFarbe', RechPdf.vorschauTextFarbe({ kopf: { farbe: '#1a237e' } }) === '#FFFFFF' && RechPdf.vorschauTextFarbe({ kopf: {} }) === '#111111');
+    ok('#fff wird zu #ffffff expandiert', RechPdf._hex('#fff') === '#ffffff' && RechPdf._hex('#1a2') === '#11aa22' && RechPdf._hex('kaputt') === '#007782');
+    ok('vorschauTextFarbe', RechPdf.vorschauTextFarbe({ kopf: { farbe: '#1a237e' } }) === '#FFFFFF' && RechPdf.vorschauTextFarbe({ kopf: {} }) === '#FFFFFF');
     for (const f of ['#1a237e', '#E8FF4A', '#fff', '']) {
         for (const v of ['schlicht', 'modern', 'klassisch']) {
             const l = bauen({ positionen: pos(3) }, { farbe: f });

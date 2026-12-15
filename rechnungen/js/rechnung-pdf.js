@@ -8,12 +8,12 @@
 // vorschauFarbe(layout)            -> Akzentfarbe als Hex (fuer element.style.setProperty('--rech-akzent', ..))
 // _planen(layout, vorlage, ctx)    -> Seitenplan (Zeichenbefehle je Seite), ohne pdf-lib testbar
 //
-// Vorlagen: schlicht | modern | klassisch. Die Akzentfarbe (Standard #E8FF4A) wird nur als Linie
+// Vorlagen: schlicht | modern | klassisch. Die Akzentfarbe (Standard #007782) wird nur als Linie
 // oder Flaeche benutzt, Text ist immer dunkel.
 // ============================================
 var RechPdf = (function () {
     var W = 595.28, H = 841.89, M = 50, CW = W - 2 * M;
-    var STANDARD_AKZENT = '#E8FF4A';
+    var STANDARD_AKZENT = '#007782';
     var DUNKEL = '#111111', GRAU = '#555555', LINIE = '#CCCCCC';
     var VORLAGEN = { schlicht: 1, modern: 1, klassisch: 1 };
 

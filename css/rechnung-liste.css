@@ -1,8 +1,8 @@
 /* Rechnungsliste und Einstellungen-Reiter (rechnungen/js/rechnung-liste.js).
-   Unter 720 px werden Zeilen zu Karten; kein Querscrollen. Akzent #E8FF4A. */
+   Unter 720 px werden Zeilen zu Karten; kein Querscrollen. Akzent = Markenfarbe. */
 .sidebar-link[hidden], .msub-tab[hidden] { display: none !important; }
 
-.rl { --rl-akzent: #E8FF4A; --rl-akzent-text: #111; }
+.rl { --rl-akzent: var(--brand, #007782); --rl-akzent-text: var(--on-brand, #fff); }
 .rl [hidden] { display: none !important; }
 .rl-kopf { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; }
 .rl-kopf-knoepfe { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }

@@ -68,6 +68,20 @@ function ok(name, c) { assert(c, 'FAIL: ' + name); n++; console.log('✓ ' + nam
     const xmlEn = XRechnung.generate(Object.assign({ leitwegId: 'K-1' }, inv), firma, kunde, { profil: 'en16931' });
     ok('Profil en16931: Kennung urn:cen.eu:en16931:2017', xmlEn.includes('<ram:ID>urn:cen.eu:en16931:2017</ram:ID>') && !xmlEn.includes('xrechnung'));
     ok('Profil en16931: sonst identisch', xmlEn.replace('urn:cen.eu:en16931:2017<', 'X<') === xmlStd.replace('urn:cen.eu:en16931:2017#compliant#urn:xeinkauf.de:kosit:xrechnung_3.0<', 'X<'));
+    // FX-SCH-R-001750 (Mustang): im Profil EN 16931 kein ExemptionReason(Code) auf Positionsebene
+    const diffInv = Object.assign({}, inv, { leitwegId: 'K-1', positionen: [{ beschreibung: 'Gebrauchte Jacke', menge: 1, einzelpreis: 50, mwstSatz: 0, differenzbesteuert: true, warenart: 'gebraucht' }] });
+    const diffStd = XRechnung.generate(diffInv, firma, kunde);
+    const diffEn = XRechnung.generate(diffInv, firma, kunde, { profil: 'en16931' });
+    const posTeil = t => t.split('<ram:IncludedSupplyChainTradeLineItem>').slice(1).map(b => b.split('</ram:IncludedSupplyChainTradeLineItem>')[0]).join('');
+    const kopfTeil = t => t.split('<ram:ApplicableHeaderTradeSettlement>')[1];
+    ok('en16931: kein ExemptionReason/-Code in Positionen', !/ExemptionReason/.test(posTeil(diffEn)));
+    ok('en16931: ExemptionReason im Kopf vorhanden', /<ram:ExemptionReason>Gebrauchtgegenstände\/Sonderregelung<\/ram:ExemptionReason>/.test(kopfTeil(diffEn)));
+    ok('en16931: Kopf-Steueraufschluesselung unveraendert', kopfTeil(diffEn) === kopfTeil(diffStd));
+    ok('Standard (XRechnung): ExemptionReason in Positionen bleibt', /<ram:ExemptionReason>/.test(posTeil(diffStd)));
+    const igInv = Object.assign({}, diffInv, { positionen: [{ beschreibung: 'Ware', menge: 1, einzelpreis: 50, mwstSatz: 0, igArt: 'ware' }] });
+    const igKunde = Object.assign({}, kunde, { land: 'AT', ustIdNr: 'ATU12345678' });
+    ok('en16931: auch kein ExemptionReasonCode in Positionen (ig. Lieferung)', !/ExemptionReason/.test(posTeil(XRechnung.generate(igInv, firma, igKunde, { profil: 'en16931' })))
+        && /VATEX-EU-IC/.test(posTeil(XRechnung.generate(igInv, firma, igKunde))));
     ok('Pflichtfelder ohne Option unveraendert (BR-DE-15 bleibt)', XRechnung.validatePflichtfelder(inv, firma, kunde).some(x => /BR-DE-15/.test(x)));
     ok('Pflichtfelder en16931 ohne XRechnung-Sonderregeln BR-DE', XRechnung.validatePflichtfelder(inv, {}, kunde, { profil: 'en16931' }).every(x => !/BR-DE/.test(x)));
 

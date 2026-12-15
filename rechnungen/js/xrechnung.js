@@ -191,7 +191,12 @@ var XRechnung = (function () {
      * @returns {string} UTF-8 XML
      */
     function generate(inv, settings, kunde, opt) {
-        var kennung = opt && opt.profil === 'en16931' ? 'urn:cen.eu:en16931:2017'
+        var nurEn = !!(opt && opt.profil === 'en16931');
+        // EN 16931/Factur-X kennt auf Positionsebene nur TypeCode, CategoryCode, RateApplicablePercent
+        // (BT-151/152): ExemptionReason(Code) dort meldet der Factur-X-Schematron als FX-SCH-R-001750.
+        // Der Befreiungsgrund steht im Kopf (BG-23, BT-120/121). XRechnung bleibt unveraendert.
+        var posGrund = !nurEn;
+        var kennung = nurEn ? 'urn:cen.eu:en16931:2017'
             : 'urn:cen.eu:en16931:2017#compliant#urn:xeinkauf.de:kosit:xrechnung_3.0';
         var isKlein = inv.isKlein !== undefined ? inv.isKlein : (settings.ustMode === 'klein');
         var t = calcTotals(inv.positionen, isKlein, inv, kunde);
@@ -252,12 +257,12 @@ var XRechnung = (function () {
                  + '      <ram:SpecifiedLineTradeSettlement>\n'
                  + '        <ram:ApplicableTradeTax>\n'
                  + '          <ram:TypeCode>VAT</ram:TypeCode>\n';
-            if (li.exemptionReason) {
+            if (posGrund && li.exemptionReason) {
                 xml += '          <ram:ExemptionReason>' + esc(li.exemptionReason) + '</ram:ExemptionReason>\n';
             }
             // Schema-Reihenfolge: ExemptionReason … CategoryCode, ExemptionReasonCode, RateApplicablePercent (B5)
             xml += '          <ram:CategoryCode>' + li.catCode + '</ram:CategoryCode>\n'
-                 + (li.exemptionReason && li.exemptionReasonCode ? '          <ram:ExemptionReasonCode>' + li.exemptionReasonCode + '</ram:ExemptionReasonCode>\n' : '')
+                 + (posGrund && li.exemptionReason && li.exemptionReasonCode ? '          <ram:ExemptionReasonCode>' + li.exemptionReasonCode + '</ram:ExemptionReasonCode>\n' : '')
                  + '          <ram:RateApplicablePercent>' + li.mwstRate.toFixed(2) + '</ram:RateApplicablePercent>\n'
                  + '        </ram:ApplicableTradeTax>\n'
                  + '        <ram:SpecifiedTradeSettlementLineMonetarySummation>\n'

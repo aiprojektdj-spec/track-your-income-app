@@ -7,7 +7,8 @@
 //   ab = Stichtag (YYYY-MM-DD), vorher = Muster davor (null = Standard).
 // Das Format darf EINMAL geaendert werden (Spec). Der Zaehler (Store.invoice_counter) bleibt
 // unberuehrt und laeuft lueckenlos weiter; vergebene Nummern werden nie umgeschrieben.
-// Server-Modus: nummer_ziehen/nummer_vergeben formatieren serverseitig (noch ohne Muster) — offen.
+// Server-Modus: nummer_vergeben liest dasselbe Muster aus settings 'rech_unternehmen' und prueft es
+// selbst (supabase/migrations/20261215000001_rechnung_nummernformat.sql); hier nur die Vorschau.
 // ============================================
 var RechNummer = (function () {
     var PRAEFIX = { rechnung: 'RE', angebot: 'AN', stornorechnung: 'SR' }; // sonst GU (wie Store)
@@ -62,16 +63,10 @@ var RechNummer = (function () {
             .replace(/\{LFD:([1-9])\}/, function (_, n) { return String(lfd).padStart(Number(n), '0'); });
     }
 
-    var SERVER_FEHLER = 'Im Server-Modus vergibt der Server die Nummern; das Format kann dort noch nicht geändert werden.';
     var SCHON_FEHLER = 'Das Nummernformat wurde schon einmal geändert.';
-    function serverVergibt() {
-        return typeof ServerStore !== 'undefined' && typeof Store !== 'undefined' &&
-            !!ServerStore.vergibtNummer && !!ServerStore.vergibtNummer(Store._companyId);
-    }
 
     // Warum ist ein Wechsel gerade nicht möglich? '' = möglich
     function gesperrt() {
-        if (serverVergibt()) return SERVER_FEHLER;
         if (Store._isReadonlyCompany && Store._isReadonlyCompany()) return 'Nur lesen: Änderungen sind gerade nicht möglich.';
         var e = einstellungGespeichert();
         return e && e.muster ? SCHON_FEHLER : '';
@@ -105,9 +100,8 @@ var RechNummer = (function () {
     }
 
     // Nummer fuer Typ/Jahr/lfd zum heutigen Datum (Store-Haken)
-    // Im Server-Modus null: der Server formatiert selbst, die Store-Haken nehmen das Standardformat.
+    // Im Server-Modus nur fuer die Vorschau (peek…); die echte Nummer formatiert der Server.
     function nummer(typ, jahr, lfd) {
-        if (serverVergibt()) return null;
         return format(typ, jahr, lfd, einstellungFuer(heute()));
     }
 

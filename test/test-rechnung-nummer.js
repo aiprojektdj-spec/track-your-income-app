@@ -61,15 +61,15 @@ u = { nummernformat: { muster: '<img onerror=x>{TYP}{LFD:3}', ab: '2000-01-01', 
 assert.strictEqual(R.nummer('rechnung', 2026, 2), 'RE-2026-002');
 assert.strictEqual(R.einstellungFuer('1999-01-01').muster, null);
 
-// ---- C2: Server-Modus
+// ---- C2: Server-Modus — Wechsel erlaubt (Server wendet das Muster an, 20261215000001), Vorschau nach Muster
 u = {};
 const fakeSrv = (an) => ({ vergibtNummer: (c) => an && c === 'co_x' });
 {
     const c2 = ladeModule(['rechnungen/js/rechnung-nummer.js'], { Store: Object.assign({ _companyId: 'co_x' }, Store), ServerStore: fakeSrv(true) });
-    const w = c2.RechNummer.wechseln('{TYP}-{JJJJ}-{LFD:3}', plus(1));
-    assert.strictEqual(w.ok, false);
-    assert.ok(/Server-Modus/.test(w.fehler));
-    assert.strictEqual(c2.RechNummer.nummer('rechnung', 2026, 1), null);
+    assert.strictEqual(c2.RechNummer.nummer('rechnung', 2026, 1), 'RE-2026-001');
+    assert.strictEqual(c2.RechNummer.wechseln('{TYP}-{LFD:4}-{JJJJ}', heute).ok, true);
+    assert.strictEqual(c2.RechNummer.nummer('rechnung', 2026, 1), 'RE-0001-2026');
+    u = {};
     const c3 = ladeModule(['rechnungen/js/rechnung-nummer.js'], { Store: Object.assign({ _companyId: 'co_x' }, Store), ServerStore: fakeSrv(false) });
     assert.strictEqual(c3.RechNummer.wechseln('{TYP}-{JJJJ}-{LFD:3}', plus(1)).ok, true);
 }
@@ -114,7 +114,7 @@ const fakeSrv = (an) => ({ vergibtNummer: (c) => an && c === 'co_x' });
     assert.ok(/schon einmal geändert/.test(h) && !/id="rlNrMuster"/.test(h), 'gesperrt mit Erklaerung');
     const srv = ladeModule(['rechnungen/js/rechnung-nummer.js', 'rechnungen/js/rechnung-einstellungen.js'], { Store: Object.assign({ _companyId: 'x' }, St),
         ServerStore: { vergibtNummer: () => true }, Utils: { escapeHtml: String, todayISO: () => heute, showToast() {} } });
-    assert.ok(/Server-Modus/.test(srv.RechEinstellungen.render()));
+    assert.ok(!/Server-Modus/.test(srv.RechEinstellungen.render()), 'Server-Modus sperrt nicht mehr');
 }
 
 // ---- Store-Integration (echte Store-Logik)

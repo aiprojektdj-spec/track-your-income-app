@@ -62,7 +62,7 @@ function geraet() {
         },
         setTimeout: () => 0, clearTimeout: () => {}, crypto: crypto.webcrypto, TextEncoder, navigator: nav,
         document: { addEventListener() {}, readyState: 'complete' },
-        Companies: { getAll: () => [{ id: 'co_f', name: 'Firma', land: 'DE' }] },
+        CompanyManager: { getAll: () => [{ id: 'co_f', name: 'Firma', land: 'DE' }] },
         Utils: { showToast: (t) => toasts.push(t) }
     });
     ctx.ServerStore._speicher = {

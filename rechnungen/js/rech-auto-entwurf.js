@@ -7,10 +7,20 @@
 var RechAutoEntwurf = (function () {
     // Inhaltsstempel: jede Aenderung des Nutzers (Kunde, Positionen, Notizen, Datum ...) aendert ihn.
     // updatedAt taugt nicht (Millisekunden-Kollision), kundeId auch nicht (Namenstreffer setzt sie schon beim Anlegen).
+    // Kanonisch (Schluessel rekursiv sortiert): jsonb vom Server liefert andere Schluesselreihenfolge
+    function kanonisch(v) {
+        if (Array.isArray(v)) return '[' + v.map(kanonisch).join(',') + ']';
+        if (v && typeof v === 'object') {
+            return '{' + Object.keys(v).sort().filter(function (k) { return v[k] !== undefined; }).map(function (k) {
+                return JSON.stringify(k) + ':' + kanonisch(v[k]);
+            }).join(',') + '}';
+        }
+        return JSON.stringify(v);
+    }
     function inhalt(d) {
         var k = Object.assign({}, d);
         ['autoStempel', 'updatedAt', '_dev', '_checksum'].forEach(function (f) { delete k[f]; });
-        return JSON.stringify(k);
+        return kanonisch(k);
     }
     function nachholen() {
         var erg = { neu: 0, entfernt: 0 };

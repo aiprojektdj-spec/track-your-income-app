@@ -19,7 +19,23 @@ var RechEinstellungen = (function () {
             EINTRAEGE.filter(function (e) { return !(nurLesen && e[0] === 'testrechnung'); }).map(function (e) {
                 return '<li><button type="button" class="rl-karte" data-action="rech-navigate" data-rech-page="' + e[0] + '">' +
                     '<i class="ti ' + e[1] + '" aria-hidden="true"></i><span><strong>' + e[2] + '</strong><small>' + e[3] + '</small></span></button></li>';
-            }).join('') + '</ul>' + nummernHtml() + '</div>';
+            }).join('') + '</ul>' + autoHtml(nurLesen) + nummernHtml() + '</div>';
+    }
+
+    function autoHtml(nurLesen) {
+        var an = Store.getRechSettings().autoEntwurf !== false;
+        return '<section class="rl-auto"><label class="rl-auto-schalter" for="rlAutoEntwurf">' +
+            '<input type="checkbox" id="rlAutoEntwurf"' + (an ? ' checked' : '') + (nurLesen ? ' disabled' : '') + '> ' +
+            'Bei jedem Verkauf einen Rechnungsentwurf anlegen</label>' +
+            '<p class="rl-zusatz">Der Entwurf hat keine Nummer und bucht nichts. Du stellst die Rechnung selbst fertig.</p></section>';
+    }
+
+    // Einschalten setzt den Stichtag neu: Verkaeufe aus der Zeit dazwischen erzeugen keinen Rueckstau
+    function setzeAutoEntwurf(an) {
+        var e = Store.getRechSettings();
+        var neu = Object.assign({}, e, { autoEntwurf: !!an });
+        if (an) neu.autoEntwurfSeit = new Date().toISOString();
+        Store.saveRechSettings(neu);
     }
 
     function esc(v) { return Utils.escapeHtml(String(v === undefined || v === null ? '' : v)); }
@@ -61,6 +77,8 @@ var RechEinstellungen = (function () {
     }
 
     function init() {
+        var auto = typeof document !== 'undefined' ? document.getElementById('rlAutoEntwurf') : null;
+        if (auto) auto.addEventListener('change', function () { setzeAutoEntwurf(auto.checked); });
         var muster = typeof document !== 'undefined' ? document.getElementById('rlNrMuster') : null;
         if (!muster) return;
         var ab = document.getElementById('rlNrAb');
@@ -74,6 +92,6 @@ var RechEinstellungen = (function () {
         zeige();
     }
 
-    return { render: render, init: init, wechsle: wechsle, vorschauText: vorschauText };
+    return { render: render, init: init, setzeAutoEntwurf: setzeAutoEntwurf, wechsle: wechsle, vorschauText: vorschauText };
 })();
 if (typeof window !== 'undefined') window.RechEinstellungen = RechEinstellungen;

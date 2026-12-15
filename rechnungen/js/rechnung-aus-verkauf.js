@@ -122,6 +122,11 @@ var RechAusVerkauf = (function () {
     }
 
     function ausVerkaeufen(sales, opts) {
+        // Gibt es schon einen automatischen Entwurf zu diesem Verkauf: den liefern statt "gibt es schon"
+        if (sales.length === 1 && !(opts && opts.id)) {
+            var da = Store.getRechEntwuerfe().find(function (d) { return d.id === 'auto-' + sales[0].id && !d.geloescht; });
+            if (da) return { ok: true, dokument: da, vorhanden: true };
+        }
         var positionen = [], erste = null;
         for (var i = 0; i < sales.length; i++) {
             var grund = sperrgrund(sales[i], '');
@@ -267,7 +272,7 @@ var RechAusVerkauf = (function () {
         if (!r.ok) { Utils.showToast(r.fehler, 'error'); return; }
         if (auswahl) Lager._selected.clear();
         if (typeof App !== 'undefined' && App.closeModal) App.closeModal();
-        Utils.showToast('Rechnungsentwurf angelegt.', 'success');
+        Utils.showToast(r.vorhanden ? 'Rechnungsentwurf geöffnet.' : 'Rechnungsentwurf angelegt.', 'success');
         oeffne(r.dokument);
     }
     if (typeof document !== 'undefined' && document.addEventListener) document.addEventListener('click', klick);

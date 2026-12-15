@@ -196,6 +196,10 @@ var RechListe = (function () {
     }
 
     function render() {
+        var nachgeholt = { neu: 0 };
+        if (!nurLesen() && typeof RechAutoEntwurf !== 'undefined') {
+            try { nachgeholt = RechAutoEntwurf.nachholen(); } catch (e) { console.error('Auto-Entwuerfe:', e); }
+        }
         var docs = alleDokumente();
         var erg = auswerten(docs);
         var h = '<div class="rl" id="rechListe"><div class="page-header rl-kopf"><h2>Rechnungen</h2>';
@@ -207,6 +211,9 @@ var RechListe = (function () {
         }
         h += '</div>';
 
+        if (nachgeholt.neu > 0) {
+            h += '<p class="rl-hinweis" role="status">' + nachgeholt.neu + (nachgeholt.neu === 1 ? ' neuer Entwurf' : ' neue Entwürfe') + ' aus Verkäufen.</p>';
+        }
         var ud = Store.getRechUnternehmen ? Store.getRechUnternehmen() : {};
         if (!ud.firmenname) {
             h += '<p class="rl-hinweis">Für Rechnungen fehlen noch Firmenname und Adresse. ' +

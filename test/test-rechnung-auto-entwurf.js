@@ -145,5 +145,16 @@ check('createdAt fehlt = nur Datumsregel, seit lokal', () => {
     assert.ok(alt.id);
 });
 
+check('Stempel unabhaengig von Schluesselreihenfolge (auch verschachtelt)', () => {
+    const c = welt(), S = c.Store;
+    const v = verkauf(S); holen(c);
+    const mische = o => Array.isArray(o) ? o.map(mische) : (o && typeof o === 'object')
+        ? Object.keys(o).reverse().reduce((a, k) => { a[k] = mische(o[k]); return a; }, {}) : o;
+    const d = entwuerfe(c).find(x => x.id === 'auto-' + v.id);
+    c.RechFormular.speichereEntwurf(mische(d));
+    S.set('sales', S.getAllSalesRaw().map(s => Object.assign({}, s, { storniert: true })));
+    assert.deepStrictEqual(holen(c), { neu: 0, entfernt: 1 });
+});
+
 console.log(pass + '/' + total);
 if (pass !== total) process.exit(1);

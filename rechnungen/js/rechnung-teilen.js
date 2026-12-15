@@ -21,8 +21,9 @@ var RechTeilen = (function () {
                 bytes = await RechZugferd.erzeuge(layout, vorlage, { inv: inv, settings: settings, kunde: kunde });
                 zugferd = true;
             } catch (e) {
-                var liste = e && e.fehlend && e.fehlend.length ? e.fehlend.join(', ') : 'technischer Fehler beim Erzeugen';
-                if (!confirm('Für eine E-Rechnung fehlen: ' + liste + '.\n\nOK = stattdessen ein normales PDF (ohne E-Rechnung) erzeugen.\nAbbrechen = Angaben ergänzen und erneut versuchen.')) return null;
+                var fehlt = e && e.fehlend && e.fehlend.length;
+                var grund = fehlt ? 'Für eine E-Rechnung fehlen: ' + e.fehlend.join(', ') + '.' : 'Die E-Rechnung konnte technisch nicht erzeugt werden (' + ((e && e.message) || 'unbekannter Grund') + ').';
+                if (!confirm(grund + '\n\nOK = stattdessen ein normales PDF (ohne E-Rechnung) erzeugen.\nAbbrechen = Angaben ergänzen und erneut versuchen.')) return null;
             }
         }
         if (!bytes) bytes = await RechPdf.erzeuge(layout, vorlage);

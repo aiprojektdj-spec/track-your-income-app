@@ -403,6 +403,16 @@ var BankImport = (function () {
         return false;
     }
 
+    // Kundenname als eigenes Wort im Zweck (nicht normalisiert, Umlaute zählen als Buchstaben):
+    // "Beispiel AG" trifft nicht in "Beispiel AGB Versand".
+    function nameAlsWort(zweck, name) {
+        function klein(x) { return String(x || '').toLowerCase().replace(/\s+/g, ' ').trim(); }
+        var n = klein(name);
+        if (!n) return false;
+        var re = new RegExp('(^|[^\\p{L}\\p{N}])' + n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?![\\p{L}\\p{N}])', 'u');
+        return re.test(klein(zweck));
+    }
+
     /**
      * Ist die Gutschrift genau einer offenen Rechnung zweifelsfrei zuzuordnen?
      * Ergebnis {inv, regel:'nummer+betrag'|'name+betrag'} oder null. Bucht nichts.
@@ -410,9 +420,15 @@ var BankImport = (function () {
      * Vertrag: Nur zugelassene Belege zählen (typ 'rechnung', nicht storniert, Status
      * offen/versendet/ueberfaellig, nicht aus Verkauf, Rest > 0) — alle anderen werden komplett
      * ignoriert, auch für die Eindeutigkeit. Ohne Zahldatum (tx.date) nie automatisch.
+     * Rechnungsnummern werden dagegen in ALLEN Belegen gesucht (dritter Parameter `alle`,
+     * Standard: `invoices`): Nennt der Zweck die Nummer eines nicht zugelassenen Belegs
+     * (bezahlt, storniert, Gutschrift ...) oder zweier Belege, ist das Ergebnis null — auch
+     * Regel 2 greift dann nicht. Der Kundenname muss als eigenes Wort im Zweck stehen.
+     * Grenze: Nummern unter 4 Zeichen werden nicht erkannt (Regel 2 ist dann nicht gesperrt).
      */
-    function eindeutig(tx, invoices) {
+    function eindeutig(tx, invoices, alle) {
         if (!tx || !(tx.amount > 0) || !tx.date || !invoices || !invoices.length) return null;
+        var belege = (alle && alle.length) ? alle : invoices;
         invoices = invoices.filter(function (inv) {
             return inv && inv.typ === 'rechnung' && !inv._storniert && !inv.ausVerkaufIds &&
                    ['offen', 'versendet', 'ueberfaellig'].indexOf(inv.status) !== -1 &&
@@ -420,10 +436,12 @@ var BankImport = (function () {
         });
         if (!invoices.length) return null;
         var desc = normRef(tx.description);
-        var treffer = invoices.filter(function (inv) { return nummerImZweck(desc, normRef(inv.nummer)); });
+        var treffer = belege.filter(function (inv) { return inv && nummerImZweck(desc, normRef(inv.nummer)); });
         var kand = null, regel = null;
         if (treffer.length > 1) return null;                       // zwei Nummern im Zweck
         if (treffer.length === 1) {
+            // Nummer eines nicht zugelassenen Belegs (z. B. schon bezahlt): nie automatisch
+            if (invoices.indexOf(treffer[0]) === -1 && !invoices.some(function (i) { return i.id && i.id === treffer[0].id; })) return null;
             if (Math.abs(invoiceRest(treffer[0]) - tx.amount) >= 0.005) return null;
             kand = treffer[0]; regel = 'nummer+betrag';
         } else {
@@ -434,7 +452,7 @@ var BankImport = (function () {
             });
             if (gleich.length !== 1) return null;
             var kunde = normRef(customerName(gleich[0]));
-            if (kunde.length < 5 || desc.indexOf(kunde) === -1) return null;
+            if (kunde.length < 5 || !nameAlsWort(tx.description, customerName(gleich[0]))) return null;
             kand = gleich[0]; regel = 'name+betrag';
         }
         // Ausschlüsse
@@ -561,7 +579,8 @@ var BankImport = (function () {
         var bekannt = bekannteSchluessel();
         transactions.forEach(function (tx) {
             if (!tx || !tx.isCredit || bekannt[tx._key]) return;
-            var tr = eindeutig(tx, Store.getRechInvoices() || []);
+            var alle = Store.getRechInvoices() || [];
+            var tr = eindeutig(tx, openInvoices(), alle);
             if (!tr) return;
             var inv = tr.inv, altStatus = inv.status;
             inv.status = 'bezahlt';
@@ -610,6 +629,8 @@ var BankImport = (function () {
                 if (res.ok) {
                     liste.splice(liste.indexOf(e), 1);
                     renderAuto(liste);
+                    var hb = document.getElementById('bankImportAuto');
+                    if (hb) hb.insertAdjacentHTML('beforeend', '<p class="bank-auto-hinweis" role="status">Diese Zahlung bleibt als importiert markiert. Bitte die Rechnung in der Rechnungsliste von Hand als bezahlt markieren.</p>');
                 }
             });
         });

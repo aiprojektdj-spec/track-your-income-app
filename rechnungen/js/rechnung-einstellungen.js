@@ -24,7 +24,7 @@ var RechEinstellungen = (function () {
 
     function autoHtml(nurLesen) {
         var an = !Store.getRechSettings || Store.getRechSettings().autoEntwurf !== false;
-        return '<section class="rl-auto"><label class="rl-auto-schalter" for="rlAutoEntwurf">' +
+        return '<section class="rl-auto-einst"><label class="rl-auto-schalter" for="rlAutoEntwurf">' +
             '<input type="checkbox" id="rlAutoEntwurf"' + (an ? ' checked' : '') + (nurLesen ? ' disabled' : '') + '> ' +
             'Bei jedem Verkauf einen Rechnungsentwurf anlegen</label>' +
             '<p class="rl-zusatz">Der Entwurf hat keine Nummer und bucht nichts. Du stellst die Rechnung selbst fertig.</p></section>';

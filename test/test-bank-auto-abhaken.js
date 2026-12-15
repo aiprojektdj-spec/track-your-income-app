@@ -104,6 +104,25 @@ check('unzugelassene zaehlen nicht fuer Eindeutigkeit',
 check('ohne tx.date = null', B.eindeutig({ amount: 100, description: 'RE-2026-0007' }, inv) === null);
 check('Kundenname mit 4 Zeichen = null', B.eindeutig(tx(100, 'Abcd zahlt'), [re({ id: 'k4', nummer: 'RE-9', kundeId: 'k4' })]) === null);
 
+// Nummer eines nicht offenen Belegs sperrt (alle Belege werden durchsucht)
+const bez1 = re({ id: 'b1', nummer: 'RE-2026-001', status: 'bezahlt' });
+const off2 = re({ id: 'o2', nummer: 'RE-2026-002' });
+check('Nummer einer bezahlten Rechnung sperrt Name+Betrag',
+    B.eindeutig(tx(100, 'Muster GmbH RE-2026-001'), [off2], [bez1, off2]) === null);
+check('Doppelzahlung: gleiche Nummer, schon bezahlt = null',
+    B.eindeutig(tx(100, 'RE-2026-001'), [off2], [bez1, off2]) === null);
+check('ohne alle: wie bisher (Name+Betrag)', id(B.eindeutig(tx(100, 'Muster GmbH RE-2026-001'), [off2])) === 'o2/name+betrag');
+check('mit alle, ohne fremde Nummer: Name+Betrag', id(B.eindeutig(tx(100, 'Muster GmbH'), [off2], [bez1, off2])) === 'o2/name+betrag');
+check('mit alle: Nummer der offenen Rechnung', id(B.eindeutig(tx(100, 'RE-2026-002'), [off2], [bez1, off2])) === 'o2/nummer+betrag');
+
+// Kundenname als eigenes Wort
+const ag = [re({ id: 'ag', nummer: 'RE-77', kundeId: 'k2' })];
+check('Beispiel AG trifft nicht in "Beispiel AGB Versand"', B.eindeutig(tx(100, 'Beispiel AGB Versand'), ag) === null);
+check('Beispiel AG als Wort', id(B.eindeutig(tx(100, 'Zahlung Beispiel AG, danke'), ag)) === 'ag/name+betrag');
+check('Name mitten im Wort = null', B.eindeutig(tx(100, 'XBeispiel AG'), ag) === null);
+KUNDEN.push({ id: 'k5', firma: 'Müller & Söhne' });
+check('Umlaute im Namen', id(B.eindeutig(tx(100, 'ÜBERWEISUNG MÜLLER & SÖHNE'), [re({ id: 'mu', nummer: 'RE-88', kundeId: 'k5' })])) === 'mu/name+betrag');
+
 // Ausgang/Defekte
 check('Abbuchung = null', B.eindeutig(tx(-100, 'RE-2026-0007'), inv) === null);
 check('leere Liste = null', B.eindeutig(tx(100, 'RE-2026-0007'), []) === null);

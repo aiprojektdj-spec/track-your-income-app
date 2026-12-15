@@ -13,7 +13,8 @@ const root = path.join(__dirname, '..');
 const lies = p => fs.readFileSync(path.join(root, p));
 const md = lies('js/vendor/VERSIONS.md').toString('utf8');
 const dateien = ['js/vendor/pdf-lib.min.js', 'js/vendor/fontkit.umd.min.js',
-    'js/vendor/fonts/Inter-Regular.ttf', 'js/vendor/fonts/Inter-SemiBold.ttf', 'js/vendor/fonts/OFL.txt'];
+    'js/vendor/fonts/Inter-Regular.ttf', 'js/vendor/fonts/Inter-SemiBold.ttf', 'js/vendor/fonts/OFL.txt',
+    'js/vendor/sRGB-v2-micro.icc'];
 
 for (const d of dateien) {
     const hash = crypto.createHash('sha256').update(lies(d)).digest('hex');
@@ -21,7 +22,7 @@ for (const d of dateien) {
     assert.ok(zeile, d + ' fehlt in VERSIONS.md');
     assert.ok(zeile.includes(hash), d + ': SHA-256 stimmt nicht mit VERSIONS.md überein');
 }
-console.log('ok SHA-256 aller 5 Dateien stimmt mit VERSIONS.md');
+console.log('ok SHA-256 aller ' + dateien.length + ' Dateien stimmt mit VERSIONS.md');
 
 const ctx = vm.createContext({ console, setTimeout, clearTimeout, TextEncoder, TextDecoder, Uint8Array, ArrayBuffer });
 ctx.window = ctx; ctx.self = ctx; ctx.globalThis = ctx;
@@ -57,4 +58,12 @@ console.log('ok pdf-lib und fontkit im vm ladbar');
     assert.strictEqual(a.fonts.regular.byteLength, 3);
     assert.strictEqual(a.PDFLib, 'P');
     console.log('ok RechPdfLader lädt einmal');
+
+    // Farbprofil: eigener, ebenfalls gecachter Abruf (nicht Teil von laden(), normale PDFs brauchen es nicht)
+    const p1 = await lctx.RechPdfLader.farbprofil();
+    const p2 = await lctx.RechPdfLader.farbprofil();
+    assert.strictEqual(p1, p2, 'farbprofil() muss cachen');
+    assert.strictEqual(p1.byteLength, 3);
+    assert.strictEqual(lctx.RechPdfLader.FARBPROFIL, '../js/vendor/sRGB-v2-micro.icc');
+    console.log('ok RechPdfLader.farbprofil lädt einmal');
 })().catch(e => { console.error('FEHLER', e); process.exit(1); });

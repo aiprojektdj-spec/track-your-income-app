@@ -3,6 +3,7 @@
 //
 // erzeuge(layout, vorlage[, libs]) -> Promise<Uint8Array>   libs = {PDFLib, fontkit, fonts:{regular,semibold}}
 //     ohne libs wird RechPdfLader.laden() benutzt (Browser).
+// dokument(layout, vorlage[, libs, {pdfa}]) -> Promise<PDFDocument> ungespeichert (ZUGFeRD: rech-zugferd.js)
 // vorschauHtml(layout, vorlage)    -> String, nur CSS-Klassen (rech-vorschau-*), siehe css/rechnung-vorschau.css
 // vorschauFarbe(layout)            -> Akzentfarbe als Hex (fuer element.style.setProperty('--rech-akzent', ..))
 // _planen(layout, vorlage, ctx)    -> Seitenplan (Zeichenbefehle je Seite), ohne pdf-lib testbar
@@ -398,10 +399,30 @@ var RechPdf = (function () {
         });
     }
 
+    // PDF/A kennt keine Transparenz: Alpha eines PNG-Logos auf Weiss verrechnen (sonst /SMask).
+    // Greift auf pdf-libs internen PNG-Embedder zu, solange das Bild noch nicht geschrieben ist.
+    function alphaAufWeiss(bild) {
+        var png = bild && bild.embedder && bild.embedder.image;
+        if (!png || !png.alphaChannel) return;
+        var rgb = png.rgbChannel, a = png.alphaChannel;
+        for (var i = 0; i < a.length; i++) {
+            for (var k = 0; k < 3; k++) rgb[3 * i + k] = Math.round((rgb[3 * i + k] * a[i] + 255 * (255 - a[i])) / 255);
+        }
+        png.alphaChannel = undefined;
+    }
+
     async function erzeuge(layout, vorlage, libs) {
+        return (await dokument(layout, vorlage, libs)).save();
+    }
+
+    // Wie erzeuge(), aber das ungespeicherte PDFDocument (fuer rech-zugferd.js).
+    // opt.pdfa: keine Transparenz (Wasserzeichen deckend hellgrau UNTER dem Inhalt, Logo-Alpha auf
+    // Weiss) und keine automatischen Info-Eintraege (die setzt der Aufrufer passend zum XMP).
+    async function dokument(layout, vorlage, libs, opt) {
         libs = libs || await RechPdfLader.laden();
+        var pdfa = !!(opt && opt.pdfa);
         var PDFLib = libs.PDFLib;
-        var doc = await PDFLib.PDFDocument.create();
+        var doc = await PDFLib.PDFDocument.create(pdfa ? { updateMetadata: false } : undefined);
         doc.registerFontkit(libs.fontkit);
         var regular = await doc.embedFont(libs.fonts.regular, { subset: true });
         var semibold = await doc.embedFont(libs.fonts.semibold, { subset: true });
@@ -417,6 +438,7 @@ var RechPdf = (function () {
             var d = datenAusDataUrl(await logoAlsPng(s(layout && layout.kopf && layout.kopf.logo)));
             if (d) {
                 logoImg = d.typ === 'png' ? await doc.embedPng(d.bytes) : await doc.embedJpg(d.bytes);
+                if (pdfa) alphaAufWeiss(logoImg);
                 logo = { w: logoImg.width, h: logoImg.height };
             }
         } catch (e) { logoImg = null; logo = null; }
@@ -424,24 +446,30 @@ var RechPdf = (function () {
         var plan = planen(layout, vorlage, { regular: regular, semibold: semibold, erlaubt: erlaubt, logo: logo });
         plan.seiten.forEach(function (pg) {
             var page = doc.addPage(PDFLib.PageSizes.A4);
-            pg.ops.forEach(function (op) {
+            // PDF/A: Wasserzeichen zuerst (deckend, sonst verdeckte es den Text)
+            var ops = pdfa ? pg.ops.filter(function (op) { return op.k === 'wasser'; })
+                .concat(pg.ops.filter(function (op) { return op.k !== 'wasser'; })) : pg.ops;
+            ops.forEach(function (op) {
                 if (op.k === 'rect') {
                     page.drawRectangle({ x: op.x, y: H - op.y - op.h, width: op.w, height: op.h, color: farbeRgb(PDFLib, op.farbe) });
                 } else if (op.k === 'text') {
                     page.drawText(op.s, { x: op.x, y: H - op.y, size: op.size, font: op.f === 'b' ? semibold : regular, color: farbeRgb(PDFLib, op.farbe) });
                 } else if (op.k === 'wasser') {
                     var w = 35 * Math.PI / 180;
-                    page.drawText(op.s, {
+                    var wz = {
                         x: W / 2 - op.breite / 2 * Math.cos(w) + op.size / 3 * Math.sin(w),
                         y: H / 2 - op.breite / 2 * Math.sin(w) - op.size / 3 * Math.cos(w),
-                        size: op.size, font: semibold, rotate: PDFLib.degrees(35), color: farbeRgb(PDFLib, '#DC2626'), opacity: 0.14
-                    });
+                        size: op.size, font: semibold, rotate: PDFLib.degrees(35)
+                    };
+                    if (pdfa) wz.color = farbeRgb(PDFLib, '#EBEBEB');
+                    else { wz.color = farbeRgb(PDFLib, '#DC2626'); wz.opacity = 0.14; }
+                    page.drawText(op.s, wz);
                 } else if (op.k === 'img' && logoImg) {
                     page.drawImage(logoImg, { x: op.x, y: H - op.y - op.h, width: op.w, height: op.h });
                 }
             });
         });
-        return doc.save();
+        return doc;
     }
 
     // ---------- HTML-Vorschau (nur Klassen, keine Inline-Styles) ----------
@@ -515,7 +543,7 @@ var RechPdf = (function () {
         return h.join('');
     }
 
-    return { erzeuge: erzeuge, vorschauHtml: vorschauHtml, vorschauFarbe: vorschauFarbe, vorschauTextFarbe: vorschauTextFarbe, _textAuf: textAuf, _kontrast: kontrast, _hex: hex, _geometrie: { W: W, H: H, M: M }, _planen: planen, _bereinige: bereinige, _umbrechen: umbrechen };
+    return { erzeuge: erzeuge, dokument: dokument, vorschauHtml: vorschauHtml, vorschauFarbe: vorschauFarbe, vorschauTextFarbe: vorschauTextFarbe, _textAuf: textAuf, _kontrast: kontrast, _hex: hex, _geometrie: { W: W, H: H, M: M }, _planen: planen, _bereinige: bereinige, _umbrechen: umbrechen };
 })();
 
 if (typeof window !== 'undefined') window.RechPdf = RechPdf;

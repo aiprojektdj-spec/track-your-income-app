@@ -6,8 +6,8 @@
 // AUSDRUECKLICH KEIN ZUGFeRD: Der Kopf dieser Datei nannte bis 2026-08-12 auch
 // ZUGFeRD, erzeugt wird aber eine reine XML-Datei. ZUGFeRD/Factur-X ist ein
 // PDF/A-3-Dokument mit eingebetteter CII-XML — die XML-Syntax ist dieselbe, das
-// Ausgabeformat nicht. Stackr hat keine PDF-Bibliothek (PDFs entstehen ueber den
-// Druckdialog des Browsers), kann also kein PDF/A-3 schreiben.
+// Ausgabeformat nicht. Das PDF/A-3 schreibt seit 2026-12-15 rechnungen/js/rech-zugferd.js
+// (pdf-lib) und bettet dafuer generate(.., {profil:'en16931'}) ein.
 // Auf der EMPFANGSSEITE ist ZUGFeRD dagegen vollstaendig unterstuetzt, inklusive
 // XML-Extraktion aus dem PDF (rechnungen/js/erechnung-import.js).
 // Rahmen fuer eine moegliche Ausgabeseite: plan/erechnung-zugferd-2026-08-12.md
@@ -186,9 +186,13 @@ var XRechnung = (function () {
      * @param {Object} inv      – Invoice object from Store
      * @param {Object} settings – Merged company settings
      * @param {Object} kunde    – Customer object (may be null)
+     * @param {Object} [opt]    – { profil: 'en16931' } = reine EN-16931-Kennung fuer ZUGFeRD/Factur-X
+     *                            (rechnungen/js/rech-zugferd.js); ohne Option XRechnung 3.0 wie bisher
      * @returns {string} UTF-8 XML
      */
-    function generate(inv, settings, kunde) {
+    function generate(inv, settings, kunde, opt) {
+        var kennung = opt && opt.profil === 'en16931' ? 'urn:cen.eu:en16931:2017'
+            : 'urn:cen.eu:en16931:2017#compliant#urn:xeinkauf.de:kosit:xrechnung_3.0';
         var isKlein = inv.isKlein !== undefined ? inv.isKlein : (settings.ustMode === 'klein');
         var t = calcTotals(inv.positionen, isKlein, inv, kunde);
 
@@ -206,7 +210,7 @@ var XRechnung = (function () {
              + '      <ram:ID>urn:fdc:peppol.eu:2017:poacc:billing:01:1.0</ram:ID>\n'
              + '    </ram:BusinessProcessSpecifiedDocumentContextParameter>\n'
              + '    <ram:GuidelineSpecifiedDocumentContextParameter>\n'
-             + '      <ram:ID>urn:cen.eu:en16931:2017#compliant#urn:xeinkauf.de:kosit:xrechnung_3.0</ram:ID>\n'
+             + '      <ram:ID>' + kennung + '</ram:ID>\n'
              + '    </ram:GuidelineSpecifiedDocumentContextParameter>\n'
              + '  </rsm:ExchangedDocumentContext>\n';
 
@@ -485,7 +489,11 @@ var XRechnung = (function () {
         return !klein && !!(kunde && kunde.ustIdNr && kunde.land && kunde.land !== 'DE' && eu.indexOf(kunde.land) !== -1);
     }
 
-    function validatePflichtfelder(inv, settings, kunde) {
+    // opt.profil === 'en16931' (ZUGFeRD/Factur-X): ohne die BR-DE-Regeln, die nur die XRechnung-CIUS
+    // verlangt (Telefon, E-Mail, IBAN, Kaeuferreferenz). Eine Rechnung mit Leitweg-ID wird ohnehin nie
+    // ZUGFeRD (RechErechnung.formatFuer), BR-DE-15 wuerde dort jede Datei blockieren.
+    function validatePflichtfelder(inv, settings, kunde, opt) {
+        var nurEn = !!(opt && opt.profil === 'en16931');
         var missing = [];
         if (!inv.nummer) missing.push('Rechnungsnummer');
         if (!inv.datum) missing.push('Rechnungsdatum');
@@ -503,6 +511,7 @@ var XRechnung = (function () {
         if (!(inv.positionen && inv.positionen.length)) missing.push('mindestens eine Rechnungsposition');
         // XRechnung-Pflichtangaben (Steuer-Audit 2026-10-18, B4/B6)
         if ((inv.positionen || []).some(function (p) { return !String(p.beschreibung || '').trim(); })) missing.push('Beschreibung jeder Position (BT-153)');
+        if (nurEn) return missing;
         if (!settings.telefon) missing.push('Telefonnummer des Ausstellers (BR-DE-6)');
         if (!settings.email) missing.push('E-Mail-Adresse des Ausstellers (BR-DE-7)');
         if (!settings.iban) missing.push('IBAN für die Zahlungsanweisung (BR-DE-1)');

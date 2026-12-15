@@ -32,5 +32,17 @@ const RechPdfLader = {
             })().catch(e => { this._promise = null; throw e; });
         }
         return this._promise;
+    },
+
+    // sRGB-Profil fuer den PDF/A-OutputIntent (nur ZUGFeRD). Genau eine Stelle bestimmt die Datei;
+    // Ausweichkandidat bei veraPDF-Ablehnung: sRGB-v2-magic.icc (s. js/vendor/VERSIONS.md).
+    FARBPROFIL: '../js/vendor/sRGB-v2-micro.icc',
+    _profil: null,
+
+    farbprofil() {
+        if (!this._profil) {
+            this._profil = this._schrift(this.FARBPROFIL).catch(e => { this._profil = null; throw e; });
+        }
+        return this._profil;
     }
 };

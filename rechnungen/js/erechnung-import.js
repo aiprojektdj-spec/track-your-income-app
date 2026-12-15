@@ -180,7 +180,12 @@ var ERechnungImport = (function () {
             if (end < 0) break;
             var b0 = start + 6;
             if (s[b0] === '\r') b0++; if (s[b0] === '\n') b0++;
-            var chunk = bytes.subarray(b0, end);
+            // Zeilenende vor "endstream" gehoert nicht zu den Daten; DecompressionStream bricht sonst
+            // mit "trailing junk" ab (Compression-Streams-Standard, in Node 24 nachgewiesen) — betraf
+            // jede PDF mit dem ueblichen Zeilenende vor endstream (test/test-rechnung-zugferd.js).
+            var e0 = end;
+            if (s[e0 - 1] === '\n') e0--; if (s[e0 - 1] === '\r') e0--;
+            var chunk = bytes.subarray(b0, e0);
             if (chunk.length > 8) {
                 try {
                     var ds = new DecompressionStream('deflate');

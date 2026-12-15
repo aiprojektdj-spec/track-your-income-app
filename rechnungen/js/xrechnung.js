@@ -571,7 +571,11 @@ var XRechnung = (function () {
         // BR-E-10/BR-K-10/BR-AE-10/BR-G-10: jede Steueraufschlüsselung mit einer Kategorie ohne
         // USt braucht einen Befreiungsgrund. Ohne ihn ist die Rechnung formal unvollständig — und
         // bei §25a ginge genau die Pflichtangabe nach §14a Abs. 6 UStG verloren.
-        var bloecke = xml.split('<ram:ApplicableTradeTax>').slice(1);
+        // Die Regeln gelten der Steueraufschlüsselung im Kopf (BG-23). Positionen tragen im Profil
+        // EN 16931 (ZUGFeRD) keinen Befreiungsgrund, deshalb nur ab ApplicableHeaderTradeSettlement
+        // prüfen; ein Fragment ohne diesen Abschnitt wird ganz geprüft.
+        var kopfAb = xml.indexOf('<ram:ApplicableHeaderTradeSettlement>');
+        var bloecke = (kopfAb >= 0 ? xml.slice(kopfAb) : xml).split('<ram:ApplicableTradeTax>').slice(1);
         bloecke.forEach(function (b) {
             var cat = (b.match(/<ram:CategoryCode>([A-Z]+)</) || [])[1];
             var satz = parseFloat((b.match(/<ram:RateApplicablePercent>([-0-9.]+)</) || [])[1]);

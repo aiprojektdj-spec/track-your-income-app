@@ -77,6 +77,7 @@ function ok(name, c) { assert(c, 'FAIL: ' + name); n++; console.log('✓ ' + nam
     ok('en16931: kein ExemptionReason/-Code in Positionen', !/ExemptionReason/.test(posTeil(diffEn)));
     ok('en16931: ExemptionReason im Kopf vorhanden', /<ram:ExemptionReason>Gebrauchtgegenstände\/Sonderregelung<\/ram:ExemptionReason>/.test(kopfTeil(diffEn)));
     ok('en16931: Kopf-Steueraufschluesselung unveraendert', kopfTeil(diffEn) === kopfTeil(diffStd));
+    ok('en16931: pruefeRegeln meldet nichts (BR-E-10 gilt der Kopf-Aufschluesselung BG-23)', XRechnung.pruefeRegeln(diffEn).length === 0);
     ok('Standard (XRechnung): ExemptionReason in Positionen bleibt', /<ram:ExemptionReason>/.test(posTeil(diffStd)));
     const igInv = Object.assign({}, diffInv, { positionen: [{ beschreibung: 'Ware', menge: 1, einzelpreis: 50, mwstSatz: 0, igArt: 'ware' }] });
     const igKunde = Object.assign({}, kunde, { land: 'AT', ustIdNr: 'ATU12345678' });

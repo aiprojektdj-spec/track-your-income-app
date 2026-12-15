@@ -168,6 +168,30 @@ var ERechnungImport = (function () {
         if (m) return m[0];
         return null;
     }
+    // Flate entpacken, Ausgabe hoechstens INFLATE_MAX Bytes (Schutz vor Zip-Bomben). Ungueltig oder
+    // zu gross -> null, der Stream wird dann ignoriert.
+    var INFLATE_MAX = 10 * 1024 * 1024;
+    async function inflateBegrenzt(chunk) {
+        var leser = null;
+        try {
+            leser = new Blob([chunk]).stream().pipeThrough(new DecompressionStream('deflate')).getReader();
+            var teile = [], summe = 0;
+            while (true) {
+                var r = await leser.read();
+                if (r.done) break;
+                summe += r.value.length;
+                if (summe > INFLATE_MAX) { leser.cancel().catch(function () {}); return null; }
+                teile.push(r.value);
+            }
+            var alles = new Uint8Array(summe), pos = 0;
+            teile.forEach(function (t) { alles.set(t, pos); pos += t.length; });
+            return new TextDecoder('utf-8').decode(alles);
+        } catch (e) {
+            if (leser) leser.cancel().catch(function () {});
+            return null; // kein gueltiger Flate-Stream
+        }
+    }
+
     async function inflateStreams(bytes) {
         if (typeof DecompressionStream === 'undefined') return null;
         var s = bytesToLatin1(bytes), idx = 0;
@@ -183,17 +207,18 @@ var ERechnungImport = (function () {
             // Zeilenende vor "endstream" gehoert nicht zu den Daten; DecompressionStream bricht sonst
             // mit "trailing junk" ab (Compression-Streams-Standard, in Node 24 nachgewiesen) — betraf
             // jede PDF mit dem ueblichen Zeilenende vor endstream (test/test-rechnung-zugferd.js).
+            // Ohne EOL kann das letzte Datenbyte selbst 0x0A/0x0D sein: dann zweiter Versuch ungekuerzt.
             var e0 = end;
             if (s[e0 - 1] === '\n') e0--; if (s[e0 - 1] === '\r') e0--;
-            var chunk = bytes.subarray(b0, e0);
-            if (chunk.length > 8) {
-                try {
-                    var ds = new DecompressionStream('deflate');
-                    var out = new Response(new Blob([chunk]).stream().pipeThrough(ds));
-                    var text = await out.text();
-                    var found = scanInvoiceXml(text);
-                    if (found) return found;
-                } catch (e) { /* kein gueltiger Flate-Stream — weiter */ }
+            var versuche = e0 === end ? [end] : [e0, end];
+            for (var v = 0; v < versuche.length; v++) {
+                var chunk = bytes.subarray(b0, versuche[v]);
+                if (chunk.length <= 8) continue;
+                var text = await inflateBegrenzt(chunk);
+                if (text === null) continue;
+                var found = scanInvoiceXml(text);
+                if (found) return found;
+                break; // gueltig entpackt, aber keine Rechnung: naechster Stream
             }
             idx = end + 9;
         }

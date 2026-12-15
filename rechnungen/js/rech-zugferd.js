@@ -11,8 +11,10 @@
 // PDF/A-3b wird von Hand auf pdf-libs Objektgraph gesetzt: OutputIntent (sRGB), XMP mit pdfaid und
 // Factur-X-Erweiterungsschema, Anhang factur-x.xml (/AFRelationship /Alternative, /AF im Katalog),
 // Trailer-/ID, Info-Dictionary deckungsgleich mit XMP. Transparenz vermeidet RechPdf.dokument({pdfa}).
-// Gespeichert ohne Objektstreams (klassische Xref-Tabelle; PDF/A-3 erlaubte beides, so ist die
-// Datei fuer einfache Leser und den eigenen Import am robustesten).
+// Gespeichert ohne Objektstreams, mit klassischer Xref-Tabelle. PDF/A-3 erlaubt zwar auch Objekt- und
+// Xref-Streams (verboten sind sie nur in PDF/A-1), ohne sie ist die Datei aber fuer einfache Leser
+// und den eigenen Import (erechnung-import.js) am robustesten, und alle Dictionaries bleiben im
+// Klartext pruefbar (Transparenz-Scan unten, Tests).
 // Nicht ohne Validator pruefbar: veraPDF (PDF/A-3b) und Factur-X-Schematron -> spaeterer Task.
 // ============================================
 var RechZugferd = (function () {
@@ -47,7 +49,7 @@ var RechZugferd = (function () {
             + '<rdf:Description rdf:about="" xmlns:dc="http://purl.org/dc/elements/1.1/">'
             + '<dc:format>application/pdf</dc:format>'
             + '<dc:title><rdf:Alt><rdf:li xml:lang="x-default">' + x(m.titel) + '</rdf:li></rdf:Alt></dc:title>'
-            + '<dc:creator><rdf:Seq><rdf:li>' + x(m.autor) + '</rdf:li></rdf:Seq></dc:creator>'
+            + (m.autor ? '<dc:creator><rdf:Seq><rdf:li>' + x(m.autor) + '</rdf:li></rdf:Seq></dc:creator>' : '')
             + '</rdf:Description>\n'
             + '<rdf:Description rdf:about="" xmlns:pdf="http://ns.adobe.com/pdf/1.3/">'
             + '<pdf:Producer>' + x(PRODUCER) + '</pdf:Producer></rdf:Description>\n'
@@ -113,11 +115,12 @@ var RechZugferd = (function () {
 
         var jetzt = new Date(Math.floor(Date.now() / 1000) * 1000);
         var titel = ((layout && layout.kopf && layout.kopf.typLabel) || 'Rechnung') + ' ' + (inv.nummer || '');
-        var autor = settings.firmenname || settings.name || '';
+        // Autor = Aussteller; leer bleibt er weg (kein leerer Eintrag in Info und XMP)
+        var autor = String(settings.firmenname || settings.name || (layout && layout.kopf && layout.kopf.firmenname) || '').trim();
 
         // Info-Dictionary (Werte identisch im XMP)
         doc.setTitle(titel);
-        doc.setAuthor(autor);
+        if (autor) doc.setAuthor(autor);
         doc.setCreator(CREATOR);
         doc.setProducer(PRODUCER);
         doc.setCreationDate(jetzt);
@@ -151,7 +154,15 @@ var RechZugferd = (function () {
         var id = await dokumentId(xml + '|' + isoSekunde(jetzt) + '|' + titel);
         c.trailerInfo.ID = c.obj([L.PDFHexString.of(id), L.PDFHexString.of(id)]);
 
-        return doc.save({ useObjectStreams: false });
+        var bytes = await doc.save({ useObjectStreams: false });
+        // Letzte Sicherung: ohne Objektstreams stehen alle Dictionaries im Klartext. Findet sich dort
+        // Transparenz (etwa nach einem pdf-lib-Update), lieber keine Datei als eine falsche PDF/A.
+        var roh = '';
+        for (var i = 0; i < bytes.length; i += 0x8000) roh += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+        // Stream-Inhalte (binaer, komprimiert) ausblenden, sonst Fehlalarm durch Zufallsbytes
+        roh = roh.replace(/stream\r?\n[\s\S]*?endstream/g, '');
+        if (/\/(SMask|CA|ca)[\s\/\[(<0-9.]/.test(roh)) throw new Error('PDF/A: Transparenz im Dokument gefunden, ZUGFeRD nicht erzeugt');
+        return bytes;
     }
 
     return { erzeuge: erzeuge, DATEINAME: DATEINAME };

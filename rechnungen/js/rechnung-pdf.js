@@ -401,9 +401,15 @@ var RechPdf = (function () {
 
     // PDF/A kennt keine Transparenz: Alpha eines PNG-Logos auf Weiss verrechnen (sonst /SMask).
     // Greift auf pdf-libs internen PNG-Embedder zu, solange das Bild noch nicht geschrieben ist.
+    // Ist pdf-libs Innenleben anders als erwartet (Update), wird geworfen statt still /SMask zu schreiben.
     function alphaAufWeiss(bild) {
         var png = bild && bild.embedder && bild.embedder.image;
-        if (!png || !png.alphaChannel) return;
+        if (!png || !png.rgbChannel) {
+            var e = new Error('PDF/A: PNG-Logo kann nicht ohne Transparenz eingebettet werden (pdf-lib-Interna unbekannt)');
+            e.pdfa = true;
+            throw e;
+        }
+        if (!png.alphaChannel) return;
         var rgb = png.rgbChannel, a = png.alphaChannel;
         for (var i = 0; i < a.length; i++) {
             for (var k = 0; k < 3; k++) rgb[3 * i + k] = Math.round((rgb[3 * i + k] * a[i] + 255 * (255 - a[i])) / 255);
@@ -441,7 +447,10 @@ var RechPdf = (function () {
                 if (pdfa) alphaAufWeiss(logoImg);
                 logo = { w: logoImg.width, h: logoImg.height };
             }
-        } catch (e) { logoImg = null; logo = null; }
+        } catch (e) {
+            if (e && e.pdfa) throw e; // eingebettetes Bild wuerde trotzdem mit /SMask geschrieben
+            logoImg = null; logo = null;
+        }
 
         var plan = planen(layout, vorlage, { regular: regular, semibold: semibold, erlaubt: erlaubt, logo: logo });
         plan.seiten.forEach(function (pg) {
@@ -543,7 +552,7 @@ var RechPdf = (function () {
         return h.join('');
     }
 
-    return { erzeuge: erzeuge, dokument: dokument, vorschauHtml: vorschauHtml, vorschauFarbe: vorschauFarbe, vorschauTextFarbe: vorschauTextFarbe, _textAuf: textAuf, _kontrast: kontrast, _hex: hex, _geometrie: { W: W, H: H, M: M }, _planen: planen, _bereinige: bereinige, _umbrechen: umbrechen };
+    return { erzeuge: erzeuge, dokument: dokument, vorschauHtml: vorschauHtml, vorschauFarbe: vorschauFarbe, vorschauTextFarbe: vorschauTextFarbe, _textAuf: textAuf, _kontrast: kontrast, _hex: hex, _geometrie: { W: W, H: H, M: M }, _planen: planen, _bereinige: bereinige, _alphaAufWeiss: alphaAufWeiss, _umbrechen: umbrechen };
 })();
 
 if (typeof window !== 'undefined') window.RechPdf = RechPdf;

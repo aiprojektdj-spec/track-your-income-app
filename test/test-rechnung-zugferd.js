@@ -30,8 +30,9 @@ const libs = {
 const { RechLayout, XRechnung, RechZugferd } = ctx;
 
 // Import-Modul: extractFromPdf ist intern, fuer den Rundlauf herausgereicht (Datei bleibt unveraendert)
-const ictx = vm.createContext({ console, Uint8Array, String, DecompressionStream, Response, Blob });
-vm.runInContext(lies('rechnungen/js/erechnung-import.js').toString('utf8')
+// IMPORT_DATEI: anderer Stand des Import-Moduls (RED-Nachweis gegen git show HEAD~1:...)
+const ictx = vm.createContext({ console, Uint8Array, String, DecompressionStream, Response, Blob, TextDecoder });
+vm.runInContext((process.env.IMPORT_DATEI ? fs.readFileSync(process.env.IMPORT_DATEI) : lies('rechnungen/js/erechnung-import.js')).toString('utf8')
     .replace('return { render: render, init: init };', 'return { render: render, init: init, _extractFromPdf: extractFromPdf };'), ictx);
 assert.strictEqual(typeof ictx.ERechnungImport._extractFromPdf, 'function', 'Import-Hook greift nicht');
 
@@ -137,7 +138,7 @@ function ok(name, c) { assert(c, 'FAIL: ' + name); n++; console.log('✓ ' + nam
     // 7) Trailer-ID, keine Transparenz, kein JS, keine Verschluesselung, keine Objektstreams
     const id = doc.context.trailerInfo.ID;
     ok('Trailer /ID mit zwei Eintraegen', id && doc.context.lookup(id, PDFArray).size() === 2 && /\/ID \[/.test(roh));
-    ok('keine /SMask, /CA, /ca im Dateiinhalt', !/\/(SMask|CA|ca)[\s\/\[(<0-9.]/.test(roh));
+    ok('keine /SMask, /CA, /ca in den Dictionaries', !/\/(SMask|CA|ca)[\s\/\[(<0-9.]/.test(roh.replace(/stream\r?\n[\s\S]*?endstream/g, '')));
     ok('kein JavaScript, keine Verschluesselung', !/\/(JavaScript|JS|Encrypt)[\s\/\[(<]/.test(roh));
     ok('keine Objektstreams', !/\/Type \/ObjStm/.test(roh) && !/\/Type \/XRef/.test(roh));
     ok('Logo trotzdem drin (ohne Alpha, auf Weiss)', /\/Subtype \/Image/.test(roh));
@@ -163,6 +164,58 @@ function ok(name, c) { assert(c, 'FAIL: ' + name); n++; console.log('✓ ' + nam
     fehler = null;
     try { await RechZugferd.erzeuge(layout, 'modern', { inv: sto, settings: firma, kunde: null }, libs); } catch (e) { fehler = e; }
     ok('ohne Kunde abgelehnt', fehler && fehler.fehlend.some(x => /Empfänger/.test(x)));
+
+    // 10) Import robust: letztes Datenbyte 0x0A ohne EOL davor, Zip-Bombe begrenzt
+    const pdfMit = stroeme => Buffer.concat([Buffer.from('%PDF-1.7\n', 'latin1')].concat(stroeme.map((d, i) =>
+        Buffer.concat([Buffer.from((i + 1) + ' 0 obj\n<< /Length ' + d.length + ' /Filter /FlateDecode >>\nstream\n', 'latin1'), d,
+            Buffer.from('endstream\nendobj\n', 'latin1')]))));
+    const alsAB = b => b.buffer.slice(b.byteOffset, b.byteOffset + b.length); // Buffer-Pool nicht mitgeben
+    const ciiMit = k => '<?xml version="1.0"?><rsm:CrossIndustryInvoice xmlns:rsm="x"><k>' + k + '</k></rsm:CrossIndustryInvoice>';
+    let k = 0, lf;
+    while (true) { lf = zlib.deflateSync(Buffer.from(ciiMit(k))); if (lf[lf.length - 1] === 0x0A) break; k++; }
+    ok('Stream, dessen letztes Byte 0x0A ist (ohne EOL vor endstream), wird gelesen',
+        await ictx.ERechnungImport._extractFromPdf(alsAB(pdfMit([lf]))) === ciiMit(k));
+    let cr; k = 0;
+    while (true) { cr = zlib.deflateSync(Buffer.from(ciiMit(k))); if (cr[cr.length - 1] === 0x0D) break; k++; }
+    ok('... ebenso mit letztem Byte 0x0D', await ictx.ERechnungImport._extractFromPdf(alsAB(pdfMit([cr]))) === ciiMit(k));
+    const bombe = zlib.deflateSync(Buffer.concat([Buffer.alloc(11 * 1024 * 1024, 0x20), Buffer.from(ciiMit('bombe'))]));
+    const klein = zlib.deflateSync(Buffer.from(ciiMit('klein')));
+    ok('Zip-Bombe (> 10 MB entpackt) wird ignoriert, naechster Stream gelesen',
+        await ictx.ERechnungImport._extractFromPdf(alsAB(pdfMit([bombe, klein]))) === ciiMit('klein'));
+    ok('nur Zip-Bombe -> keine XML', await ictx.ERechnungImport._extractFromPdf(alsAB(pdfMit([bombe]))) === null);
+
+    // 11) Transparenz-Sicherungen: pdf-lib-Interna fehlen bzw. Transparenz im fertigen Dokument
+    let wurf = null;
+    try { ctx.RechPdf._alphaAufWeiss({ embedder: {} }); } catch (e) { wurf = e; }
+    ok('alphaAufWeiss wirft, wenn pdf-libs PNG-Interna fehlen', wurf && wurf.pdfa === true);
+    ctx.RechPdf._alphaAufWeiss({ embedder: { image: { rgbChannel: new Uint8Array(3) } } });
+    ok('alphaAufWeiss ohne Alpha: kein Wurf', true);
+    const kaputtLib = Object.assign({}, ctx.PDFLib, { PDFDocument: { create: async o => {
+        const d = await ctx.PDFLib.PDFDocument.create(o), orig = d.embedPng.bind(d);
+        d.embedPng = async b => { const bild = await orig(b); bild.embedder = {}; return bild; };
+        return d;
+    } } });
+    wurf = null;
+    try { await RechZugferd.erzeuge(layout, 'modern', { inv: sto, settings: firma, kunde }, Object.assign({}, libs, { PDFLib: kaputtLib })); } catch (e) { wurf = e; }
+    ok('ZUGFeRD mit Alpha-Logo und unbekannten Interna: keine Datei', wurf && /PDF\/A/.test(wurf.message));
+    const origDok = ctx.RechPdf.dokument;
+    ctx.RechPdf.dokument = async function () {
+        const d = await origDok.apply(this, arguments);
+        d.getPage(0).drawRectangle({ x: 0, y: 0, width: 10, height: 10, opacity: 0.5 });
+        return d;
+    };
+    wurf = null;
+    try { await RechZugferd.erzeuge(layout, 'modern', { inv: sto, settings: firma, kunde }, libs); } catch (e) { wurf = e; }
+    ctx.RechPdf.dokument = origDok;
+    ok('Transparenz im fertigen Dokument: keine Datei', wurf && /Transparenz/.test(wurf.message));
+
+    // 12) Autor: Rueckfall auf den Inhabernamen, kein leerer Eintrag
+    const ohneFirma = Object.assign({}, firma, { firmenname: '' });
+    const bA = await RechZugferd.erzeuge(RechLayout.bauen(inv, ohneFirma, kunde, {}), 'schlicht', { inv, settings: ohneFirma, kunde }, libs);
+    const dA = await PDFDocument.load(bA, { updateMetadata: false });
+    const xmpA = Buffer.from(dA.catalog.lookup(PDFName.of('Metadata')).contents).toString('utf8');
+    ok('Author faellt auf Inhabername zurueck (Info und dc:creator)', dA.getAuthor() === 'Max Müller' && xmpA.includes('<dc:creator><rdf:Seq><rdf:li>Max Müller</rdf:li></rdf:Seq></dc:creator>'));
+    ok('kein leerer dc:creator', !/<rdf:li><\/rdf:li>/.test(xmpA));
 
     console.log('\n' + n + ' Pruefungen bestanden');
 })().catch(e => { console.error('FEHLER', e); process.exit(1); });

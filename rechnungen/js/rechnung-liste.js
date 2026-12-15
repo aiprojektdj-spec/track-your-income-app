@@ -142,6 +142,7 @@ var RechListe = (function () {
         if (lager) h.push(lager + ' Lagerartikel');
         var eb = (inv.verknuepfteEigenbelege || []).length;
         if (eb) h.push(eb + ' Eigenbelege');
+        if (inv.bezahltDurch === 'bank-auto' && inv.status === 'bezahlt') h.push('<span class="rl-auto">✓ automatisch</span>');
         if (inv.typ === 'angebot' && inv._convertedToInvoiceId) h.push('Rechnung erstellt');
         return h.length ? '<div class="rl-zusatz">' + h.join(' · ') + '</div>' : '';
     }

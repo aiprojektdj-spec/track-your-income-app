@@ -463,6 +463,7 @@ var BankImport = (function () {
         html += '</div>';
         html += '</div>';
 
+        html += '<div id="bankImportAuto" class="bank-auto-wrap"></div>';
         html += '<div id="bankImportPreview" style="margin-top:16px;"></div>';
 
         return html;
@@ -489,6 +490,8 @@ var BankImport = (function () {
                         return;
                     }
                     _parsed = result.transactions;
+                    _auto = autoAbhaken(_parsed);
+                    renderAuto(_auto);
                     renderPreview(_parsed);
                 };
                 // MT940/STA from German banks is often ISO-8859-1; XML/CSV is UTF-8
@@ -542,6 +545,74 @@ var BankImport = (function () {
         return (Store.getExpenses ? Store.getExpenses() : []).find(function (e) {
             return !e._bankTx && e.datum === tx.date && Math.abs((parseFloat(e.betrag) || 0) - tx.amount) < 0.005;
         }) || null;
+    }
+
+    var _auto = [];
+
+    /**
+     * Bucht eindeutig zuordenbare Gutschriften automatisch als bezahlt (Handweg, nur mit
+     * bezahltDurch:'bank-auto'). Nacheinander: die zweite Zahlung auf dieselbe Rechnung sieht
+     * keine offene Rechnung mehr. Schon registrierte Zeilen (auch nach "Rückgängig") bleiben
+     * unberührt, damit nie automatisch neu gebucht wird.
+     */
+    function autoAbhaken(transactions) {
+        var ergebnis = [];
+        vergebeSchluessel(transactions);
+        var bekannt = bekannteSchluessel();
+        transactions.forEach(function (tx) {
+            if (!tx || !tx.isCredit || bekannt[tx._key]) return;
+            var tr = eindeutig(tx, Store.getRechInvoices() || []);
+            if (!tr) return;
+            var inv = tr.inv, altStatus = inv.status;
+            inv.status = 'bezahlt';
+            inv.bezahltAm = tx.date;
+            inv.bezahltDurch = 'bank-auto';
+            if (!Store.saveRechInvoice(inv)) {
+                // Nicht gebucht: Zustand zurück, Nutzer ordnet von Hand zu
+                inv.status = altStatus; delete inv.bezahltAm; delete inv.bezahltDurch;
+                return;
+            }
+            if (Store._addAuditEntry) {
+                Store._addAuditEntry('status_geaendert', 'dokument', inv.id, null, inv,
+                    'Als bezahlt markiert: automatisch per Bankimport (' + tr.regel + ') ' + (inv.nummer || ''));
+            }
+            registriere(tx._key, 'rechnung', inv.id, tx.date); bekannt[tx._key] = true;
+            ergebnis.push({ tx: tx, inv: inv, regel: tr.regel });
+        });
+        if (ergebnis.length && Store.autoSyncInvoices) Store.autoSyncInvoices();
+        return ergebnis;
+    }
+
+    function renderAuto(liste) {
+        var box = document.getElementById('bankImportAuto');
+        if (!box) return;
+        if (!liste || !liste.length) { box.innerHTML = ''; return; }
+        var kunden = {};
+        (Store.getRechCustomers ? Store.getRechCustomers() : []).forEach(function (k) { kunden[k.id] = k.firma || k.name || ''; });
+        var h = '<div class="card bank-auto" role="status"><h3 class="bank-auto-titel">Automatisch als bezahlt markiert</h3><ul class="bank-auto-liste">';
+        liste.forEach(function (e, i) {
+            h += '<li class="bank-auto-zeile" data-auto="' + i + '"><span><strong>' + Utils.escapeHtml(e.inv.nummer || '') + '</strong> · ' +
+                Utils.escapeHtml(kunden[e.inv.kundeId] || '') + ' · ' + Utils.formatCurrency(e.tx.amount) + ' · ' +
+                (e.regel === 'nummer+betrag' ? 'Nummer + Betrag' : 'Name + Betrag') + '</span>' +
+                '<button type="button" class="btn btn-small btn-outline bank-auto-zurueck" data-auto="' + i + '">Rückgängig</button></li>';
+        });
+        box.innerHTML = h + '</ul></div>';
+        box.querySelectorAll('.bank-auto-zurueck').forEach(function (b) {
+            b.addEventListener('click', function () {
+                var e = liste[parseInt(this.dataset.auto)];
+                if (!e) return;
+                if (typeof RechTeilen === 'undefined' || !RechTeilen.bezahltZuruecknehmen) {
+                    Utils.showToast('Rückgängig ist hier nicht verfügbar. Bitte in der Rechnungsliste zurücknehmen.', 'warning');
+                    return;
+                }
+                var res = RechTeilen.bezahltZuruecknehmen(e.inv.id);
+                Utils.showToast(res.ok ? res.text : res.fehler, res.ok ? 'success' : 'error');
+                if (res.ok) {
+                    liste.splice(liste.indexOf(e), 1);
+                    renderAuto(liste);
+                }
+            });
+        });
     }
 
     function renderPreview(transactions) {
@@ -789,5 +860,5 @@ var BankImport = (function () {
 
     // Für test/test-bankimport-dubletten.js (Audit 2026-10-13, L3)
     var _test = { vergebeSchluessel: vergebeSchluessel, setParsed: function (t) { _parsed = t; }, renderPreview: renderPreview, importSelected: importSelected };
-    return { render: render, init: init, eindeutig: eindeutig, parse: parse, parseCamt: parseCamt, parseMt940: parseMt940, _test: _test };
+    return { render: render, init: init, eindeutig: eindeutig, autoAbhaken: autoAbhaken, parse: parse, parseCamt: parseCamt, parseMt940: parseMt940, _test: _test };
 })();

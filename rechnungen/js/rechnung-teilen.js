@@ -114,6 +114,7 @@ var RechTeilen = (function () {
         if (alt.ausVerkaufIds) return nein('Diese Rechnung gehört zu einem gebuchten Verkauf und ist damit bezahlt. Korrektur nur per Storno.');
         var inv = Object.assign({}, alt);
         delete inv.bezahltAm;
+        delete inv.bezahltDurch;
 
         var sales = Store.getSales(true).filter(function (s) { return s._invoiceId === id && !s._teilzahlung && !s.storniert; });
         var ek = Store.getPurchases(true).filter(function (p) { return p._invoiceId === id && !p.storniert; });

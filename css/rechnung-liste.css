@@ -79,3 +79,11 @@
 
 .rl-auto { margin: 20px 0; }
 .rl-auto-schalter { display: flex; align-items: center; gap: 10px; min-height: 44px; cursor: pointer; }
+
+/* Bankabgleich: automatisch als bezahlt markiert */
+.rl-auto { color: var(--success, #1a7f4b); font-weight: 600; }
+.bank-auto { margin-top: 16px; padding: 12px 16px; }
+.bank-auto-titel { margin: 0 0 8px; font-size: 14px; }
+.bank-auto-liste { list-style: none; margin: 0; padding: 0; }
+.bank-auto-zeile { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 6px 0; border-top: 1px solid var(--border, #ddd); font-size: 13px; }
+.bank-auto-zeile:first-child { border-top: 0; }

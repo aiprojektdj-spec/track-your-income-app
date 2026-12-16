@@ -20,10 +20,15 @@
 -- lokalen Modus nur der Browser. Ein anderes Muster aendert nur kuenftige Nummern; Lueckenlosigkeit
 -- und Doppelschutz haengen nicht daran.
 --
--- Pruefung statisch: test/test-server-nummernformat.js. Gegen echte Datenbank offen (Preview-Branch):
---   a) ohne nummernformat: RE-2026-001 / SR-2026-0001 wie bisher
---   b) muster '{TYP}-{LFD:3}-{JJJJ}', ab heute: naechste RE-00n-2026, n laeuft weiter
---   c) ab in der Zukunft: bis dahin Standard; ungueltiges Muster → Standard
+-- Pruefung statisch: test/test-server-nummernformat.js.
+-- Gegen echte Datenbank geprueft (Supabase-Preview-Branch, 2026-12-16): Standardformat wie bisher,
+-- Muster ab Stichtag (vorher/nachher), ungueltiges Muster → Standard, Gueltigkeitspruefung
+-- deckungsgleich mit RechNummer.pruefeMuster (20 Muster), Zaehler lueckenlos je Praefix ueber den
+-- Formatwechsel und nach Rollback, belegte Nummern uebersprungen, Startwert aus den
+-- Einstellungen, Antwort praefix/jahr/lfd, Nicht-Owner/anon/authenticated abgelehnt,
+-- Eigentuemer und Rechte von nummer_vergeben unveraendert.
+-- Nicht geprueft: parallele Zuege, Jahreswechsel, Aufruf ueber api/. Das Basisschema war dort nur
+-- der benoetigte Ausschnitt aus 20261022000002 (ohne GoBD- und perioden-Trigger).
 -- =============================================================================
 
 -- Wie RechNummer.pruefeMuster: {TYP}, {JJJJ}, {LFD:n} (n 1-9) je genau einmal, sonst nur

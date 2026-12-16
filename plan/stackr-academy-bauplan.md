@@ -17,7 +17,7 @@ Stand: 2026-11-27, gegen Code geprüft (master 030ad3c; drei Branches je 172–1
 | WP3 | Lagerort, Kategorie, Tags, Notizen, Gebühr EUR | **erledigt** (Pakete 3, 4) | – | – | a052512, 0baa454 |
 | WP3-Rest | Zustand, Einkaufsnebenkosten | **zurückgestellt** (Datenmodell-Änderung; Steuerwirkung Nebenkosten auf EÜR/Wareneinsatz klären) | – | – | – |
 | WP4 | Einkaufs-CSV, Ausgaben-CSV, Lager-Export Rundlauf, Eigenbeleg-CSV | **erledigt** (Pakete 5–9) | – | – | bc67ab2, 54fae25, 9a26369, c411497, 39eca76 |
-| WP5 | Spike Bonus Variante B → ADR-0003 (proposed) | **Entwurf fertig** (Branch `claude/objective-euler-d79816`), 18 Aussagen unbelegt | bonus-spike | `docs/decisions/0003-bonus-codes-variante-b.md`, `docs/decisions/README.md` | cb71bc5 |
+| WP5 | Spike Bonus Variante B → ADR-0003 (proposed; Mechanik durch 23c11d8 überholt) | **Entwurf fertig** (Branch `claude/objective-euler-d79816`), 18 Aussagen unbelegt | bonus-spike | `docs/decisions/0003-bonus-codes-variante-b.md`, `docs/decisions/README.md` | cb71bc5 |
 | WP6 | Bonus-Seite `stackr-bonus.html` (noindex, ohne Code, Bedingungen als Platzhalter) | **fertig, geprüft**, Bedingungen als Platzhalter | academy-seiten | `stackr-bonus.html`, `vercel.json` | fefbffa |
 | WP7 | Verifikation, Gesamtbericht | **geprüft 2026-12-03, Befunde offen** (s. „WP7 Ergebnis“) | Koordination | dieser Bauplan | – |
 | ADR KI | Schnittstelle für KI-Automatisierung | **erledigt** als ADR-0002 (proposed) | – | `docs/decisions/0002-*.md` | e8d15c9 |
@@ -62,6 +62,8 @@ Zeilennummern unten gelten für den Stand vor dem Fix.
 
 **Platzhalter `class="todo"` (8):**
 
+_Historisch (Stand 12-03). Bonus-Zeilen überholt durch 23c11d8; kein Bonus-Plan, kein Checkout-Link über einen solchen Plan._
+
 | Stelle | Inhalt | Liefert |
 |---|---|---|
 | `reseller-academy.html:103` | Upgrade-Anrechnung | User (Entscheidung, Whop), Rechtsberatung |
@@ -85,11 +87,11 @@ Offene Entscheidungen (User): Einzelmodule anbieten oder Satz streichen (3); Anr
 streichen (4); Bonus-Checkout-Link; Verkaufspause im privaten Fenster testen.
 
 **Befund 4, Entscheidung 2026-12-05 (User):** Upgrade per Rabattcode, gezahlt wird nur die Differenz. Satz in
-`reseller-academy.html` eingetragen (nicht live, Platzhalter `upgrade` ersetzt); Code in Whop weder angelegt noch
+`reseller-academy.html` eingetragen (live seit PR 96, geprüft 2026-12-05; Platzhalter `upgrade` ersetzt); Code in Whop weder angelegt noch
 getestet. Satz ergänzt: Code auf Anfrage per E-Mail, neue 36 Monate ab Upgrade. Neues Anwaltsbriefing mit Audit: lokal `output/academy/anwalt-briefing-2026-12-05.md`.
 
 **Befund 3, Entscheidung 2026-12-05 (User):** keine Einzelmodule. Absatz unter den Preisen und FAQ-Satz in
-`reseller-academy.html` gestrichen (nicht live).
+`reseller-academy.html` gestrichen (live seit PR 96).
 
 **Befund 7, von der Rechtsberatung zu liefern** (Entwürfe in `kurs/recht/`, nicht rechtsgeprüft):
 1. Kursbedingungen (Basis `nutzungsbedingungen-2026-11-29.md`, offene `[ZU PRÜFEN]`), inkl. Upgrade-Vertrag.
@@ -117,7 +119,7 @@ ist nachgezogen (Stichwortabgleich).
 - Excel-Vorlage-Import wird an die CSV-Importe angeglichen (gesperrte Periode → Zeile übersprungen, Bericht).
 - Arbeit in eigenen Worktrees statt Branch-Wechsel im geteilten Working Tree; Merge nach master nur mit User-Freigabe.
 - Roter Test `test-csp-meta-header.js` stammt von fremder, ungetrackter `stackr-zahlen-im-blick.html`; in Worktrees nicht vorhanden.
-- Bonus: Einmal-Plan mit 6-Monats-Ablauf + fester Code daran gebunden (User, 2026-11-27; kurz davor Promo-Code 6 Monate genannt, dann korrigiert).
+- **ÜBERHOLT (23c11d8):** Bonus: Einmal-Plan mit 6-Monats-Ablauf + fester Code daran gebunden (User, 2026-11-27; kurz davor Promo-Code 6 Monate genannt, dann korrigiert).
 - Kein `Disallow` in robots.txt für die noindex-Seiten (sonst sieht Google das noindex nicht).
 
 - 2026-11-28 (User): Affiliate-Provision 30 % für die drei Kursprodukte einschalten (**noch nicht umgesetzt**, Whop-Dashboard lud nicht). Kursinhalte zunächst als Textlektionen, Videos später (Session vorgeschlagen). Excel-Vorlage-Import testet der User selbst in einer Testfirma (Testdatei: `output/academy/`, lokal).
@@ -127,7 +129,7 @@ ist nachgezogen (Stichwortabgleich).
 
 0. ~~Branches mergen~~ erledigt 2026-11-27 (474fa0b, eb022d9, 38c347e); von einer anderen Session mit gepusht, live mit noindex seit 2026-11-27 (geprüft 2026-11-28: CSP, noindex, nicht in sitemap). Test-Code TEST_BONUS_PRUEFUNG: kein aktiver Code mehr im Kurs-Business (geprüft 2026-11-28).
 
-1. ~~Bonus-Mechanik~~ **entschieden 2026-11-27: Einmal-Plan mit „Zugang automatisch ablaufen lassen → Nach sechs Monaten“**, fester Code (Variante A) an diesen Plan gebunden (A + C aus ADR-0003). Kein Abo, keine automatische Abbuchung nach 6 Monaten. Einrichtung im Stackr-Business macht der User in Whop; Rechtsfolge [ZU PRÜFEN durch Rechtsberatung].
+1. **ÜBERHOLT (23c11d8, 2026-12-10: vier Codes je Stufe statt Bonus-Plan)** ~~Bonus-Mechanik~~ entschieden 2026-11-27: Einmal-Plan mit „Zugang automatisch ablaufen lassen → Nach sechs Monaten“**, fester Code (Variante A) an diesen Plan gebunden (A + C aus ADR-0003). Kein Abo, keine automatische Abbuchung nach 6 Monaten. Einrichtung im Stackr-Business macht der User in Whop; Rechtsfolge [ZU PRÜFEN durch Rechtsberatung].
 2. Test-Promo-Code `TEST_BONUS_PRUEFUNG` im Kurs-Business laut Selbstbericht noch aktiv → von Hand beenden.
 3. Zugangsdauer entschieden 2026-11-28: 36 Monate ab Kauf (Einmalkauf, kein Abo). „Unbegrenzt“ verworfen: Whop Seller Terms Abschnitt 3 verbieten lifetime/indefinite-access Products (gelesen 2026-11-28). Preise entschieden 2026-11-28: Beginner 49 €, Professional 149 €, Scaling 299 €, Endpreise ohne USt (Kleinunternehmer). Offen: Widerruf, Bonus-Bedingungen, Rechtstexte: offen (Platzhalter).
 
@@ -172,3 +174,69 @@ fremden Käufers (privates Fenster). Zurück: Bestand auf ∞, erst wenn Inhalte
 - Nicht vorhanden: Zustand, Einkaufsnebenkosten (Kurs darf sie nicht versprechen)
 
 - Excel-Vorlage-Import (Backup & Daten): jetzt mit Vorschau, Dubletten, Periodensperre, Bericht und Fehlerdatei; leeres Datum = heute, ungültiges Datum = Fehler; Dublettenschalter „Alle an/aus“.
+
+**Nachtrag 2026-12-05:** AGB-Satz in `reseller-academy.html` durch „Die Kursbedingungen folgen vor Verkaufsstart.“ ersetzt
+(noch nicht live). Upgrade-Code: Plan angenommen, in Whop noch nicht angelegt (Seite liess sich nicht bedienen).
+
+**Nachtrag 2026-12-06:** Upgrade-Code getestet: `UPG-TEST-B2P` (100 EUR fest, nur Professional, Limit 1) senkt den
+Checkout von 149,00 auf 49,00 EUR. Nicht gekauft; danach Bestand 0, Code beendet. Befund 4 ist damit technisch belegt,
+rechtlich (Upgrade-Vertrag in den Kursbedingungen) weiter offen.
+
+**Nachtrag 2026-12-10 (23c11d8):** Der 80-€-Bonus-Plan ist ersetzt durch Codes je Stufe (laut Commit „vier Codes“): Beginner 4,
+Professional 6, Scaling 12 Monate Stackr Pro; Einlösen im Pro-Checkout, danach läuft das Abo kostenpflichtig weiter.
+Geändert: AGB §12, `stackr-bonus.html`, `reseller-academy.html`. In Whop noch nicht geprüft.
+
+## Startklar-Runde 2026-12-14
+
+Koordination: Hauptsession, Worktree `wt-academy-main`, Branch `docs/academy-bauplan-1214`.
+
+| Punkt | Inhalt | Status |
+|---|---|---|
+| 1 | Bauplan-Nachträge 06.–09.12. | erledigt |
+| 2 | Whop (Session A) | umgesetzt 2026-12-14 nach Ja des Users; offen Produktbild und Gegenlesen |
+| 3 | Kursinhalte (Session B) | geschrieben (Kursprojekt, uncommittet) und in Whop hochgeladen |
+| 4 | Anwaltspaket (Session C) | Entwürfe fertig; Prüfung **wartet auf Anwalt**, Versand auf User |
+| 5 | Seiten prüfen (Session D) | erledigt: `fix/academy-seiten-1214` 18e2070 (nicht gepusht) |
+| 6 | Livegang-Branch (Session D) | vorbereitet: `feat/academy-livegang` e91b7b7, 199/199 Tests; Merge **wartet auf Anwalt** |
+
+**Whop, gelesen 2026-12-14 (nichts geändert):** Bestand 0/0/0 (Pilot 10), Affiliate 30 % an (Zeilen oben mit „aus“ überholt),
+kein aktiver Code im Kurs-Business, Apps mit Textlektionen. Stackr-Business: [Code, nicht im oeffentlichen Repo], [Code, nicht im oeffentlichen Repo],
+[Code, nicht im oeffentlichen Repo], [Code, nicht im oeffentlichen Repo] (nur neue Nutzer, bis 31.12.2027). Offen: Pilot sieht die Codes (Lektion 0.1, 7.1);
+alter 80-€-Plan existiert noch (Bestand unbegrenzt); Überschrift/Beschreibung/Bild der Produkte leer; Mitgliederzahl sichtbar.
+Nicht geprüft: ob ein Code im Checkout greift, Ansicht eines fremden Käufers.
+
+**Kurs, 2026-12-14:** 3.3 und 7.3 neu, Teilnehmer-Fassungen mit vollem Text. Offen: 56 Platzhalter/`[ZU PRÜFEN]`;
+Bank-Import, Exporte, EÜR in 7.3 nicht in der App geprüft.
+
+**Anwaltspaket, 2026-12-14:** `kurs/recht/` und `output/academy/anwalt-briefing-2026-12-05.md` (32 Fragen), ungeprüft, nicht versendet.
+
+**Seiten, 2026-12-14:** Speicherort-Satz gestrichen, Gutschrift für frühere Pro-Abonnenten auf der Kursseite ergänzt.
+Livegang-Branch: `reseller-academy.html` und `import-formate.html` ohne noindex, in Sitemap und Footer der Startseite;
+`stackr-bonus.html` bleibt noindex und unverlinkt (Annahme: nur für Käufer). Geprüft bei 1440 und 390 px (Session D, headless).
+
+**Vor dem Merge offen (wartet auf Anwalt/User):** Platzhalter „Widerruf und Rückgabe“; Seite verweist auf Stackr-AGB und
+-Widerruf statt Kursbedingungen; Kursanbieter nicht genannt; Affiliate 30 % ohne Bedingungen; 7 Tage Testphase im
+Checkout neben Bonus ungeprüft; kein Kauf-Button, Bestand 0.
+
+**Whop umgesetzt 2026-12-14 (Selbstbericht Session A, nicht gegengeprüft):** je Stufe eigene App „Stackr-Bonus“, Code-Absätze
+aus 0.1/7.1/9.1 entfernt; 80-€-Option Bestand 0; Produkttexte gesetzt, Mitgliederzahl aus; 34 Lektionen hochgeladen.
+Nicht gegengelesen: Produktseiten Beginner/Scaling, Pilot ohne Bonus-App. Offen: Produktbild; Kursprojekt-Dateien
+0.1, 7.1, 9.1 und 3.3 (Zeile 182) noch auf altem Stand, vor dem nächsten Upload nachziehen.
+
+**Nachtrag Restarbeiten:** Produktseiten Beginner/Scaling gegengelesen, Pilot ohne Bonus-App (Session A). Kursdateien
+angeglichen, Codes jetzt in `kurs/bonus-apps.md` (Kursprojekt, uncommittet). Offen: Produktbild.
+
+**Rechtstexte, 2026-12-16 (Anwalt-Freigabe laut User):** fünf Seiten `academy-*.html` auf `feat/academy-rechtstexte` (fdea476,
+nicht gepusht). Noch nicht verkaufsreif: 30 offene Stellen gelb markiert (Fakten, die die Entwürfe offen lassen) – **wartet auf User/Anwalt**.
+
+**Rechtsseiten, Nachtrag (e700a2e):** sieben Festlegungen des Users eingesetzt. Offen: AGB 13, Widerruf 10, Datenschutz 19,
+Lizenz 5 Stellen; davon dreimal „Datum Livegang“ – **wartet auf User/Anwalt**.
+
+**Stand 7cee95d:** offen AGB 12, Widerruf 10, Datenschutz 15, Lizenz 2. Recherche Bestellmail/Abrechnung/Technik/Speicherdauer:
+`kurs/recht/recherche-bestellmail-voraussetzungen-speicherdauer-2026-12-16.md` (ungeprüft); Testkauf zur Whop-Mail **wartet auf User**.
+
+**Stand fdccedd:** Abrechnung, Technik, Speicherdauern eingesetzt (3 Jahre ungeprüft). Offen: AGB 13, Widerruf 10, Datenschutz 11,
+Lizenz 2 – **wartet auf User/Anwalt**. Vor dem Verkauf testen: Kopieren, Whop-App, offline, Whop-Bestellmail.
+
+**Anwalt-Nachfrage, 2026-12-16:** `output/academy/anwalt-nachfrage-2026-12-16.md` mit Anlage `entwuerfe-luecken-2026-12-16.md`
+(Hauptordner, ungeprüft, nicht versendet) – **wartet auf User/Anwalt**.

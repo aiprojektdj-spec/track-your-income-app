@@ -114,5 +114,13 @@ const T = BC._test;
     assert.ok(denied, 'falsche Passphrase wird abgelehnt');
     pass++; console.log('✓ falsche Passphrase abgelehnt');
 
-    console.log('\n' + pass + '/5 Tests bestanden ✅');
+    {   // Entwurf-Rueckfall: Backup-Entwurf ueberschreibt kein fertiges Dokument (und umgekehrt)
+        const en = { id: 'd1', status: 'entwurf', nummer: '', updatedAt: 9000 };
+        const fe = { id: 'd1', status: 'offen', nummer: 'RE-2026-001', updatedAt: 1000 };
+        assert.strictEqual(T.mergeRecords([fe], [en])[0].nummer, 'RE-2026-001');
+        assert.strictEqual(T.mergeRecords([en], [fe])[0].nummer, 'RE-2026-001');
+        pass++; console.log('✓ Restore-Merge: fertiggestelltes Dokument faellt nie auf Entwurf zurueck');
+    }
+
+    console.log('\n' + pass + '/6 Tests bestanden ✅');
 })().catch(e => { console.error('✗ FAIL', e); process.exit(1); });

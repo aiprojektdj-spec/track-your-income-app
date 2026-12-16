@@ -1,0 +1,114 @@
+/* Neues Rechnungs-/Angebotsformular (rechnungen/js/rechnung-formular-ui.js).
+   PC: Formular links, Live-Vorschau rechts. Unter 720 px: drei Schritte (Wer? Was? Fertig?).
+   Akzent = Markenfarbe; keine Inline-Styles, nur Klassen. */
+.rf { --rf-akzent: var(--brand, #007782); --rf-akzent-text: var(--on-brand, #fff); padding-bottom: 88px; }
+.rf [hidden] { display: none !important; }
+
+.rf-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+.rf-form { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.rf-rechts { position: sticky; top: 16px; min-width: 0; }
+
+.rf-karte { background: var(--bg-card, #fff); border: 1px solid var(--border, #ddd); border-radius: var(--radius, 10px); padding: 16px; }
+.rf-karte h3 { margin: 0 0 12px; font-size: 16px; }
+
+.rf-feld { display: flex; flex-direction: column; gap: 4px; margin-bottom: 12px; min-width: 0; }
+.rf-feld > label, .rf-vorlagen legend { font-size: 12px; font-weight: 600; color: var(--text-secondary, #555); }
+.rf-feld .form-input, .rf-feld .form-select, .rf-feld .form-textarea { width: 100%; box-sizing: border-box; min-height: 40px; }
+.rf-klein { font-size: 12px; color: var(--text-muted, #777); margin: 4px 0 0; }
+
+.rf-hinweis { padding: 10px 12px; margin-bottom: 12px; border-radius: var(--radius-sm, 8px); background: var(--info-bg, #eef5ff); border: 1px solid var(--info, #3b82f6); font-size: 13px; }
+.rf-neukunde { border: 1px solid var(--border, #ddd); border-radius: var(--radius-sm, 8px); padding: 12px; margin: 0 0 12px; }
+.rf-neukunde legend { font-weight: 600; padding: 0 6px; }
+
+/* Positionen */
+.rf-pos { position: relative; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 0 10px; align-items: end;
+    padding: 12px 44px 0 0; margin-bottom: 12px; border-bottom: 1px solid var(--border, #ddd); }
+.rf-pos .rf-breit { grid-column: 1 / -1; }
+.rf-pos .rf-feld { grid-column: span 2; }
+.rf-weg { position: absolute; top: 12px; right: 0; width: 44px; min-height: 44px; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
+.rf-marke { display: inline-block; padding: 4px 8px; border-radius: 6px; background: var(--bg-secondary, #f2f2f2); font-size: 12px; }
+.rf-haken { display: flex; align-items: center; gap: 8px; font-weight: 400; min-height: 44px; }
+.rf-summe { text-align: right; font-weight: 600; font-size: 16px; margin-top: 8px; min-height: 24px; }
+
+.rf-knopfreihe { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+.rf-knopf { min-height: 44px; padding-left: 16px; padding-right: 16px; }
+
+/* Datum, Zahlungsziel, Texte */
+.rf-mehr { border: 1px solid var(--border, #ddd); border-radius: var(--radius-sm, 8px); margin-bottom: 14px; }
+.rf-mehr > summary { cursor: pointer; padding: 12px 14px; font-weight: 600; min-height: 44px; box-sizing: border-box; display: flex; align-items: center; }
+.rf-mehr-inhalt { padding: 4px 14px 2px; }
+
+/* Schalter Wiederholen */
+.rf-schalter { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; cursor: pointer; font-weight: 600; }
+.rf-schalter input { width: 22px; height: 22px; accent-color: var(--rf-akzent); }
+
+/* Vorlagenwahl */
+.rf-vorlagen { display: flex; gap: 8px; flex-wrap: wrap; border: 0; padding: 0; margin: 0 0 10px; }
+.rf-vorlagen legend { padding: 0; margin-bottom: 6px; }
+.rf-vorlage { position: relative; }
+.rf-vorlage input { position: absolute; opacity: 0; inset: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
+.rf-vorlage span { display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; border: 1px solid var(--border, #ddd); border-radius: 999px; font-size: 13px; background: var(--bg-card, #fff); }
+.rf-vorlage input:checked + span { background: var(--rf-akzent); color: var(--rf-akzent-text); border-color: var(--rf-akzent); font-weight: 600; }
+.rf-vorlage input:focus-visible + span { outline: 3px solid var(--text-primary, #111); outline-offset: 2px; }
+
+/* Vorschau: das Blatt ist A4-breit, hier kompakter */
+.rf-vorschau-box { border: 1px solid var(--border, #ddd); border-radius: var(--radius, 10px); overflow: auto; max-height: calc(100vh - 140px); background: #fff; }
+.rf-vorschau-box .rech-vorschau-blatt { padding: 24px 28px; font-size: 11px; max-width: none; }
+/* Kopfband "modern" bis an den Rand, passend zum kleineren Innenabstand */
+.rf-vorschau-box .rech-vorschau-vorlage-modern .rech-vorschau-kopfband { margin: -24px -28px 20px; padding: 0 28px; }
+
+/* Fehler (aria-live) */
+.rf-fehler { margin-bottom: 14px; padding: 12px 14px; border-radius: var(--radius-sm, 8px); background: var(--danger-bg, #fdecec); border: 1px solid var(--danger, #dc2626); }
+.rf-fehler ul { margin: 0; padding-left: 18px; }
+.rf-fehler-link { background: none; border: 0; padding: 4px 6px; color: inherit; text-decoration: underline; cursor: pointer; font: inherit; min-height: 44px; }
+.rf [aria-invalid="true"] { border-color: var(--danger, #dc2626); outline: 2px solid var(--danger, #dc2626); }
+
+/* Fokus immer sichtbar */
+.rf :is(button, input, select, textarea, summary):focus-visible { outline: 3px solid var(--text-primary, #111); outline-offset: 2px; }
+
+/* Aktionsleiste unten, bleibt beim Scrollen */
+.rf-leiste { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; display: flex; justify-content: flex-end; gap: 10px; flex-wrap: wrap;
+    padding: 12px 20px; background: var(--bg-card, #fff); border-top: 1px solid var(--border, #ddd); }
+.rf-leiste .btn-primary { background: var(--rf-akzent); color: var(--rf-akzent-text); border-color: var(--rf-akzent); font-weight: 600; }
+
+/* Schrittleiste nur am Handy */
+.rf-schritte { display: none; }
+.rf-nur-handy { display: none; }
+
+@media (min-width: 961px) {
+    .rf-leiste { left: var(--sidebar-width, 240px); }
+}
+
+@media (max-width: 960px) {
+    .rf-grid { grid-template-columns: minmax(0, 1fr); }
+    .rf-rechts { position: static; }
+}
+
+/* Handy: drei Schritte */
+@media (max-width: 719px) {
+    .rf { padding-bottom: 96px; }
+    .rf-schritte { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 14px; }
+    .rf-schrittkopf { display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; padding: 0 6px; border: 1px solid var(--border, #ddd);
+        border-radius: 999px; background: var(--bg-card, #fff); color: var(--text-secondary, #555); font-size: 13px; cursor: pointer; }
+    .rf-schrittkopf[aria-current="step"] { background: var(--rf-akzent); color: var(--rf-akzent-text); border-color: var(--rf-akzent); font-weight: 600; }
+    .rf-schrittnr { display: inline-flex; width: 20px; height: 20px; align-items: center; justify-content: center; border-radius: 50%; background: rgba(0, 0, 0, .12); font-size: 11px; }
+    .rf-form .rf-schritt { display: none; }
+    .rf[data-schritt="1"] .rf-schritt[data-schritt="1"],
+    .rf[data-schritt="2"] .rf-schritt[data-schritt="2"],
+    .rf[data-schritt="3"] .rf-schritt[data-schritt="3"] { display: block; }
+    .rf .rf-rechts { display: none; }
+    .rf[data-schritt="3"] .rf-rechts { display: block; }
+    .rf-nur-handy { display: inline-flex; align-items: center; justify-content: center; }
+    .rf[data-schritt="1"] .rf-ende, .rf[data-schritt="2"] .rf-ende { display: none; }
+    .rf-leiste { padding: 10px 12px; }
+    .rf-leiste .rf-knopf { flex: 1 1 0; min-height: 48px; }
+    .rf-pos { grid-template-columns: repeat(2, minmax(0, 1fr)); padding-right: 0; padding-top: 48px; }
+    .rf-pos .rf-feld { grid-column: span 1; }
+    .rf-weg { top: 4px; }
+    .rf-feld .form-input, .rf-feld .form-select, .rf-feld .form-textarea { min-height: 44px; font-size: 16px; }
+    .rf-vorschau-box { max-height: none; }
+    /* Am Handy das Blatt als Ganzes verkleinern (wie ein Seitenbild), sonst wird die Tabelle abgeschnitten */
+    .rf-vorschau-box .rech-vorschau-blatt { width: 520px; margin: 0 auto; zoom: 0.62; }
+}
+
+@media (prefers-reduced-motion: reduce) { .rf * { transition: none !important; scroll-behavior: auto !important; } }

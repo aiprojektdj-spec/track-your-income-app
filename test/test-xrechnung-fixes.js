@@ -141,7 +141,8 @@ const settingsBase = { firmenname: 'Test GmbH', adresse: 'Musterstr. 1', plz: '1
 {
     const rechnungSrc = fs.readFileSync(path.join(__dirname, '..', 'rechnungen', 'js', 'rechnung.js'), 'utf8');
     check('rechnung.js: kein `pos.menge || 1` mehr (Menge-0-Bug)', !/pos\.menge \|\| 1/.test(rechnungSrc));
-    check('rechnung.js: §14-Gate umfasst auch Gutschriften', /typ === 'rechnung' \|\| typ === 'gutschrift'/.test(rechnungSrc));
+    const pruefungSrc = fs.readFileSync(path.join(__dirname, '..', 'rechnungen', 'js', 'rechnung-pruefung.js'), 'utf8');   // Gate seit Task 5b dort
+    check('rechnung-pruefung.js: §14-Gate umfasst auch Gutschriften', /typ === 'rechnung' \|\| typ === 'gutschrift'/.test(pruefungSrc));
 
     const wkSrc = fs.readFileSync(path.join(__dirname, '..', 'rechnungen', 'js', 'wiederkehrend.js'), 'utf8');
     check('wiederkehrend.js: kein `p.menge || 1` mehr', !/p\.menge \|\| 1/.test(wkSrc));

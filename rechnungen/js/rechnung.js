@@ -1018,27 +1018,9 @@ var Rechnung = (function() {
             return null;
         }
 
-        // \u00A714 UStG \u2014 Pflichtangaben, blockiert das Speichern statt nur zu warnen
-        // (Fix: Toast allein verhinderte das Speichern nicht \u2014 eine Rechnung ohne
-        // vollst\u00E4ndige Empf\u00E4ngeranschrift oder ohne Steuernummer/USt-IdNr. des Ausstellers
-        // konnte bisher vollst\u00E4ndig erstellt, exportiert und versendet werden).
-        if (typ === 'rechnung' || typ === 'gutschrift') {
-            // \u00A714a UStG verlangt dieselben Pflichtangaben auch f\u00FCr Gutschriften (Kreditnoten) \u2014
-            // der Gate lief vorher nur f\u00FCr typ==='rechnung', Gutschriften konnten ihn umgehen.
-            var kd = Store.getRechCustomers().find(function(c) { return c.id === kundeId; });
-            if (kd && (!kd.strasse || !kd.plz || !kd.ort)) {
-                return fachFehler([{ text: 'Kundenadresse unvollst\u00E4ndig (Stra\u00DFe, PLZ, Ort) \u2014 \u00A714 UStG Pflichtangabe. Bitte in den Kundendaten erg\u00E4nzen.', feld: document.getElementById('invKunde'), ort: 'Zum Kunden' }]);
-            }
-            var s14 = Store.getRechUnternehmen ? Store.getRechUnternehmen() : {};
-            if (!s14.steuernummer && !s14.ustId) {
-                return fachFehler([{ text: 'Keine Steuernummer / USt-IdNr. hinterlegt \u2014 \u00A714 UStG Pflichtangabe. Bitte in den Unternehmensdaten erg\u00E4nzen.' }]);
-            }
-            // \u00A714 Abs. 4 Nr. 1 UStG: vollst\u00E4ndige Anschrift auch des leistenden Unternehmers (B4)
-            if (!s14.adresse || !s14.plz || !s14.ort) {
-                return fachFehler([{ text: 'Deine Anschrift ist unvollst\u00E4ndig (Stra\u00DFe, PLZ, Ort) \u2014 \u00A714 UStG Pflichtangabe. Bitte in den Unternehmensdaten erg\u00E4nzen.' }]);
-            }
-        }
-
+        // Fachpruefungen (§14 UStG Pflichtangaben, §13b/Reverse Charge, 0 % ohne Befreiungsgrund, Doppelnummer)
+        // liegen datenbasiert in rechnungen/js/rechnung-pruefung.js (RechPruefung) und gelten auch fuer das
+        // neue Formular. Hier werden nur die Formulardaten gesammelt und der Fehlerort einem Feld zugeordnet.
         // Wurde die Nummer nur automatisch vorgeschlagen (nicht vom Nutzer editiert)? Dann ist es bis
         // hierher nur eine unverbindliche Vorschau (s. autoGenerateNumber/peekRechInvoiceNumber) — der
         // tatsächliche Counter-Verbrauch passiert erst ganz am Ende, NACH allen Validierungen unten, die
@@ -1048,65 +1030,34 @@ var Rechnung = (function() {
         var wasAutoPreview = !editingInvoice && numFieldEl && !numFieldEl.dataset.userEdited;
 
         var positionen = collectPositionen();
-        // \u00A714 Abs. 4 Nr. 5 UStG: Art der Leistung — eine Position mit Preis braucht eine Beschreibung (B4)
-        if ((typ === 'rechnung' || typ === 'gutschrift') && positionen.some(function (p) { return !String(p.beschreibung || '').trim() && (p.einzelpreis || 0) > 0; })) {
-            return fachFehler([{ text: 'Jede Position mit Preis braucht eine Beschreibung der Leistung (\u00A714 UStG Pflichtangabe).', feld: document.querySelector('.position-row .pos-beschreibung'), ort: 'Zur Position' }]);
-        }
-        if (positionen.length === 0) {
-            return fachFehler([{ text: 'Mindestens eine Position erforderlich.', feld: document.querySelector('.position-row .pos-beschreibung'), ort: 'Zur Position' }]);
-        }
-        if (positionen.some(function(p) { return !Number.isFinite(p.menge) || !Number.isFinite(p.einzelpreis) || p.menge < 0 || p.einzelpreis < 0 || p.menge > 999999 || p.einzelpreis > 99999999; })) {
-            var schlecht = function (v, max) { return !Number.isFinite(v) || v < 0 || v > max; };
-            var fz = [];
-            positionsZeilen(function (z) { return schlecht(parseFloat(z.mengeRoh) || 0, 999999) || schlecht(parseFloat(z.preisRoh) || 0, 99999999); }).forEach(function (t) {
-                var m = parseFloat(t.row.querySelector('.pos-menge').value) || 0;
-                var feld = schlecht(m, 999999) ? t.row.querySelector('.pos-menge') : t.row.querySelector('.pos-einzelpreis');
-                fz.push({ text: 'Position ' + t.nr + ': Menge und Einzelpreis müssen gültige, nicht-negative Zahlen in einem plausiblen Bereich sein.', feld: feld, ort: 'Zu Position ' + t.nr });
-            });
-            return fachFehler(fz.length ? fz : [{ text: 'Menge und Einzelpreis müssen gültige, nicht-negative Zahlen in einem plausiblen Bereich sein.' }]);
-        }
-
-        // §13b UStG EU-B2B: "Art des Umsatzes" muss pro 0%-Position explizit gewählt sein (Kz. 41 vs.
-        // Kz. 21) — kein Silent-Default, da eine Rechnung Ware und Leistung an denselben Kunden mischen kann.
-        var kd13b = Store.getRechCustomers().find(function(c) { return c.id === kundeId; });
+        var zeilen = positionsZeilen(function () { return true; });   // gleiche Reihenfolge wie collectPositionen
         var settings13b = mergeRechSettings();
         var isKlein13b = editingInvoice && editingInvoice.isKlein !== undefined ? editingInvoice.isKlein : (settings13b.ustMode === 'klein');
-        var isEuB2B13b = !isKlein13b && kd13b && kd13b.ustIdNr && kd13b.land && kd13b.land !== 'DE' && rcEuLaender().indexOf(kd13b.land) !== -1;
-        if (isEuB2B13b && positionen.some(function(p) { return p.mwstSatz === 0 && !p.igArt; })) {
-            var ig = positionsZeilen(function (z) { return !z.diff && z.mwst === 0 && !z.igArt; }).map(function (t) {
-                return { text: 'Position ' + t.nr + ': „Art des Umsatzes" (Ware/Leistung) wählen — entscheidet Kz. 41 vs. Kz. 21.', feld: t.row.querySelector('.pos-igart') || t.row.querySelector('.pos-mwst'), ort: 'Zu Position ' + t.nr };
-            });
-            return fachFehler(ig.length ? ig : [{ text: 'Bitte bei jeder 0%-Position „Art des Umsatzes" (Ware/Leistung) wählen — entscheidet Kz. 41 vs. Kz. 21.' }]);
-        }
-        // §14 Abs. 4 Nr. 8 UStG: 0-%-Position ohne bekannten Grund (kein KU, kein EU-B2B, kein
-        // Drittland, kein §25a) braucht einen Befreiungshinweis (Steuer-Audit 2026-10-18, B3a)
-        var istDrittland13b = !isKlein13b && kd13b && kd13b.land && kd13b.land !== 'DE' && rcEuLaender().indexOf(kd13b.land) === -1;
-        if ((typ === 'rechnung' || typ === 'gutschrift') && !isKlein13b && !isEuB2B13b && !istDrittland13b && !steuerbefreiung
-            && positionen.some(function (p) { return !p.differenzbesteuert && p.mwstSatz === 0 && (p.einzelpreis || 0) > 0; })) {
-            return fachFehler([{ text: 'Position mit 0 % USt: Bitte den Grund der Steuerbefreiung angeben (z. B. „Steuerfrei nach § 4 Nr. 14 UStG“) — Pflichtangabe nach §14 Abs. 4 Nr. 8 UStG.', feld: document.getElementById('invSteuerbefreiung'), ort: 'Zum Feld' }]);
-        }
-        // §14a Abs. 1 und 3 UStG: an EU-Unternehmer gehört die eigene USt-IdNr. auf die Rechnung,
-        // die Steuernummer genügt nicht (Steuer-Audit 2026-10-18, B2).
-        if (isEuB2B13b && (typ === 'rechnung' || typ === 'gutschrift') && !settings13b.ustId) {
-            return fachFehler([{ text: 'Rechnung an ein Unternehmen im EU-Ausland: Deine USt-IdNr. ist Pflichtangabe (§14a UStG), die Steuernummer reicht nicht. Bitte in den Unternehmensdaten ergänzen.' }]);
-        }
-        // §13b UStG — bei Reverse Charge darf KEINE deutsche USt ausgewiesen werden (sonst §14c Abs.1
-        // UStG: unrichtiger Steuerausweis, Steuerschuld trotzdem). Guard deckte bisher nur die 0%-igArt-
-        // Pflicht ab, nicht den Fall, dass eine Position noch einen Steuersatz &gt;0% trägt (z.B. nach
-        // nachträglicher USt-IdNr. beim Kunden oder Produkt-Einfügen mit fixem 19%-Satz).
-        if (isEuB2B13b && positionen.some(function(p) { return p.mwstSatz > 0; })) {
-            var rc = positionsZeilen(function (z) { return !z.diff && z.mwst > 0; }).map(function (t) {
-                return { text: 'Position ' + t.nr + ': Reverse-Charge-Kunde (EU-Ausland mit USt-IdNr.) — keine deutsche USt ausweisen, MwSt-Satz auf 0 % setzen.', feld: t.row.querySelector('.pos-mwst'), ort: 'Zu Position ' + t.nr };
-            });
-            return fachFehler(rc.length ? rc : [{ text: 'Reverse-Charge-Kunde (EU-Ausland mit USt-IdNr.): Positionen dürfen keine deutsche USt tragen. Bitte MwSt-Satz auf 0% setzen.' }]);
-        }
-
-        // Duplikatsprüfung nur für vom Nutzer selbst eingetragene Nummern nötig — eine automatisch
-        // vergebene Nummer (s.u.) ist durch Store.nextRechInvoiceNumber()'s eigene Prüfung immer eindeutig.
-        if (!wasAutoPreview && nummer && Store.getRechInvoices(true).some(function(d) {
-            return d.nummer === nummer && (!editingInvoice || d.id !== editingInvoice.id);
-        })) {
-            return fachFehler([{ text: 'Rechnungsnummer "' + nummer + '" ist bereits vergeben.', feld: document.getElementById('invNummer'), ort: 'Zur Nummer' }]);
+        var feldFuer = function (feld) {
+            if (!feld) return null;
+            if (feld.art === 'kunde') return document.getElementById('invKunde');
+            if (feld.art === 'steuerbefreiung') return document.getElementById('invSteuerbefreiung');
+            if (feld.art === 'nummer') return document.getElementById('invNummer');
+            if (feld.art === 'position') {
+                var z = zeilen.find(function (t) { return t.nr === feld.zeile; });
+                return z ? (z.row.querySelector({ beschreibung: '.pos-beschreibung', menge: '.pos-menge', einzelpreis: '.pos-einzelpreis', igart: '.pos-igart', mwst: '.pos-mwst' }[feld.spalte] || '.pos-beschreibung')
+                    || z.row.querySelector('.pos-mwst')) : null;
+            }
+            return null;   // 'unternehmen': kein Feld in dieser Maske
+        };
+        var pruefFehler = RechPruefung.pruefe({
+            typ: typ, kundeId: kundeId, steuerbefreiung: steuerbefreiung, nummer: nummer, id: editingInvoice ? editingInvoice.id : '',
+            positionen: positionen.map(function (p, i) { return Object.assign({ _zeile: zeilen[i] ? zeilen[i].nr : i + 1 }, p); })
+        }, {
+            kunde: Store.getRechCustomers().find(function (c) { return c.id === kundeId; }),
+            unternehmen: Store.getRechUnternehmen ? Store.getRechUnternehmen() : {},
+            ustId: settings13b.ustId, isKlein: isKlein13b, euLaender: rcEuLaender(),
+            // Duplikatspruefung nur fuer vom Nutzer selbst eingetragene Nummern — eine automatisch vergebene
+            // Nummer (s.u.) ist durch Store.nextRechInvoiceNumber()'s eigene Pruefung immer eindeutig.
+            nummerPruefen: !wasAutoPreview, belege: Store.getRechInvoices(true)
+        });
+        if (pruefFehler.length) {
+            return fachFehler(pruefFehler.map(function (e) { return { text: e.text, feld: feldFuer(e.feld), ort: e.ort }; }));
         }
 
         // Jetzt, nach allen Validierungen, die Nummer final fixieren (Counter tatsächlich verbrauchen).
@@ -1371,56 +1322,10 @@ var Rechnung = (function() {
         }
         html += '</div>';
 
-        // Kleinunternehmer notice
-        if (isKlein) {
-            html += '<div class="inv-klein">Gem\u00E4\u00DF \u00A719 UStG wird keine Umsatzsteuer berechnet.</div>';
-        }
-
-        // ig. Lieferung (\u00A76a UStG, Ware) vs. \u00A713b UStG Reverse Charge (Leistung) \u2014 getrennte
-        // Pflichttexte statt pauschal \u00A713b f\u00FCr alles: bei Warenlieferungen ins EU-Ausland gilt die
-        // steuerfreie innergemeinschaftliche Lieferung, NICHT die Steuerschuldnerschaft des Empf\u00E4ngers.
-        var _rcEuLaender = rcEuLaender();
-        var _istIgKunde = !isKlein && kunde && kunde.ustIdNr && kunde.land && kunde.land !== 'DE' && _rcEuLaender.indexOf(kunde.land) !== -1;
-        if (_istIgKunde) {
-            var _igPositionen = (inv.positionen || []).filter(function (p) { return parseInt(p.mwstSatz) === 0; });
-            var _hatWare     = _igPositionen.some(function (p) { return (p.igArt || inv.igArt || 'ware') === 'ware'; });
-            var _hatLeistung = _igPositionen.some(function (p) { return (p.igArt || inv.igArt || 'ware') === 'leistung'; });
-            if (_hatWare) {
-                html += '<div class="inv-klein">Steuerfreie innergemeinschaftliche Lieferung gem\u00E4\u00DF \u00A74 Nr. 1b i.V.m. \u00A76a UStG. USt-IdNr. Empf\u00E4nger: ' + Utils.escapeHtml(kunde.ustIdNr) + '</div>';
-            }
-            if (_hatLeistung) {
-                html += '<div class="inv-klein">Steuerschuldnerschaft des Leistungsempf\u00E4ngers gem\u00E4\u00DF \u00A713b UStG (Reverse Charge). USt-IdNr. Leistungsempf\u00E4nger: ' + Utils.escapeHtml(kunde.ustIdNr) + '</div>';
-            }
-        }
-
-        // \u00A714 Abs. 4 Nr. 8 UStG \u2014 Befreiungshinweis f\u00FCr Drittland und Inland (Steuer-Audit 2026-10-18, B3a)
-        var _istDrittlandKunde = !isKlein && kunde && kunde.land && kunde.land !== 'DE' && _rcEuLaender.indexOf(kunde.land) === -1;
-        var _nullPos = (inv.positionen || []).filter(function (p) { return !p.differenzbesteuert && parseInt(p.mwstSatz) === 0; });
-        if (_istDrittlandKunde && _nullPos.length) {
-            if (_nullPos.some(function (p) { return (p.igArt || inv.igArt || 'ware') === 'ware'; })) {
-                html += '<div class="inv-klein">Steuerfreie Ausfuhrlieferung gem\u00E4\u00DF \u00A74 Nr. 1a i.V.m. \u00A76 UStG.</div>';
-            }
-            if (_nullPos.some(function (p) { return (p.igArt || inv.igArt) === 'leistung'; })) {
-                html += '<div class="inv-klein">Nicht im Inland steuerbare Leistung (Leistungsort im Drittland, \u00A73a Abs. 2 UStG).</div>';
-            }
-        } else if (!isKlein && !_istIgKunde && _nullPos.length && inv.steuerbefreiung) {
-            html += '<div class="inv-klein">' + Utils.escapeHtml(inv.steuerbefreiung) + '</div>';
-        }
-
-        // \u00A725a UStG Differenzbesteuerung \u2014 Pflichthinweis, sobald mind. eine Position betroffen ist.
-        // Je Warenart eigener Pflichttext (\u00A714a Abs. 6 UStG); mehrere Warenarten auf einer
-        // Rechnung \u2192 alle zutreffenden Texte anzeigen.
-        var diff25aWarenarten = Array.from(new Set((inv.positionen || []).filter(function(p) { return p.differenzbesteuert; }).map(function(p) { return p.warenart || 'gebraucht'; })));
-        if (diff25aWarenarten.length) {
-            var diff25aLabels = {
-                gebraucht: 'Gebrauchtgegenst\u00E4nde/Sonderregelung',
-                kunst: 'Kunstgegenst\u00E4nde/Sonderregelung',
-                sammlerstueck: 'Sammlungsst\u00FCcke und Antiquit\u00E4ten/Sonderregelung'
-            };
-            diff25aWarenarten.forEach(function(w) {
-                html += '<div class="inv-klein">' + (diff25aLabels[w] || diff25aLabels.gebraucht) + '</div>';
-            });
-        }
+        // Pflichthinweise (§19, §6a/§13b, Ausfuhr, Befreiung, §25a): js/rechnung-hinweise.js
+        RechnungHinweise.fuer(inv, kunde, isKlein, rcEuLaender()).forEach(function(h) {
+            html += '<div class="inv-klein">' + Utils.escapeHtml(h) + '</div>';
+        });
 
         // Payment terms & notes
         if (inv.zahlungsbedingungen) {

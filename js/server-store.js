@@ -489,7 +489,7 @@ const ServerStore = {
         const nr = r && r.json && r.json.nummer;
         if (r.status !== 200 || typeof nr !== 'string' || !nr)
             throw fehler(ServerMeldungen.nummer(typ === 'retoure' ? 'Retourennummer' : 'Rechnungsnummer', r.status, r.json));
-        this._zaehlerNachziehen(company, nr);
+        this._zaehlerNachziehen(company, nr, r.json);
         return nr;
     },
 
@@ -510,9 +510,12 @@ const ServerStore = {
     },
 
     // Lokalen Zähler auf die Server-Nummer heben — nur für die Vorschau (peekRechInvoiceNumber).
-    _zaehlerNachziehen(company, nr) {
+    // Mit eigenem Nummernformat liefert der Server praefix/jahr/lfd mit; sonst aus RE-JJJJ-nnn.
+    _zaehlerNachziehen(company, nr, info) {
         try {
-            const m = /^(RE|AN|GU|SR)-(\d{4})-(\d+)$/.exec(nr);
+            const m = (info && /^(RE|AN|GU|SR)$/.test(info.praefix) && Number.isInteger(info.jahr) && Number.isInteger(info.lfd))
+                ? [nr, info.praefix, String(info.jahr), String(info.lfd)]
+                : /^(RE|AN|GU|SR)-(\d{4})-(\d+)$/.exec(nr);
             if (!m || typeof Store === 'undefined' || Store._companyId !== company) return;
             const c = Store.getRechInvoiceCounter(), jahr = parseInt(m[2], 10), n = parseInt(m[3], 10);
             Store._resetCounterIfNewYear(c, jahr);

@@ -227,3 +227,43 @@ dasselbe Grundproblem bestand wie bei SheetJS: eine eingecheckte Bibliothek ohne
 Herkunft fällt bei einem Update-Bedarf niemandem auf.
 
 **Aufrufstellen:** `app.html`, `eigenbelege/index.html`.
+
+---
+
+## PDF-Erzeugung für Rechnungen — pdf-lib, fontkit, Inter (seit 2026-12-11)
+
+Rechnungs-PDFs entstehen im Browser. Geladen wird erst bei Bedarf über `rechnungen/js/pdf-lader.js`
+(`RechPdfLader.laden()`), nicht per `<script>` im HTML. Kein `npm install`: die Dateien stammen aus
+den npm-Tarballs bzw. dem GitHub-Release, ohne Änderung. Quelle beider npm-Pakete: `npm pack`
+am 2026-12-11 (Pakete `pdf-lib@1.17.1`, `@pdf-lib/fontkit@1.1.1`).
+
+| Datei | Version | Eingecheckt | SHA-256 | Größe | Lizenz |
+|---|---|---|---|---|---|
+| `js/vendor/pdf-lib.min.js` | pdf-lib 1.17.1 (`dist/pdf-lib.min.js`) | 2026-12-11 | `0f9a5cad07941f0826586c94e089d89b918c46e5c17cf2d5a3c6f666e3bc694f` | 525.099 B | MIT |
+| `js/vendor/fontkit.umd.min.js` | @pdf-lib/fontkit 1.1.1 (`dist/fontkit.umd.min.js`) | 2026-12-11 | `d8df561b9fba98e24f2e5130e40948809281bbbc55a20c412359f1a0a5eb35a6` | 758.440 B | MIT |
+| `js/vendor/fonts/Inter-Regular.ttf` | Inter 4.1 (`extras/ttf/`) | 2026-12-11 | `40d692fce188e4471e2b3cba937be967878f631ad3ebbbdcd587687c7ebe0c82` | 411.640 B | OFL-1.1 |
+| `js/vendor/fonts/Inter-SemiBold.ttf` | Inter 4.1 (`extras/ttf/`) | 2026-12-11 | `78a843fade9d4612a5567302fb595b56976eb5fcebf4fea5a5912d638bafcde3` | 419.744 B | OFL-1.1 |
+| `js/vendor/fonts/OFL.txt` | Inter 4.1 (`LICENSE.txt`) | 2026-12-11 | `262481e844521b326f5ecd053e59b98c8b2da78c8ee1bdbb6e8174305e54935a` | 4.380 B | Lizenztext |
+
+Bezugsquellen: `https://registry.npmjs.org/pdf-lib/-/pdf-lib-1.17.1.tgz`,
+`https://registry.npmjs.org/@pdf-lib/fontkit/-/fontkit-1.1.1.tgz`,
+`https://github.com/rsms/inter/releases/download/v4.1/Inter-4.1.zip`.
+Advisories: <https://github.com/Hopding/pdf-lib/security> · <https://github.com/rsms/inter/security>.
+Geprüft wird das per `node test/test-rechnung-vendor.js` (Hashes aus dieser Datei, Ladbarkeit im `vm`).
+
+---
+
+## Farbprofil für ZUGFeRD/PDF-A-3 — sRGB v2 micro (seit 2026-12-15)
+
+PDF/A verlangt einen OutputIntent mit eingebettetem ICC-Profil. Geladen wird es erst bei Bedarf über
+`RechPdfLader.farbprofil()` (`rechnungen/js/pdf-lader.js`), benutzt in `rechnungen/js/rech-zugferd.js`.
+Welche Datei gilt, steht dort in genau einer Konstante (`RechPdfLader.FARBPROFIL`); Ausweichkandidat,
+falls veraPDF das Mikro-Profil ablehnt: `sRGB-v2-magic.icc` aus demselben Repository (736 B,
+SHA-256 `af4efe28f6d311799865f325ba39184a2e978b113ca74124d60af7de22b105f4`, nicht eingecheckt).
+
+| Datei | Version | Eingecheckt | SHA-256 | Größe | Lizenz |
+|---|---|---|---|---|---|
+| `js/vendor/sRGB-v2-micro.icc` | Compact-ICC-Profiles, Datei `sRGB-v2-micro.icc` | 2026-12-15 | `0a8a33aea66a6f154a5642ebe168ef287e73265d9f7b51c42a45e6eedbacda7a` | 456 B | CC0-1.0 |
+
+Bezugsquelle: <https://github.com/saucecontrol/Compact-ICC-Profiles> (Datei unverändert).
+Geprüft wird der Hash per `node test/test-rechnung-vendor.js`.

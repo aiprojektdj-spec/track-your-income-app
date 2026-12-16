@@ -1685,6 +1685,8 @@ const Store = {
             if (idx >= 0) {
                 const old = Object.assign({}, sales[idx]);
                 if (this.isLocked(old)) return sale; // GoBD: festgeschriebene/stornierte Verkäufe nicht bearbeitbar
+                const beleg = typeof RechAusVerkauf !== 'undefined' ? RechAusVerkauf.aenderungGesperrt(old, sale) : '';
+                if (beleg) return { blocked: true, reason: 'beleg', text: beleg };
                 this._ustStempel(sale, old);
                 this._addAuditEntry('bearbeitet', 'verkauf', sale.id, old, sale, 'Verkauf bearbeitet');
                 sales[idx] = this._stampRecord(sale);
@@ -1769,6 +1771,11 @@ const Store = {
         return sale;
     },
 
+    // Verkauf mit gestelltem Rechnungsbeleg (rechnungen/js/rechnung-aus-verkauf.js): '' = frei
+    _belegSperre(saleId) {
+        return typeof RechAusVerkauf !== 'undefined' ? RechAusVerkauf.verkaufGesperrt(saleId) : '';
+    },
+
     // _allowInvoiceLinked: nur von der internen Rechnung-Stornieren-Kaskade (siehe stornoInvoice) gesetzt.
     // Direkte/externe Aufrufe (z.B. Storno-Button in Buchungen) dürfen einen rechnungsverknüpften
     // Verkauf nicht isoliert stornieren — das muss über die Rechnung laufen, sonst zeigt die Rechnung
@@ -1778,6 +1785,8 @@ const Store = {
         const s = sales.find(x => x.id === id);
         if (!s || s.storniert || s.gegengebucht) return { ok: false };
         if (s._invoiceId && !_allowInvoiceLinked) return { blocked: true, reason: 'invoice' };
+        const beleg = this._belegSperre(id);
+        if (beleg) return { blocked: true, reason: 'beleg', text: beleg };
         if (this.isPeriodLocked(s.datum)) {
             // F6: Gegenbuchung statt rückwirkendem Storno (s. _gegenbuchen). Die Ware geht wie
             // bisher ins Lager zurück; die Gegenbuchung selbst verknüpft keine Einkäufe.
@@ -1819,6 +1828,8 @@ const Store = {
         const s = this.getAllSalesRaw().find(x => x.id === id);
         if (!s) return { ok: false };
         if (s._invoiceId) return { blocked: true, reason: 'invoice' }; // stammt aus Rechnung → über die Rechnung stornieren
+        const beleg = this._belegSperre(id);
+        if (beleg) return { blocked: true, reason: 'beleg', text: beleg };
         if (this.isLocked(s)) {
             if (!s.storniert && !s.gegengebucht) this.stornoSale(id, 'Storno statt Löschung — Periode abgeschlossen');
             return { storno: true };
@@ -2358,8 +2369,15 @@ const Store = {
     // ---- Rechnungsbuch Invoices/Dokumente ----
     getRechInvoices(includeStorniert) {
         const all = this._rechGet('dokumente') || [];
-        // Dokumente haben eigenes 'storniert' status-Feld, immer alle zurueckgeben
-        return all;
+        // Dokumente haben eigenes 'storniert' status-Feld, immer alle zurueckgeben.
+        // Entwuerfe (status 'entwurf', ohne Nummer) sind noch kein Beleg und zaehlen NIE mit:
+        // dieser Getter speist EUeR, USt, Dashboard, Mahnwesen, Offene Posten, Exporte, Bank.
+        return all.filter(i => i.status !== 'entwurf');
+    },
+
+    // Nur Entwuerfe (Rechnungen/Angebote ohne Nummer) — fuer Entwurfsliste und RechFormular
+    getRechEntwuerfe() {
+        return (this._rechGet('dokumente') || []).filter(i => i.status === 'entwurf' && !i.geloescht);
     },
 
     // GoBD §14 UStG: eine gestellte Rechnung (versendet/bezahlt/storniert oder in
@@ -2389,15 +2407,18 @@ const Store = {
         // erreicht (Fix 2026-07-30, größter Einzelfund im GoBD-Audit).
         const idx = invoice.id ? invoices.findIndex(i => i.id === invoice.id) : -1;
         const isNew = idx < 0;
+        let wasEntwurf = false;
         if (!isNew) {
             const old = Object.assign({}, invoices[idx]);
+            wasEntwurf = old.status === 'entwurf' && invoice.status !== 'entwurf';
             const action = invoice.status !== old.status ? 'status_geaendert' : 'bearbeitet';
             // GoBD §14: gestellte Rechnung nicht mehr inhaltlich änderbar — null statt invoice
             // zurückgeben, damit Aufrufer den No-Op erkennen (Fix: saveInvoice() im UI meldete
             // vorher "Dokument gespeichert!" auch wenn die Änderung hier still verworfen wurde).
             if (action === 'bearbeitet' && this._isRechInvoiceLocked(old)) return null;
             this._addAuditEntry(action, 'dokument', invoice.id, old, invoice,
-                action === 'status_geaendert' ? `Status: ${old.status} -> ${invoice.status}` : 'Dokument bearbeitet');
+                wasEntwurf ? 'Entwurf fertiggestellt: ' + (invoice.nummer || '')
+                    : action === 'status_geaendert' ? `Status: ${old.status} -> ${invoice.status}` : 'Dokument bearbeitet');
             invoices[idx] = this._stampRecord(invoice);
         } else {
             if (!invoice.id) invoice.id = this.generateId();
@@ -2408,7 +2429,7 @@ const Store = {
             this._warnIfPeriodLocked(invoice.datum);
         }
         this._rechSet('dokumente', invoices);
-        if (isNew && typeof Webhooks !== 'undefined') Webhooks.fire('rechnung', invoice);
+        if ((isNew || wasEntwurf) && invoice.status !== 'entwurf' && typeof Webhooks !== 'undefined') Webhooks.fire('rechnung', invoice);
         return invoice;
     },
 
@@ -2422,7 +2443,7 @@ const Store = {
         const idx = invoices.findIndex(i => i.id === invoiceId);
         if (idx < 0) return null;
         const inv = invoices[idx];
-        if (inv.status === 'bezahlt' || inv.status === 'storniert') return null;
+        if (inv.status === 'bezahlt' || inv.status === 'storniert' || inv.status === 'entwurf' || inv.ausVerkaufIds) return null;
         const old = Object.assign({}, inv);
         if (!inv.teilzahlungen) inv.teilzahlungen = [];
         inv.teilzahlungen.push({ datum, betrag });
@@ -2449,7 +2470,7 @@ const Store = {
     stornoRechInvoice(id, grund) {
         const invoices = this._rechGet('dokumente') || [];
         const inv = invoices.find(x => x.id === id);
-        if (!inv) return;
+        if (!inv || inv.status === 'entwurf') return; // Entwurf hat keine Nummer: loeschen, nicht stornieren
         const old = Object.assign({}, inv);
         inv.status = 'storniert';
         inv._storniert = true;
@@ -2476,7 +2497,7 @@ const Store = {
         const counter = this.getRechInvoiceCounter();
         const year = new Date().getFullYear();
         const n = (counter._year === year ? (counter['SR'] || 0) : 0) + 1;
-        return `SR-${year}-${String(n).padStart(4, '0')}`;
+        return (typeof RechNummer !== 'undefined' && RechNummer.nummer('stornorechnung', year, n)) || `SR-${year}-${String(n).padStart(4, '0')}`;
     },
 
     async nextStornoNumber() {
@@ -2492,7 +2513,7 @@ const Store = {
             let nr;
             do {
                 counter['SR'] = (counter['SR'] || 0) + 1;
-                nr = `SR-${year}-${String(counter['SR']).padStart(4, '0')}`;
+                nr = (typeof RechNummer !== 'undefined' && RechNummer.nummer('stornorechnung', year, counter['SR'])) || `SR-${year}-${String(counter['SR']).padStart(4, '0')}`;
             } while (vorhanden.has(nr));
             this._rechSet('invoice_counter', counter);
             return nr;
@@ -2508,7 +2529,7 @@ const Store = {
         const orig = invoices.find(x => x.id === originalId);
         // Ein Angebot ist keine Rechnung — es bekommt keine Stornorechnung und verbraucht keine
         // SR-Nummer (Steuer-Audit 2026-10-18, B8); zurückgezogen wird es über stornoRechInvoice.
-        if (!orig || orig.typ === 'stornorechnung' || orig.typ === 'angebot') return null;
+        if (!orig || orig.typ === 'stornorechnung' || orig.typ === 'angebot' || orig.status === 'entwurf') return null;
         const old = Object.assign({}, orig);
         const stornoNum = await this.nextStornoNumber();
         // Negative Positionen
@@ -2544,6 +2565,7 @@ const Store = {
             versandDatum: null,
             createdAt: new Date().toISOString()
         };
+        if (orig.ausVerkaufIds) stornoDoc.ausVerkaufIds = orig.ausVerkaufIds.slice();
         if (opts.stornoModell === 2) {
             stornoDoc.stornoModell = 2;
             stornoDoc.originalStatus = old.status;
@@ -2571,7 +2593,7 @@ const Store = {
     setVersandStatus(invoiceId) {
         const invoices = this._rechGet('dokumente') || [];
         const inv = invoices.find(x => x.id === invoiceId);
-        if (!inv) return;
+        if (!inv || inv.status === 'entwurf') return;
         const today = new Date().toLocaleDateString('sv-SE');
         inv.versendet = true;
         inv.versandDatum = today;
@@ -2579,6 +2601,18 @@ const Store = {
         this._stampRecord(inv);
         this._rechSet('dokumente', invoices);
         this._addAuditEntry('status_geaendert', 'dokument', invoiceId, null, inv, 'Als versendet markiert');
+    },
+
+    // Reiner Statuswechsel (Ruecknahme von "versendet"/"bezahlt", rechnung-teilen.js): kein Inhalt,
+    // deshalb ohne die Sperre aus saveRechInvoice()
+    setRechStatus(inv, text) {
+        const invoices = this._rechGet('dokumente') || [];
+        const idx = invoices.findIndex(i => i.id === inv.id);
+        if (idx < 0) return;
+        const old = invoices[idx];
+        invoices[idx] = this._stampRecord(inv);
+        this._rechSet('dokumente', invoices);
+        this._addAuditEntry('status_geaendert', 'dokument', inv.id, old, inv, text);
     },
 
     // ---- Rechnungsbuch Settings ----
@@ -2613,7 +2647,7 @@ const Store = {
         const prefix = typ === 'rechnung' ? 'RE' : typ === 'angebot' ? 'AN' : 'GU';
         const year = new Date().getFullYear();
         const n = (counter._year === year ? (counter[prefix] || 0) : 0) + 1;
-        return `${prefix}-${year}-${String(n).padStart(3, '0')}`;
+        return (typeof RechNummer !== 'undefined' && RechNummer.nummer(typ, year, n)) || `${prefix}-${year}-${String(n).padStart(3, '0')}`;
     },
 
     async nextRechInvoiceNumber(typ) {
@@ -2637,7 +2671,7 @@ const Store = {
             let candidate;
             do {
                 counter[prefix] = (counter[prefix] || 0) + 1;
-                candidate = `${prefix}-${year}-${String(counter[prefix]).padStart(3, '0')}`;
+                candidate = (typeof RechNummer !== 'undefined' && RechNummer.nummer(typ, year, counter[prefix])) || `${prefix}-${year}-${String(counter[prefix]).padStart(3, '0')}`;
             } while (existingNrs.has(candidate));
             // Synchron (this._cache) UND awaited async in IDB schreiben — der Lock darf erst
             // freigegeben werden, NACHDEM der neue Counter-Stand tatsächlich in IDB angekommen ist,
@@ -2675,6 +2709,11 @@ const Store = {
 
     createSaleFromInvoice(invoice, platform, purchaseId, manualEK, opts) {
         opts = opts || {};
+        // Beleg zu einem bereits gebuchten Verkauf (ausVerkaufIds): er ist nur das Dokument, Buchung und
+        // Steuerquelle bleibt der Verkauf. Nie ein zweites Mal buchen.
+        if (invoice.ausVerkaufIds) {
+            return this.getSales(true).find(s => invoice.ausVerkaufIds.indexOf(s.id) >= 0) || { id: invoice.ausVerkaufIds[0] };
+        }
         const settings = this.getSettings();
         const isKlein = invoice.isKlein !== undefined ? invoice.isKlein
             : (typeof SteuerStatus !== 'undefined' ? SteuerStatus.modeAm(invoice.lieferdatum || invoice.datum, settings) === 'klein' : settings.ustMode === 'klein');
@@ -3072,6 +3111,20 @@ const Store = {
         return m;
     },
 
+    // Rechnungs-Nummernformat (unternehmen.nummernformat, einmalig aenderbar) beim Zusammenfuehren:
+    // NACHBEARBEITUNG des bisherigen Merge-Ergebnisses `sieger` (Sync: LWW, Backup: lokal gewinnt) —
+    // alle uebrigen Felder bleiben exakt wie der bisherige Merge sie liefert. Nur nummernformat:
+    // gesetzt gewinnt gegen ungesetzt, bei zwei gesetzten der spaetere Stichtag (ein erfolgter
+    // Wechsel wird nie durch einen aelteren Stand zurueckgesetzt).
+    _nummernformatNachziehen(key, sieger, lv, rv) {
+        if (!/__rechnungsbuch_unternehmen$/.test(key) || !sieger || typeof sieger !== 'object') return sieger;
+        const gesetzt = o => (o && o.nummernformat && o.nummernformat.muster) ? o.nummernformat : null;
+        let nf = gesetzt(sieger);
+        [lv, rv].forEach(o => { const c = gesetzt(o); if (c && (!nf || (c.ab || '') > (nf.ab || ''))) nf = c; });
+        if (nf === gesetzt(sieger)) return sieger;
+        return Object.assign({}, sieger, { nummernformat: nf });
+    },
+
     // Whole-Value-Keys mit GoBD-Bedeutung beim Zusammenführen zweier Stände (Cloud-Sync, Backup-
     // Merge). Steuer-Audit 2026-10-18, F7/B7b: Last-Write-Wins ließ einen Jahresabschluss
     // verschwinden ([2025] lokal + [2024] remote → [2024]) und einen Nummernzähler zurücklaufen.
@@ -3146,7 +3199,7 @@ const Store = {
             // Restbetrag-Sale nie nachgeholt, sobald eine Rechnung mind. eine Teilzahlung hatte.
             const syncedIds = new Set(allSales.filter(s => s._invoiceId && !s._teilzahlung).map(s => s._invoiceId));
             invoices.forEach(inv => {
-                if (inv.status === 'bezahlt' && (inv.typ === 'rechnung' || inv.typ === 'gutschrift') && !inv._storniert && !syncedIds.has(inv.id)) {
+                if (inv.status === 'bezahlt' && (inv.typ === 'rechnung' || inv.typ === 'gutschrift') && !inv._storniert && !inv.ausVerkaufIds && !syncedIds.has(inv.id)) {
                     this.createSaleFromInvoice(inv, inv.verkaufsplattform || '', null, null);
                     syncedIds.add(inv.id); // doppelten sync verhindern
                 }
@@ -3185,6 +3238,11 @@ const Store = {
         // R7: „Server führt“ → die Nummer holt der Aufrufer vorab vom Server (ServerStore.nummer)
         if (neu && !r.nummer && typeof ServerStore !== 'undefined' && ServerStore.vergibtNummer(this._companyId)) {
             if (typeof Utils !== 'undefined' && Utils.showToast) Utils.showToast('Retoure nicht gespeichert: Nummer vom Server fehlt.', 'error');
+            return null;
+        }
+        const beleg = neu && r.saleId ? this._belegSperre(r.saleId) : '';
+        if (beleg) {
+            if (typeof Utils !== 'undefined' && Utils.showToast) Utils.showToast(beleg, 'error');
             return null;
         }
         if (!r.id) { r.id = this.generateId(); r.createdAt = new Date().toISOString(); r.nummer = r.nummer || this.nextRetourenNumber(); }

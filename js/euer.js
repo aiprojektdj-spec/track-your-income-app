@@ -118,7 +118,7 @@ const Euer = {
 
         // Bezahlte Rechnungen die noch nicht als Verkauf gesynct sind
         const syncedInvoiceIds = new Set(Store.getSales(true).filter(s => s._invoiceId).map(s => s._invoiceId));
-        const unsyncedInvoices = (Store.getRechInvoices ? Store.getRechInvoices() : []).filter(inv => {
+        const unsyncedInvoices = (Store.getRechInvoices ? Store.getRechInvoices() : []).filter(i => !i.ausVerkaufIds).filter(inv => {
             if (inv.status !== 'bezahlt' || inv._storniert) return false;
             if (inv.typ !== 'rechnung' && inv.typ !== 'gutschrift') return false;
             if (syncedInvoiceIds.has(inv.id)) return false;
@@ -1385,7 +1385,7 @@ const Euer = {
         const syncBtn = document.getElementById('euerSync');
         if (syncBtn) {
             syncBtn.addEventListener('click', () => {
-                const toSync = (Store.getRechInvoices ? Store.getRechInvoices() : []).filter(inv => {
+                const toSync = (Store.getRechInvoices ? Store.getRechInvoices() : []).filter(i => !i.ausVerkaufIds).filter(inv => {
                     if (inv.status !== 'bezahlt' || inv._storniert) return false;
                     if (inv.typ !== 'rechnung' && inv.typ !== 'gutschrift') return false;
                     const ids = new Set(Store.getSales(true).filter(s => s._invoiceId).map(s => s._invoiceId));

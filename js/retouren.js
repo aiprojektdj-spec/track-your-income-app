@@ -60,6 +60,8 @@ const Retouren = {
             sale = Store.getSales(true).find(s => s.id === e.saleId);
             if (!sale) return { ok: false, fehler: 'Verkauf nicht gefunden' };
             if (!this._verkaufAktiv(sale)) return { ok: false, fehler: 'Der Verkauf ist storniert' };
+            const beleg = Store._belegSperre ? Store._belegSperre(sale.id) : '';
+            if (beleg) return { ok: false, fehler: beleg };
             const offen = this._saleBrutto(sale) - this._bisherErstattet(sale.id);
             if (erstattung > offen + 0.005) {
                 return { ok: false, fehler: 'Erstattung über dem noch nicht erstatteten Verkaufsbetrag (' + offen.toFixed(2).replace('.', ',') + ' €)' };

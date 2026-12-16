@@ -17,7 +17,8 @@ var Kunden = (function() {
     }
 
     function getCustomerInvoiceCount(customerId) {
-        var invoices = Store.getRechInvoices();
+        // Entwuerfe zaehlen mit: ein Kunde mit Entwurf darf nicht geloescht werden
+        var invoices = Store.getRechInvoices().concat(Store.getRechEntwuerfe());
         return invoices.filter(function(inv) { return inv.kundeId === customerId; }).length;
     }
 

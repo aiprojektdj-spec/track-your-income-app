@@ -329,7 +329,7 @@ var BankImport = (function () {
     }
 
     function openInvoices() {
-        var all = Store.getRechInvoices ? Store.getRechInvoices() : [];
+        var all = (Store.getRechInvoices ? Store.getRechInvoices() : []).filter(function (i) { return !i.ausVerkaufIds; });
         return all.filter(function (inv) {
             return inv.typ === 'rechnung' && !inv._storniert &&
                    ['offen', 'versendet', 'ueberfaellig'].indexOf(inv.status) !== -1;
@@ -386,6 +386,82 @@ var BankImport = (function () {
         return cands[0];
     }
 
+    // Steht die Rechnungsnummer als eigenes Token im (normalisierten) Zweck? RE-2026-001 darf
+    // nicht in RE-2026-0010 treffen: nach der Nummer darf keine Ziffer folgen, und beginnt sie
+    // mit einer Ziffer, darf auch davor keine stehen. (Buchstaben davor lassen sich nach der
+    // Normalisierung nicht von Textwörtern wie "ZAHLUNG" trennen.)
+    function nummerImZweck(desc, nr) {
+        if (!nr || nr.length < 4) return false;
+        var pos = desc.indexOf(nr);
+        while (pos !== -1) {
+            var davor = pos > 0 ? desc.charAt(pos - 1) : '';
+            var danach = desc.charAt(pos + nr.length);
+            var davorOk = !(/[0-9]/.test(nr.charAt(0)) && /[0-9]/.test(davor));
+            if (davorOk && !/[0-9]/.test(danach)) return true;
+            pos = desc.indexOf(nr, pos + 1);
+        }
+        return false;
+    }
+
+    // Kundenname als eigenes Wort im Zweck (nicht normalisiert, Umlaute zählen als Buchstaben):
+    // "Beispiel AG" trifft nicht in "Beispiel AGB Versand".
+    function nameAlsWort(zweck, name) {
+        function klein(x) { return String(x || '').toLowerCase().replace(/\s+/g, ' ').trim(); }
+        var n = klein(name);
+        if (!n) return false;
+        var re = new RegExp('(^|[^\\p{L}\\p{N}])' + n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?![\\p{L}\\p{N}])', 'u');
+        return re.test(klein(zweck));
+    }
+
+    /**
+     * Ist die Gutschrift genau einer offenen Rechnung zweifelsfrei zuzuordnen?
+     * Ergebnis {inv, regel:'nummer+betrag'|'name+betrag'} oder null. Bucht nichts.
+     * Im Zweifel null: dann entscheidet der Nutzer über die Vorschläge.
+     * Vertrag: Nur zugelassene Belege zählen (typ 'rechnung', nicht storniert, Status
+     * offen/versendet/ueberfaellig, nicht aus Verkauf, Rest > 0) — alle anderen werden komplett
+     * ignoriert, auch für die Eindeutigkeit. Ohne Zahldatum (tx.date) nie automatisch.
+     * Rechnungsnummern werden dagegen in ALLEN Belegen gesucht (dritter Parameter `alle`,
+     * Standard: `invoices`): Nennt der Zweck die Nummer eines nicht zugelassenen Belegs
+     * (bezahlt, storniert, Gutschrift ...) oder zweier Belege, ist das Ergebnis null — auch
+     * Regel 2 greift dann nicht. Der Kundenname muss als eigenes Wort im Zweck stehen.
+     * Grenze: Nummern unter 4 Zeichen werden nicht erkannt (Regel 2 ist dann nicht gesperrt).
+     */
+    function eindeutig(tx, invoices, alle) {
+        if (!tx || !(tx.amount > 0) || !tx.date || !invoices || !invoices.length) return null;
+        var belege = (alle && alle.length) ? alle : invoices;
+        invoices = invoices.filter(function (inv) {
+            return inv && inv.typ === 'rechnung' && !inv._storniert && !inv.ausVerkaufIds &&
+                   ['offen', 'versendet', 'ueberfaellig'].indexOf(inv.status) !== -1 &&
+                   invoiceRest(inv) > 0;
+        });
+        if (!invoices.length) return null;
+        var desc = normRef(tx.description);
+        var treffer = belege.filter(function (inv) { return inv && nummerImZweck(desc, normRef(inv.nummer)); });
+        var kand = null, regel = null;
+        if (treffer.length > 1) return null;                       // zwei Nummern im Zweck
+        if (treffer.length === 1) {
+            // Nummer eines nicht zugelassenen Belegs (z. B. schon bezahlt): nie automatisch
+            if (invoices.indexOf(treffer[0]) === -1 && !invoices.some(function (i) { return i.id && i.id === treffer[0].id; })) return null;
+            if (Math.abs(invoiceRest(treffer[0]) - tx.amount) >= 0.005) return null;
+            kand = treffer[0]; regel = 'nummer+betrag';
+        } else {
+            // Regel 2 nur, wenn der Zweck keine fremde Rechnungsnummer nennt (treffer ist hier leer)
+            var gleich = invoices.filter(function (inv) {
+                var r = invoiceRest(inv);
+                return r > 0 && Math.abs(r - tx.amount) < 0.005;
+            });
+            if (gleich.length !== 1) return null;
+            var kunde = normRef(customerName(gleich[0]));
+            if (kunde.length < 5 || !nameAlsWort(tx.description, customerName(gleich[0]))) return null;
+            kand = gleich[0]; regel = 'name+betrag';
+        }
+        // Ausschlüsse
+        if (kand.datum && tx.date < kand.datum) return null;     // Zahlung vor Rechnungsdatum
+        if ((kand.positionen || []).some(function (p) { return p && p.lagerArtikelId; })) return null;
+        if (Store.isPeriodLocked(tx.date) || Store.isPeriodLocked(kand.datum)) return null;
+        return { inv: kand, regel: regel };
+    }
+
     // ── Import UI ───────────────────────────────────────────────────────
     var _parsed = [];
 
@@ -405,6 +481,7 @@ var BankImport = (function () {
         html += '</div>';
         html += '</div>';
 
+        html += '<div id="bankImportAuto" class="bank-auto-wrap"></div>';
         html += '<div id="bankImportPreview" style="margin-top:16px;"></div>';
 
         return html;
@@ -431,6 +508,8 @@ var BankImport = (function () {
                         return;
                     }
                     _parsed = result.transactions;
+                    _auto = autoAbhaken(_parsed);
+                    renderAuto(_auto);
                     renderPreview(_parsed);
                 };
                 // MT940/STA from German banks is often ISO-8859-1; XML/CSV is UTF-8
@@ -484,6 +563,77 @@ var BankImport = (function () {
         return (Store.getExpenses ? Store.getExpenses() : []).find(function (e) {
             return !e._bankTx && e.datum === tx.date && Math.abs((parseFloat(e.betrag) || 0) - tx.amount) < 0.005;
         }) || null;
+    }
+
+    var _auto = [];
+
+    /**
+     * Bucht eindeutig zuordenbare Gutschriften automatisch als bezahlt (Handweg, nur mit
+     * bezahltDurch:'bank-auto'). Nacheinander: die zweite Zahlung auf dieselbe Rechnung sieht
+     * keine offene Rechnung mehr. Schon registrierte Zeilen (auch nach "Rückgängig") bleiben
+     * unberührt, damit nie automatisch neu gebucht wird.
+     */
+    function autoAbhaken(transactions) {
+        var ergebnis = [];
+        vergebeSchluessel(transactions);
+        var bekannt = bekannteSchluessel();
+        transactions.forEach(function (tx) {
+            if (!tx || !tx.isCredit || bekannt[tx._key]) return;
+            var alle = Store.getRechInvoices() || [];
+            var tr = eindeutig(tx, openInvoices(), alle);
+            if (!tr) return;
+            var inv = tr.inv, altStatus = inv.status;
+            inv.status = 'bezahlt';
+            inv.bezahltAm = tx.date;
+            inv.bezahltDurch = 'bank-auto';
+            if (!Store.saveRechInvoice(inv)) {
+                // Nicht gebucht: Zustand zurück, Nutzer ordnet von Hand zu
+                inv.status = altStatus; delete inv.bezahltAm; delete inv.bezahltDurch;
+                return;
+            }
+            if (Store._addAuditEntry) {
+                Store._addAuditEntry('status_geaendert', 'dokument', inv.id, null, inv,
+                    'Als bezahlt markiert: automatisch per Bankimport (' + tr.regel + ') ' + (inv.nummer || ''));
+            }
+            registriere(tx._key, 'rechnung', inv.id, tx.date); bekannt[tx._key] = true;
+            ergebnis.push({ tx: tx, inv: inv, regel: tr.regel });
+        });
+        if (ergebnis.length && Store.autoSyncInvoices) Store.autoSyncInvoices();
+        return ergebnis;
+    }
+
+    function renderAuto(liste) {
+        var box = document.getElementById('bankImportAuto');
+        if (!box) return;
+        if (!liste || !liste.length) { box.innerHTML = ''; return; }
+        var kunden = {};
+        (Store.getRechCustomers ? Store.getRechCustomers() : []).forEach(function (k) { kunden[k.id] = k.firma || k.name || ''; });
+        var h = '<div class="card bank-auto" role="status"><h3 class="bank-auto-titel">Automatisch als bezahlt markiert</h3><ul class="bank-auto-liste">';
+        liste.forEach(function (e, i) {
+            h += '<li class="bank-auto-zeile" data-auto="' + i + '"><span><strong>' + Utils.escapeHtml(e.inv.nummer || '') + '</strong> · ' +
+                Utils.escapeHtml(kunden[e.inv.kundeId] || '') + ' · ' + Utils.formatCurrency(e.tx.amount) + ' · ' +
+                (e.regel === 'nummer+betrag' ? 'Nummer + Betrag' : 'Name + Betrag') + '</span>' +
+                '<button type="button" class="btn btn-small btn-outline bank-auto-zurueck" data-auto="' + i + '">Rückgängig</button></li>';
+        });
+        box.innerHTML = h + '</ul></div>';
+        box.querySelectorAll('.bank-auto-zurueck').forEach(function (b) {
+            b.addEventListener('click', function () {
+                var e = liste[parseInt(this.dataset.auto)];
+                if (!e) return;
+                if (typeof RechTeilen === 'undefined' || !RechTeilen.bezahltZuruecknehmen) {
+                    Utils.showToast('Rückgängig ist hier nicht verfügbar. Bitte in der Rechnungsliste zurücknehmen.', 'warning');
+                    return;
+                }
+                var res = RechTeilen.bezahltZuruecknehmen(e.inv.id);
+                Utils.showToast(res.ok ? res.text : res.fehler, res.ok ? 'success' : 'error');
+                if (res.ok) {
+                    liste.splice(liste.indexOf(e), 1);
+                    renderAuto(liste);
+                    var hb = document.getElementById('bankImportAuto');
+                    if (hb) hb.insertAdjacentHTML('beforeend', '<p class="bank-auto-hinweis" role="status">Diese Zahlung bleibt als importiert markiert. Bitte die Rechnung in der Rechnungsliste von Hand als bezahlt markieren.</p>');
+                }
+            });
+        });
     }
 
     function renderPreview(transactions) {
@@ -731,5 +881,5 @@ var BankImport = (function () {
 
     // Für test/test-bankimport-dubletten.js (Audit 2026-10-13, L3)
     var _test = { vergebeSchluessel: vergebeSchluessel, setParsed: function (t) { _parsed = t; }, renderPreview: renderPreview, importSelected: importSelected };
-    return { render: render, init: init, parse: parse, parseCamt: parseCamt, parseMt940: parseMt940, _test: _test };
+    return { render: render, init: init, eindeutig: eindeutig, autoAbhaken: autoAbhaken, parse: parse, parseCamt: parseCamt, parseMt940: parseMt940, _test: _test };
 })();

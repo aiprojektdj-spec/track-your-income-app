@@ -108,7 +108,7 @@ const Statistiken = {
         // Nur als Umsatz-Summand nutzbar — Rechnungen haben keine Plattform/Marke/EK, fließen daher
         // nicht in die Plattform-/Marken-/Typ-Aufschlüsselungen ein (dokumentierte Limitation).
         const syncedInvoiceIds = new Set(Store.getSales(true).filter(s => s._invoiceId).map(s => s._invoiceId));
-        const unsyncedRevenue = (Store.getRechInvoices ? Store.getRechInvoices() : []).filter(inv => {
+        const unsyncedRevenue = (Store.getRechInvoices ? Store.getRechInvoices() : []).filter(i => !i.ausVerkaufIds).filter(inv => {
             if (inv.status !== 'bezahlt' || inv._storniert) return false;
             if (inv.typ !== 'rechnung' && inv.typ !== 'gutschrift') return false;
             if (syncedInvoiceIds.has(inv.id)) return false;

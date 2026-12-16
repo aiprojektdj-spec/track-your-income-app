@@ -206,7 +206,9 @@ var Steuerberater = (function () {
             var kundeName = kunde ? (kunde.firma || kunde.ansprechpartner || '') : '—';
             var netto = (inv.positionen || []).reduce(function (s, p) { return s + p.menge * p.einzelpreis; }, 0);
             var statusCls = inv.status === 'bezahlt' ? '#16a34a' : inv.status === 'ueberfaellig' ? '#dc2626' : '#6b7280';
-            return '<tr><td style="padding:7px 10px;border-bottom:1px solid #f1f5f9;font-size:12px;">' + esc(inv.nummer) + '</td>'
+            // Beleg zu einem gebuchten Verkauf: nur Dokument, der Verkauf zaehlt in der EUeR. Nur Kennzeichnung, keine Summe.
+            var verkaufMarke = inv.ausVerkaufIds ? '<div style="font-size:11px;color:#6b7280;margin-top:2px;">Beleg zu Verkauf, in EÜR nicht zusätzlich zählen</div>' : '';
+            return '<tr><td style="padding:7px 10px;border-bottom:1px solid #f1f5f9;font-size:12px;">' + esc(inv.nummer) + verkaufMarke + '</td>'
                 + '<td style="padding:7px 10px;border-bottom:1px solid #f1f5f9;font-size:12px;">' + fmtDt(inv.datum) + '</td>'
                 + '<td style="padding:7px 10px;border-bottom:1px solid #f1f5f9;font-size:12px;">' + esc(kundeName) + '</td>'
                 + '<td style="padding:7px 10px;border-bottom:1px solid #f1f5f9;font-size:12px;text-align:right;">' + fmtCur(netto) + '</td>'
@@ -367,5 +369,5 @@ var Steuerberater = (function () {
             + '\n</body>\n</html>';
     }
 
-    return { render: render, init: init };
+    return { render: render, init: init, _buildInvoicesSection: buildInvoicesSection };
 })();

@@ -1,0 +1,55 @@
+/* HTML-Vorschau der Rechnung (RechPdf.vorschauHtml). Akzentfarbe ueber --rech-akzent
+   (Standard #007782), nur als Linie/Flaeche, Text bleibt dunkel. */
+.rech-vorschau-wasserzeichen { position: absolute; top: 45%; left: 50%; transform: translate(-50%, -50%) rotate(-35deg);
+    font-size: 64px; font-weight: 900; color: rgba(220, 38, 38, 0.14); white-space: nowrap; pointer-events: none; z-index: 1; }
+.rech-vorschau-blatt {
+    position: relative;
+    --rech-akzent: #007782;
+    --rech-akzent-text: #fff;
+    background: #fff; color: #111; font-family: Inter, system-ui, sans-serif; font-size: 13px; line-height: 1.4;
+    max-width: 794px; margin: 0 auto; padding: 48px 56px; box-sizing: border-box;
+}
+.rech-vorschau-kopfband { display: flex; flex-direction: column; }
+.rech-vorschau-kopf { display: flex; justify-content: space-between; align-items: center; gap: 16px; }
+.rech-vorschau-logo { max-width: 140px; max-height: 48px; }
+.rech-vorschau-firma { font-weight: 600; margin-left: auto; }
+.rech-vorschau-akzent { height: 3px; background: var(--rech-akzent); margin: 10px 0 20px; }
+.rech-vorschau-titel { font-size: 22px; font-weight: 600; margin: 0 0 20px; }
+.rech-vorschau-adressen { display: flex; justify-content: space-between; gap: 24px; margin-bottom: 28px; }
+.rech-vorschau-absender { font-size: 10px; color: #555; border-bottom: 1px solid #ccc; padding-bottom: 2px; margin-bottom: 8px; max-width: 300px; }
+.rech-vorschau-empf-name { font-weight: 600; }
+.rech-vorschau-meta { display: grid; grid-template-columns: auto auto; gap: 2px 16px; margin: 0; align-content: start; }
+.rech-vorschau-meta dt { color: #555; }
+.rech-vorschau-meta dd { margin: 0; font-weight: 600; text-align: right; }
+.rech-vorschau-tabelle { width: 100%; border-collapse: collapse; margin-bottom: 16px; }
+.rech-vorschau-tabelle thead { position: static; background: transparent; }
+.rech-vorschau-tabelle th { height: auto; background: #f0f0f0 !important; color: #111; font-size: 11px; font-weight: 600; text-align: left; text-transform: none; letter-spacing: normal; cursor: default; padding: 6px; border-bottom: 1px solid #ccc; }
+.rech-vorschau-tabelle td { height: auto; color: #111; padding: 6px; border-bottom: 1px solid #e4e4e4; vertical-align: top; }
+.rech-vorschau-tabelle tbody tr:hover { background: transparent; }
+.rech-vorschau-besch { overflow-wrap: anywhere; word-break: break-word; }
+.rech-vorschau-tabelle .rech-vorschau-r { text-align: right; white-space: nowrap; }
+.rech-vorschau-summen { display: grid; grid-template-columns: 1fr auto; gap: 3px 16px; width: 260px; margin: 0 0 24px auto; }
+.rech-vorschau-summen dt { color: #555; }
+.rech-vorschau-summen dd { margin: 0; text-align: right; }
+.rech-vorschau-summen .rech-vorschau-gesamt { font-weight: 600; color: #111; background: #f0f0f0; padding: 5px 6px; font-size: 14px; }
+.rech-vorschau-block { margin-bottom: 14px; font-size: 12px; }
+.rech-vorschau-block h2 { font-size: 12px; font-weight: 600; margin: 0 0 4px; }
+.rech-vorschau-block p { margin: 0 0 2px; overflow-wrap: anywhere; }
+.rech-vorschau-fuss { margin-top: 32px; padding-top: 8px; border-top: 1px solid #ccc; font-size: 10px; color: #555; }
+
+/* modern: Kopfband in Akzentfarbe, Titel links, Firma/Logo rechts wie im PDF */
+.rech-vorschau-vorlage-modern .rech-vorschau-kopfband { flex-direction: row; align-items: center; justify-content: space-between; background: var(--rech-akzent); color: var(--rech-akzent-text); margin: -48px -56px 28px; padding: 0 56px; min-height: 64px; }
+.rech-vorschau-vorlage-modern .rech-vorschau-akzent { display: none; }
+.rech-vorschau-vorlage-modern .rech-vorschau-titel { order: 1; margin: 0; }
+.rech-vorschau-vorlage-modern .rech-vorschau-kopf { order: 2; }
+.rech-vorschau-vorlage-modern .rech-vorschau-tabelle th { background: var(--rech-akzent) !important; color: var(--rech-akzent-text); }
+.rech-vorschau-vorlage-modern .rech-vorschau-summen .rech-vorschau-gesamt { background: var(--rech-akzent); color: var(--rech-akzent-text); }
+
+/* klassisch: zentriert, Linien */
+.rech-vorschau-vorlage-klassisch .rech-vorschau-kopf { justify-content: center; }
+.rech-vorschau-vorlage-klassisch .rech-vorschau-firma { margin: 0; font-size: 16px; }
+.rech-vorschau-vorlage-klassisch .rech-vorschau-akzent { height: 2px; border-top: 2px solid #111; }
+.rech-vorschau-vorlage-klassisch .rech-vorschau-titel { text-align: center; font-size: 18px; }
+.rech-vorschau-vorlage-klassisch .rech-vorschau-tabelle th { background: transparent !important; color: #111; border-top: 1px solid #111; border-bottom: 1px solid #111; }
+.rech-vorschau-vorlage-klassisch .rech-vorschau-summen .rech-vorschau-gesamt { background: none; border-top: 1px solid #111; border-bottom: 1px solid #111; }
+.rech-vorschau-vorlage-klassisch .rech-vorschau-fuss { text-align: center; }

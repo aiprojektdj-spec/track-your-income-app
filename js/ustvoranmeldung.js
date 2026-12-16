@@ -197,7 +197,7 @@ const UstVoranmeldung = {
             // ausgestellte Rechnung bleibt in ihrem Leistungszeitraum, die Stornorechnung mindert im
             // Zeitraum ihres Datums (§17 UStG). Ältere Stornos (ohne Modell) verschwinden wie bisher.
             const _warAusgestellt = st => st === 'versendet' || st === 'bezahlt';
-            const sollInvoices = Store.getRechInvoices()
+            const sollInvoices = Store.getRechInvoices().filter(i => !i.ausVerkaufIds)
                 .filter(i => ((i.typ === 'rechnung' || i.typ === 'gutschrift')
                         && (_warAusgestellt(i.status) || (i.status === 'storniert' && i.stornoModell === 2 && _warAusgestellt(i.statusVorStorno))))
                     || (i.typ === 'stornorechnung' && i.stornoModell === 2 && _warAusgestellt(i.originalStatus)));
@@ -351,7 +351,7 @@ const UstVoranmeldung = {
         if (!this._isSoll() && typeof Store.getRechInvoices === 'function') {
             const customers = (typeof Store.getRechCustomers === 'function') ? Store.getRechCustomers() : [];
             const euLaender = (typeof Vorsteuer !== 'undefined') ? Vorsteuer.EU_LAENDER : [];
-            Store.getRechInvoices()
+            Store.getRechInvoices().filter(i => !i.ausVerkaufIds)
                 .filter(i => (i.typ === 'rechnung' || i.typ === 'gutschrift') && (i.status === 'versendet' || i.status === 'bezahlt') && Utils.isInPeriod(i.datum, startDate, endDate))
                 .forEach(i => {
                     const kunde = customers.find(c => c.id === i.kundeId);
@@ -378,7 +378,7 @@ const UstVoranmeldung = {
         // Soll: Ist die Rechnung per Stornorechnung (Modell 2) storniert, berichtigt das Dokument die
         // Steuer zu seinem Datum — die Rückzahlung dazu ist nur noch Geldfluss (EÜR, Ist-UVA). Vorher
         // zog die Soll-UVA beides ab: −38 € statt −19 € (Logikreview 2026-10-14, R-L1a).
-        const _stornoDocInvIds = new Set(this._isSoll() ? Store.getRechInvoices()
+        const _stornoDocInvIds = new Set(this._isSoll() ? Store.getRechInvoices().filter(i => !i.ausVerkaufIds)
             .filter(i => i.stornoModell === 2 && i.stornoRechnungId && i.status === 'storniert').map(i => i.id) : []);
         retouren.forEach(r => {
             const linked = r.saleId ? salesById[r.saleId] : null;

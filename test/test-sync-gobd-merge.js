@@ -39,6 +39,20 @@ let n = 0; const ok = t => { n++; console.log('✓ ' + t); };
     ok('B7b: Nummernzähler je Präfix per Maximum (RE 5, SR 2)');
 }
 {
+    // Nummernformat: Format auf Geraet A gesetzt, Firmenname auf Geraet B (neuer) geaendert -> beides bleibt (LWW fuer den Rest)
+    const uk = 'co_a__rechnungsbuch_unternehmen';
+    const nf = { muster: '{TYP}-{JJJJ}-{LFD:4}', ab: '2026-12-20', vorher: null };
+    const r = M('co_a', { keys: { [uk]: { firmenname: 'alt', nummernformat: nf } }, meta: { [uk]: 1000 } },
+                        { keys: { [uk]: { firmenname: 'neu' } }, meta: { [uk]: 2000 } });
+    assert.strictEqual(r.keys[uk].firmenname, 'neu'); assert.strictEqual(r.keys[uk].nummernformat.muster, nf.muster);
+    const r2 = M('co_a', { keys: { [uk]: { firmenname: 'lokal neuer' } }, meta: { [uk]: 3000 } },
+                         { keys: { [uk]: { firmenname: 'remote', nummernformat: nf } }, meta: { [uk]: 2000 } });
+    assert.strictEqual(r2.keys[uk].firmenname, 'lokal neuer'); assert.strictEqual(r2.keys[uk].nummernformat.ab, '2026-12-20');
+    const r3 = M('co_a', { keys: { [uk]: { firmenname: 'a' } }, meta: { [uk]: 3000 } }, { keys: { [uk]: { firmenname: 'b' } }, meta: { [uk]: 2000 } });
+    assert.strictEqual(r3.keys[uk].firmenname, 'a'); assert.strictEqual(r3.keys[uk].nummernformat, undefined);
+    ok('Nummernformat bleibt beim Sync erhalten, Firmendaten bleiben LWW');
+}
+{
     S.saveSale({ datum: '2026-02-01', verkaufspreis: 119, steuersatz: 19 });
     S.saveSale({ datum: '2026-02-02', verkaufspreis: 59, steuersatz: 19 });
     const log = JSON.parse(JSON.stringify(S.getAuditLog()));
@@ -61,4 +75,22 @@ let n = 0; const ok = t => { n++; console.log('✓ ' + t); };
     assert.strictEqual(sc.keys[k('sales')][0].gegengebucht, 'g1', 'Storno eines anderen Geräts muss durchkommen');
     ok('Festgeschriebener Verkauf: fremde Änderung = Konflikt, fremder Storno wird übernommen');
 }
-console.log('\n' + n + '/4 Sync-GoBD-Merge-Tests bestanden');
+{
+    // Entwurf-Rueckfall (Task 5a): fertiggestelltes Dokument gewinnt gegen Entwurf, egal welches updatedAt
+    const dk = 'co_a__rechnungsbuch_dokumente';
+    const entwurf = { id: 'd1', typ: 'rechnung', status: 'entwurf', nummer: '', updatedAt: 3000 };
+    const fertig  = { id: 'd1', typ: 'rechnung', status: 'offen', nummer: 'RE-2026-001', updatedAt: 1000 };
+    for (const [l, r] of [[fertig, entwurf], [entwurf, fertig]]) {
+        const m = M('co_a', { keys: { [dk]: [l] }, meta: {} }, { keys: { [dk]: [r] }, meta: {} });
+        assert.strictEqual(m.keys[dk][0].nummer, 'RE-2026-001');
+        assert.strictEqual(m.keys[dk][0].status, 'offen');
+    }
+    // alle anderen Faelle wie bisher: zwei Entwuerfe = LWW; Geloescht-Flag wandert mit
+    const e2 = Object.assign({}, entwurf, { geloescht: true, updatedAt: 4000 });
+    const m2 = M('co_a', { keys: { [dk]: [entwurf] }, meta: {} }, { keys: { [dk]: [e2] }, meta: {} });
+    assert.strictEqual(m2.keys[dk][0].geloescht, true, 'geloeschter Entwurf bleibt geloescht');
+    const m3 = M('co_a', { keys: { [dk]: [e2] }, meta: {} }, { keys: { [dk]: [entwurf] }, meta: {} });
+    assert.strictEqual(m3.keys[dk][0].geloescht, true, 'Sync bringt geloeschten Entwurf nicht zurueck');
+    ok('Entwurf: Fertiggestellt gewinnt in beide Richtungen; geloeschter Entwurf bleibt geloescht');
+}
+console.log('\n' + n + '/6 Sync-GoBD-Merge-Tests bestanden');

@@ -1310,8 +1310,8 @@ const Buchungen = {
                     Store.stornoPurchase(id, grund);
                 } else {
                     const result = Store.stornoSale(id, grund);
-                    if (result && result.blocked && result.reason === 'invoice') {
-                        Utils.showToast('Dieser Verkauf stammt aus einer Rechnung — bitte über die Rechnung stornieren.', 'error');
+                    if (result && result.blocked) {
+                        Utils.showToast(result.text || 'Dieser Verkauf stammt aus einer Rechnung — bitte über die Rechnung stornieren.', 'error');
                         return;
                     }
                 }
@@ -1325,7 +1325,7 @@ const Buchungen = {
                 if (!confirm('Eintrag löschen? In einer offenen Periode wird er entfernt und im Änderungsprotokoll dokumentiert.')) return;
                 const id = btn.dataset.delete;
                 const res = btn.dataset.source === 'purchase' ? Store.deletePurchase(id) : Store.deleteSale(id);
-                if (res && res.blocked) { Utils.showToast(res.reason === 'invoice' ? 'Verkauf stammt aus einer Rechnung — bitte die Rechnung stornieren' : 'Artikel ist verkauft — bitte zuerst den verknüpften Verkauf stornieren/löschen', 'warning'); return; }
+                if (res && res.blocked) { Utils.showToast(res.text ? res.text : res.reason === 'invoice' ?'Verkauf stammt aus einer Rechnung — bitte die Rechnung stornieren' : 'Artikel ist verkauft — bitte zuerst den verknüpften Verkauf stornieren/löschen', 'warning'); return; }
                 if (res && res.storno) Utils.showToast('Periode ist abgeschlossen — storniert statt gelöscht', 'warning');
                 else Utils.showToast('Gelöscht', 'success');
                 this._renderTab();
@@ -1367,7 +1367,8 @@ const Buchungen = {
                     <td>${Utils.escapeHtml(artikel)} ${Utils.escapeHtml(s.beschreibung || '')}</td>
                     <td style="text-align:right">${Utils.formatCurrency(s.verkaufspreis)}</td>
                     <td>${platBadge}</td>
-                    <td class="table-actions">${this._recordActions(s.id, 'sale', s.datum, s.storniert, s.stornoGrund, !!s._invoiceId)}</td>
+                    <td class="table-actions">${this._recordActions(s.id, 'sale', s.datum, s.storniert, s.stornoGrund, !!s._invoiceId)}
+                        ${s.storniert || s._invoiceId ? '' : `<button class="btn btn-small" type="button" data-rechnung-aus="verkauf" data-id="${s.id}">Rechnung erstellen</button>`}</td>
                 </tr>`;
             }).join('');
         }
@@ -1677,7 +1678,7 @@ const Buchungen = {
                     return;
                 }
 
-                Store.saveSale({
+                const gespeichert = Store.saveSale({
                     id: s.id,
                     datum: Utils.getDateInputValue('es_datum'),
                     purchaseId: s.purchaseId,
@@ -1697,6 +1698,7 @@ const Buchungen = {
                     notizen: document.getElementById('es_notizen').value.trim(),
                     createdAt: s.createdAt
                 });
+                if (gespeichert && gespeichert.blocked) { Utils.showToast(gespeichert.text, 'error'); return; }
                 App.closeModal();
                 Utils.showToast('Verkauf aktualisiert', 'success');
                 this._renderTab();

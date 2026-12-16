@@ -222,7 +222,9 @@
         if (row.kind === 'private') pairs.push(['Gewinn', 'Dieser Vorgang ist nicht gewinnwirksam.']);
         if (record._invoiceId) pairs.push(['Verknüpfung', 'Aus einer Rechnung übernommen. Änderungen erfolgen am ursprünglichen Dokument.']);
         App.showModal('Buchungsdetails', '<dl class="sr-booking-details">' + pairs.map(function (pair) { return '<dt>' + esc(pair[0]) + '</dt><dd>' + esc(pair[1]) + '</dd>'; }).join('') + '</dl>',
-            '<button class="btn btn-secondary" type="button" data-action="close-modal">Schließen</button><button class="btn btn-primary" type="button" data-sr-booking-original="' + esc(key) + '">Original öffnen</button>');
+            '<button class="btn btn-secondary" type="button" data-action="close-modal">Schließen</button>' +
+            (row.kind === 'sale' && !record.storniert && !record._invoiceId ? '<button class="btn btn-secondary" type="button" data-rechnung-aus="verkauf" data-id="' + esc(record.id) + '">Rechnung erstellen</button>' : '') +
+            '<button class="btn btn-primary" type="button" data-sr-booking-original="' + esc(key) + '">Original öffnen</button>');
     }
     function original(key) {
         var row = currentRecords.find(function (item) { return item.key === key; });

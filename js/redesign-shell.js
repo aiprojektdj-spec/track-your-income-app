@@ -45,13 +45,14 @@
         akademie: ['help', 'Hilfe und Akademie']
     };
     var SUBPAGES = {
+        // [view, Beschriftung, Schreibaktion, ohne eigenen Reiter] — versteckte bleiben per Link erreichbar
         rechnungen: [
-            ['dokumente', 'Dokumente'], ['kunden', 'Kunden'], ['produkte', 'Positionsvorlagen'],
-            ['rech-dashboard', 'Rechnungsübersicht'], ['rechnung-neu', 'Rechnung schreiben', true],
-            ['angebot-neu', 'Angebot erstellen', true], ['erechnung-empfang', 'E-Rechnung empfangen', true],
-            ['mahnungen', 'Zahlungen und Mahnungen'], ['wiederkehrend', 'Wiederkehrend'],
-            ['protokoll', 'Rechnungsprotokoll'], ['unternehmensdaten', 'Rechnungsangaben'],
-            ['testrechnung', 'Testrechnung', true]
+            ['dokumente', 'Rechnungen'], ['kunden', 'Kunden'], ['einstellungen', 'Einstellungen'],
+            ['produkte', 'Positionsvorlagen', false, true], ['rech-dashboard', 'Rechnungsübersicht', false, true],
+            ['rechnung-neu', 'Rechnung schreiben', true, true], ['angebot-neu', 'Angebot erstellen', true, true],
+            ['erechnung-empfang', 'E-Rechnung empfangen', true, true], ['mahnungen', 'Zahlungen und Mahnungen', false, true],
+            ['wiederkehrend', 'Wiederkehrend', false, true], ['protokoll', 'Rechnungsprotokoll', false, true],
+            ['unternehmensdaten', 'Rechnungsangaben', false, true], ['testrechnung', 'Testrechnung', true, true]
         ],
         eigenbelege: [
             ['alle', 'Alle Eigenbelege'], ['neu', 'Eigenbeleg erstellen', true], ['vorlagen', 'Vorlagen'],
@@ -119,8 +120,14 @@
         }
         return currentSubpage;
     }
+    // Reiter, unter dem eine versteckte Rechnungsseite liegt
+    function reiter(page, view) {
+        if (page !== 'rechnungen') return view;
+        if (['rechnung-neu', 'angebot-neu', 'beleg-neu', 'rechnung-edit', 'erechnung-empfang'].indexOf(view) !== -1) return 'dokumente';
+        return view === 'dokumente' || view === 'kunden' || !view ? view : 'einstellungen';
+    }
     function routeLink(page, label, view) {
-        var active = currentPage === page && (!view || currentSubpage === view);
+        var active = currentPage === page && (!view || reiter(page, currentSubpage) === view);
         var profile = !available(page);
         return '<a class="sr-context-link' + (active ? ' active' : '') + '" href="' + href(page, view) +
             '" data-sr-page="' + page + '"' + (view ? ' data-sr-view="' + view + '"' : '') +
@@ -295,7 +302,7 @@
         } else if (SUBPAGES[page]) {
             if (page === 'eigenbelege') links.push(routeLink('buchungen', 'Alle Buchungen'));
             SUBPAGES[page].forEach(function (item) {
-                if (!isSettingsView(page, item[0]) && (!item[2] || !readonly())) links.push(routeLink(page, item[1], item[0]));
+                if (!item[3] && !isSettingsView(page, item[0]) && (!item[2] || !readonly())) links.push(routeLink(page, item[1], item[0]));
             });
             if (page === 'gbr') links.push(routeLink('statistiken', 'Verkaufskanäle'), routeLink('steuerberater', 'Steuerberater'), routeLink('protokoll', 'Änderungsprotokoll'));
         } else if (page !== 'einstellungen' && ROUTES[page] && ROUTES[page][0] !== 'overview' && ROUTES[page][0] !== 'help') {

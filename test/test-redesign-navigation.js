@@ -89,7 +89,7 @@ for (const pathname of ['/app.html', '/rechnungen/', '/rechnungen/index.html', '
     const target = new URL(isolated.Check.href('rechnungen', 'dokumente'), 'http://localhost' + (pathname === '/lager' ? '/lager/' : pathname));
     assert.equal(target.pathname, '/app.html');
     assert.equal(target.searchParams.get('view'), 'dokumente');
-    assert.equal(isolated.Check.SUBPAGES.rechnungen.length, 12);
+    assert.equal(isolated.Check.SUBPAGES.rechnungen.length, 13);
     assert.equal(isolated.Check.SUBPAGES.eigenbelege.length, 6);
     assert.equal(isolated.Check.SUBPAGES.gbr.length, 5);
 }

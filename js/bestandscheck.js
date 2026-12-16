@@ -38,7 +38,7 @@ const Bestandscheck = {
             purchases: Store.getAllPurchasesRaw(),
             expenses: Store.getAllExpensesRaw(),
             retouren: Store.getRetouren ? Store.getRetouren() : [],
-            dokumente: Store.getRechInvoices ? (Store.getRechInvoices() || []) : [],
+            dokumente: (Store.getRechInvoices ? (Store.getRechInvoices() || []) : []).filter(i => !i.ausVerkaufIds),
             audit: Store.getAuditLog ? Store.getAuditLog() : [],
             verbrauch: Store.getMaterialVerbrauch ? Store.getMaterialVerbrauch() : []
         };

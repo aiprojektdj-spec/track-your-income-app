@@ -30,208 +30,6 @@ var Dokumente = (function() {
     // Schlusszahlung abwarten" führt dazu, dass ein im Dezember zugeflossener Teilbetrag erst im
     // Januar erfasst wird — ein Verstoß gegen das Zuflussprinzip des §11 EStG.
 
-    function render() {
-        var invoices = Store.getRechInvoices();
-        var customers = Store.getRechCustomers();
-        var customerMap = {};
-        customers.forEach(function(c) { customerMap[c.id] = c; });
-
-        var html = '<div class="page-header sr-document-header"><h2>Dokumente</h2><div class="page-header-actions">';
-        html += '<button class="btn btn-primary" id="docNewInvoice">Rechnung erstellen</button> ';
-        html += '<button class="btn btn-outline" id="docNewOffer">Neues Angebot</button>';
-        html += '</div></div>';
-
-        // Filter bar
-        html += '<section class="sr-document-filters" aria-label="Dokumente filtern"><div class="sr-document-filter-main">';
-
-        // Search
-        html += '<div class="filter-group filter-search">';
-        html += '<label class="form-label" for="filterSearch">Dokument suchen</label>';
-        html += '<div class="sr-document-search"><i class="ti ti-search" aria-hidden="true"></i>';
-        html += '<input class="form-input" type="search" id="filterSearch" placeholder="Nummer, Kunde oder Betrag" autocomplete="off">';
-        html += '</div></div>';
-
-        // Typ
-        html += '<div class="filter-group"><label class="form-label" for="filterTyp">Dokumenttyp</label>';
-        html += '<select class="form-select" id="filterTyp"><option value="">Alle Dokumente</option>';
-        html += '<option value="rechnung">Rechnung</option><option value="angebot">Angebot</option>';
-        html += '<option value="gutschrift">Gutschrift</option><option value="stornorechnung">Stornorechnung</option>';
-        html += '</select></div>';
-
-        // Status
-        html += '<div class="filter-group"><label class="form-label" for="filterStatus">Status</label>';
-        html += '<select class="form-select" id="filterStatus"><option value="">Alle Status</option>';
-        html += '<option value="offen">Offen</option><option value="versendet">Versendet</option>';
-        html += '<option value="bezahlt">Bezahlt</option><option value="ueberfaellig">\u00DCberf\u00E4llig</option>';
-        html += '<option value="storniert">Storniert</option>';
-        html += '</select></div>';
-
-        html += '<button class="btn btn-outline sr-document-reset" id="filterReset" type="button" title="Alle Filter zurücksetzen" aria-label="Alle Filter zurücksetzen"><i class="ti ti-filter-off" aria-hidden="true"></i></button>';
-        html += '</div><details class="sr-document-filter-more"><summary>Zeitraum und Kunde <span id="docExtraFilterCount" hidden></span><i class="ti ti-chevron-down" aria-hidden="true"></i></summary><div class="sr-document-filter-extra">';
-
-        // Weitere Filter bleiben mit denselben IDs und Ereignissen erreichbar.
-        // Von
-        html += '<div class="filter-group"><label class="form-label" for="filterVon">Von</label>';
-        html += '<input class="form-input" type="date" id="filterVon"></div>';
-
-        // Bis
-        html += '<div class="filter-group"><label class="form-label" for="filterBis">Bis</label>';
-        html += '<input class="form-input" type="date" id="filterBis"></div>';
-
-        // Kunde
-        html += '<div class="filter-group"><label class="form-label" for="filterKunde">Kunde</label>';
-        html += '<select class="form-select" id="filterKunde"><option value="">Alle Kunden</option>';
-        customers.forEach(function(c) {
-            html += '<option value="' + c.id + '">' + Utils.escapeHtml(c.firma || c.ansprechpartner) + '</option>';
-        });
-        html += '</select></div>';
-
-        html += '</div></details></section>';
-
-        // Table
-        html += '<div class="table-container"><table><thead><tr>';
-        html += '<th scope="col">Nr.</th><th scope="col">Typ</th><th scope="col">Kunde</th><th scope="col">Datum</th><th scope="col">F\u00E4lligkeit</th><th scope="col">Betrag</th><th scope="col">Status</th><th scope="col">Aktionen</th>';
-        html += '</tr></thead><tbody id="docTableBody">';
-
-        var sorted = invoices.slice().sort(function(a, b) {
-            return (b.datum || '').localeCompare(a.datum || '');
-        });
-
-        if (sorted.length === 0) {
-            html += '<tr><td colspan="8" class="table-empty">Noch keine Rechnungen, Angebote oder Gutschriften.<br>' +
-                    '<button class="btn btn-primary btn-small" data-rech-page="rechnung-neu" data-action="rech-navigate" style="margin-top:12px;">' +
-                    '<i class="ti ti-plus"></i> Erste Rechnung schreiben</button></td></tr>';
-        } else {
-            sorted.forEach(function(inv) {
-                html += renderRow(inv, customerMap);
-            });
-        }
-
-        html += '</tbody></table></div>';
-        return html;
-    }
-
-    function renderRow(inv, customerMap) {
-        var kunde = customerMap[inv.kundeId];
-        var kundeName = kunde ? Utils.escapeHtml(kunde.firma || kunde.ansprechpartner || '') : '-';
-
-        var typLabel;
-        if (inv.typ === 'rechnung') typLabel = 'Rechnung';
-        else if (inv.typ === 'angebot') typLabel = 'Angebot';
-        else if (inv.typ === 'gutschrift') typLabel = 'Gutschrift';
-        else if (inv.typ === 'stornorechnung') typLabel = '<span style="color:#dc2626;">Stornorechnung</span>';
-        else typLabel = inv.typ || '';
-
-        var statusClass, statusLabel;
-        switch (inv.status) {
-            case 'bezahlt':    statusClass = 'badge-success'; statusLabel = 'Bezahlt'; break;
-            case 'ueberfaellig': statusClass = 'badge-danger is-alert'; statusLabel = '\u00DCberf\u00E4llig'; break;
-            case 'storniert':  statusClass = 'badge-neutral'; statusLabel = 'Storniert'; break;
-            case 'versendet':  statusClass = 'badge-warning'; statusLabel = 'Versendet'; break;
-            default:           statusClass = 'badge-info';    statusLabel = 'Offen';
-        }
-
-        var rowClass = '';
-        if (inv.status === 'storniert') rowClass = 'row-storniert';
-        else if (inv.typ === 'stornorechnung') rowClass = 'row-storno';
-
-        var searchText = [(inv.nummer||''), kundeName, Utils.formatCurrency(calcBrutto(inv)), Utils.formatDate(inv.datum)].join(' ').toLowerCase();
-        var html = '<tr data-id="' + inv.id + '" class="' + rowClass + '" data-typ="' + inv.typ + '" data-status="' + inv.status + '" data-kunde="' + (inv.kundeId || '') + '" data-datum="' + (inv.datum || '') + '" data-search="' + Utils.escapeHtml(searchText) + '">';
-        html += '<td>' + Utils.escapeHtml(inv.nummer || '') + '</td>';
-        html += '<td>' + typLabel + '</td>';
-        html += '<td>' + kundeName + '</td>';
-        html += '<td>' + Utils.formatDate(inv.datum) + '</td>';
-        html += '<td>' + Utils.formatDate(inv.faelligkeit) + '</td>';
-        html += '<td>' + Utils.formatCurrency(calcBrutto(inv));
-        if (teilzahlungSumme(inv) > 0 && inv.status !== 'bezahlt' && inv.status !== 'storniert') {
-            html += '<div style="font-size:11px;color:var(--text-muted);">davon gezahlt: ' + Utils.formatCurrency(teilzahlungSumme(inv)) + ' — Rest: <strong style="color:var(--text-secondary);">' + Utils.formatCurrency(restbetrag(inv)) + '</strong></div>';
-        }
-        html += '</td>';
-        html += '<td><span class="badge ' + statusClass + '">' + statusLabel + '</span>';
-        if (inv.versendet && inv.versandDatum) {
-            html += ' <span style="font-size:11px;color:var(--text-muted);"><i class="ti ti-send"></i> ' + Utils.formatDate(inv.versandDatum) + '</span>';
-        }
-        // Lager-Verknüpfungs-Badges
-        var lagerIds = (inv.positionen || []).map(function(p) { return p.lagerArtikelId; }).filter(Boolean);
-        var ebIds = (inv.verknuepfteEigenbelege || []).length;
-        if (lagerIds.length > 0) {
-            html += ' <span style="font-size:10px;font-weight:600;padding:2px 6px;border-radius:4px;background:rgba(16,185,129,0.15);color:var(--success,#10b981);" title="' + lagerIds.length + ' Lagerartikel verknüpft"><i class="ti ti-package"></i> ' + lagerIds.length + '</span>';
-        }
-        if (ebIds > 0) {
-            html += ' <span style="font-size:10px;font-weight:600;padding:2px 6px;border-radius:4px;background:rgba(124,58,237,0.12);color:var(--accent);" title="' + ebIds + ' Eigenbelege verknüpft"><i class="ti ti-receipt"></i> ' + ebIds + '</span>';
-        }
-        if (inv.typ === 'angebot' && inv._convertedToInvoiceId) {
-            html += ' <span style="font-size:10px;font-weight:600;padding:2px 6px;border-radius:4px;background:rgba(16,185,129,0.15);color:var(--success,#10b981);" title="Bereits in Rechnung umgewandelt"><i class="ti ti-arrow-right"></i> Rechnung erstellt</span>';
-        }
-        html += '</td>';
-        html += '<td class="table-actions" style="white-space:nowrap;">';
-        html += '<button class="action-btn doc-view" data-id="' + inv.id + '" aria-label="Vorschau" title="Vorschau"><i class="ti ti-eye"></i></button> ';
-
-        if (inv.typ !== 'stornorechnung' && !Store._isRechInvoiceLocked(inv)) {
-            html += '<button class="action-btn action-btn-accent doc-edit" data-id="' + inv.id + '" aria-label="Bearbeiten" title="Bearbeiten"><i class="ti ti-pencil"></i></button> ';
-        } else if (inv.typ !== 'stornorechnung' && inv.status !== 'storniert') {
-            html += '<span class="action-btn" aria-label="Gestellte Rechnung — nur per Storno korrigierbar (§14 UStG)" title="Gestellte Rechnung — nur per Storno korrigierbar (§14 UStG)" style="opacity:.5;cursor:not-allowed;"><i class="ti ti-lock"></i></span> ';
-        }
-        if (inv.status === 'offen' || inv.status === 'ueberfaellig' || inv.status === 'versendet') {
-            html += '<button class="action-btn action-btn-success doc-paid" data-id="' + inv.id + '" aria-label="Als bezahlt markieren" title="Als bezahlt markieren"><i class="ti ti-check"></i></button> ';
-        }
-        if (inv.typ === 'rechnung' && (inv.status === 'offen' || inv.status === 'ueberfaellig' || inv.status === 'versendet')) {
-            html += '<button class="action-btn doc-teilzahlung" data-id="' + inv.id + '" aria-label="Teilzahlung erfassen" title="Teilzahlung erfassen"><i class="ti ti-cash"></i></button> ';
-        }
-        if (inv.typ === 'rechnung' && (inv.status === 'offen' || inv.status === 'ueberfaellig' || inv.status === 'versendet')) {
-            html += '<button class="action-btn action-btn-warning doc-mahnung" data-id="' + inv.id + '" aria-label="Mahnung erstellen" title="Mahnung erstellen"><i class="ti ti-bell-ringing"></i></button> ';
-            html += '<button class="action-btn doc-send" data-id="' + inv.id + '" aria-label="Versenden" title="Versenden"><i class="ti ti-send"></i></button> ';
-        }
-        if (inv.typ === 'angebot' && inv.status === 'offen' && !inv._convertedToInvoiceId) {
-            html += '<button class="action-btn action-btn-accent doc-convert" data-id="' + inv.id + '" aria-label="In Rechnung umwandeln" title="In Rechnung umwandeln"><i class="ti ti-arrow-right"></i></button> ';
-        }
-        if (inv.typ === 'rechnung' || inv.typ === 'angebot') {
-            html += '<button class="action-btn doc-duplicate" data-id="' + inv.id + '" aria-label="Duplizieren" title="Duplizieren"><i class="ti ti-copy"></i></button> ';
-        }
-        html += '<button class="action-btn doc-pdf" data-id="' + inv.id + '" aria-label="PDF / Drucken" title="PDF / Drucken"><i class="ti ti-file-download"></i></button> ';
-        if (inv.typ === 'rechnung' || inv.typ === 'gutschrift') {
-            html += '<button class="action-btn doc-xrechnung" data-id="' + inv.id + '" aria-label="XRechnung XML exportieren (EN 16931)" title="XRechnung XML exportieren (EN 16931)" style="font-size:10px;font-weight:700;letter-spacing:.3px;">XR</button> ';
-        }
-        if (inv.typ !== 'stornorechnung' && inv.status !== 'storniert') {
-            html += '<button class="action-btn action-btn-danger doc-cancel" data-id="' + inv.id + '" aria-label="Stornieren" title="Stornieren"><i class="ti ti-ban"></i></button> ';
-        }
-        html += '</td></tr>';
-        return html;
-    }
-
-    function applyFilters() {
-        var typ = document.getElementById('filterTyp').value;
-        var status = document.getElementById('filterStatus').value;
-        var von = document.getElementById('filterVon').value;
-        var bis = document.getElementById('filterBis').value;
-        var kunde = document.getElementById('filterKunde').value;
-        var searchEl = document.getElementById('filterSearch');
-        var search = searchEl ? searchEl.value.trim().toLowerCase() : '';
-        var extraCount = document.getElementById('docExtraFilterCount');
-        if (extraCount) {
-            var activeExtra = [von, bis, kunde].filter(Boolean).length;
-            extraCount.hidden = activeExtra === 0;
-            extraCount.textContent = activeExtra + ' aktiv';
-        }
-
-        var rows = document.querySelectorAll('#docTableBody tr');
-        rows.forEach(function(row) {
-            if (!row.getAttribute('data-id')) return;
-            var show = true;
-            if (typ && row.getAttribute('data-typ') !== typ) show = false;
-            if (status && row.getAttribute('data-status') !== status) show = false;
-            if (kunde && row.getAttribute('data-kunde') !== kunde) show = false;
-            var rowDate = row.getAttribute('data-datum') || '';
-            if (von && rowDate < von) show = false;
-            if (bis && rowDate > bis) show = false;
-            if (search) {
-                var rowSearch = (row.getAttribute('data-search') || '').toLowerCase();
-                if (rowSearch.indexOf(search) === -1) show = false;
-            }
-            row.style.display = show ? '' : 'none';
-        });
-    }
-
     function showPreview(id) {
         var invoices = Store.getRechInvoices();
         var inv = invoices.find(function(i) { return i.id === id; });
@@ -655,6 +453,8 @@ var Dokumente = (function() {
         var invoices = Store.getRechInvoices();
         var orig = invoices.find(function(i) { return i.id === id; });
         if (!orig) return;
+        // Eine Kopie waere eine normale Rechnung und wuerde beim Bezahlen die Einnahme erneut buchen
+        if (orig.ausVerkaufIds) { Utils.showToast('Diese Rechnung gehört zu einem Verkauf. Bitte am Verkauf neu erstellen.', 'error'); return; }
 
         var copy = await buildDocumentCopy(orig, orig.typ);
         Store.saveRechInvoice(copy);
@@ -735,73 +535,42 @@ var Dokumente = (function() {
         });
     }
 
-    function init() {
-        document.getElementById('docNewInvoice').addEventListener('click', function() { RechApp.navigate('rechnung-neu'); });
-        document.getElementById('docNewOffer').addEventListener('click', function() { RechApp.navigate('angebot-neu'); });
+    // Einziger Einstieg fuer die Zeilenaktionen der Liste (rechnung-liste.js)
+    function aktion(name, id) {
+        if (name === 'weiter') { RechApp.navigate('beleg-neu', { entwurfId: id }); return; }
+        if (name === 'entwurfLoeschen') {
+            if (!confirm('Entwurf löschen? Er hat noch keine Nummer, es entsteht keine Lücke.')) return;
+            var r = RechFormular.entwurfLoeschen(id);
+            if (!r.ok) { Utils.showToast(r.fehler, 'error'); return; }
+            Utils.showToast('Entwurf gelöscht', 'success');
+            RechApp.navigate('dokumente');
+            return;
+        }
 
-        ['filterTyp', 'filterStatus', 'filterVon', 'filterBis', 'filterKunde'].forEach(function(fid) {
-            var el = document.getElementById(fid);
-            if (el) el.addEventListener('change', applyFilters);
-        });
-        var searchEl = document.getElementById('filterSearch');
-        if (searchEl) searchEl.addEventListener('input', applyFilters);
-        if (searchEl) searchEl.addEventListener('keydown', function(e) {
-            if (e.key === 'Enter') applyFilters();
-            else if (e.key === 'Escape') { searchEl.value = ''; applyFilters(); }
-        });
+        var inv = Store.getRechInvoices().find(function(i) { return i.id === id; });
+        if (!inv) return;
 
-        var resetBtn = document.getElementById('filterReset');
-        if (resetBtn) resetBtn.addEventListener('click', function() {
-            ['filterTyp','filterStatus','filterVon','filterBis','filterKunde'].forEach(function(fid) {
-                var el = document.getElementById(fid); if (el) el.value = '';
-            });
-            if (searchEl) searchEl.value = '';
-            applyFilters();
-        });
-
-        document.querySelectorAll('.doc-view').forEach(function(btn) {
-            btn.addEventListener('click', function() { showPreview(this.getAttribute('data-id')); });
-        });
-
-        document.querySelectorAll('.doc-edit').forEach(function(btn) {
-            btn.addEventListener('click', function() {
-                var id = this.getAttribute('data-id');
-                var invoices = Store.getRechInvoices();
-                var inv = invoices.find(function(i) { return i.id === id; });
-                if (inv && (inv.status === 'bezahlt' || inv.status === 'storniert' || inv.status === 'versendet')) {
+        switch (name) {
+            case 'vorschau': showPreview(id); break;
+            case 'pdf': RechTeilen.herunterladen(inv); break;
+            case 'teilen': RechTeilen.teile(inv); break;
+            case 'versendetZurueck': RechTeilen.meldeUndZeichne(RechTeilen.versendetZuruecknehmen(id)); break;
+            case 'bezahltZurueck': RechTeilen.meldeUndZeichne(RechTeilen.bezahltZuruecknehmen(id)); break;
+            case 'bearbeiten':
+                if (inv.status === 'bezahlt' || inv.status === 'storniert' || inv.status === 'versendet') {
                     var statusLabel = { bezahlt:'Bezahlt', storniert:'Storniert', versendet:'Versendet' }[inv.status] || inv.status;
                     alert('Dieses Dokument ist gesperrt.\n\nStatus: ' + statusLabel + '\nGrund: GoBD §146 – Buchungen müssen unveränderlich sein.\n\nFür Korrekturen: Dokument stornieren und neu ausstellen.');
                     return;
                 }
                 RechApp.navigate('rechnung-edit', { invoiceId: id });
-            });
-        });
-
-        document.querySelectorAll('.doc-duplicate').forEach(function(btn) {
-            btn.addEventListener('click', function() {
-                duplicateInvoice(this.getAttribute('data-id'));
-            });
-        });
-
-        document.querySelectorAll('.doc-convert').forEach(function(btn) {
-            btn.addEventListener('click', function() {
+                break;
+            case 'duplizieren': duplicateInvoice(id); break;
+            case 'umwandeln':
                 if (!confirm('Angebot in eine neue Rechnung umwandeln?')) return;
-                convertAngebotToRechnung(this.getAttribute('data-id'));
-            });
-        });
-
-        document.querySelectorAll('.doc-teilzahlung').forEach(function(btn) {
-            btn.addEventListener('click', function() {
-                showTeilzahlungModal(this.getAttribute('data-id'));
-            });
-        });
-
-        document.querySelectorAll('.doc-paid').forEach(function(btn) {
-            btn.addEventListener('click', function() {
-                var id = this.getAttribute('data-id');
-                var invoices = Store.getRechInvoices();
-                var inv = invoices.find(function(i) { return i.id === id; });
-                if (!inv) return;
+                convertAngebotToRechnung(id);
+                break;
+            case 'teilzahlung': showTeilzahlungModal(id); break;
+            case 'bezahlt':
                 if (inv.typ === 'rechnung') {
                     showBezahltModal(inv);
                 } else {
@@ -817,56 +586,26 @@ var Dokumente = (function() {
                     Utils.showToast('Als bezahlt markiert', 'success');
                     RechApp.navigate('dokumente');
                 }
-            });
-        });
-
-        document.querySelectorAll('.doc-mahnung').forEach(function(btn) {
-            btn.addEventListener('click', function() {
-                RechApp.navigate('mahnungen', { invoiceId: this.getAttribute('data-id') });
-            });
-        });
-
-        document.querySelectorAll('.doc-send').forEach(function(btn) {
-            btn.addEventListener('click', function() {
-                showSendModal(this.getAttribute('data-id'));
-            });
-        });
-
-        document.querySelectorAll('.doc-cancel').forEach(function(btn) {
-            btn.addEventListener('click', function() {
-                var id = this.getAttribute('data-id');
-                var doc = Store.getRechInvoices().find(function (i) { return i.id === id; });
+                break;
+            case 'mahnung': RechApp.navigate('mahnungen', { invoiceId: id }); break;
+            case 'versenden': showSendModal(id); break;
+            case 'storno':
                 // Angebot: zurückziehen ohne Stornorechnung und ohne SR-Nummer (B8)
-                if (doc && doc.typ === 'angebot') {
-                    if (!confirm('Angebot ' + (doc.nummer || '') + ' zurückziehen?')) return;
+                if (inv.typ === 'angebot') {
+                    if (!confirm('Angebot ' + (inv.nummer || '') + ' zurückziehen?')) return;
                     Store.stornoRechInvoice(id, 'Angebot zurückgezogen');
                     Utils.showToast('Angebot zurückgezogen', 'success');
                     RechApp.navigate('dokumente');
                     return;
                 }
                 showStornoModal(id);
-            });
-        });
-
-        document.querySelectorAll('.doc-pdf').forEach(function(btn) {
-            btn.addEventListener('click', function() {
-                showPreview(this.getAttribute('data-id'));
-            });
-        });
-
-        document.querySelectorAll('.doc-xrechnung').forEach(function(btn) {
-            btn.addEventListener('click', function() {
-                var id = this.getAttribute('data-id');
-                var invoices = Store.getRechInvoices();
-                var inv = invoices.find(function(i) { return i.id === id; });
-                if (inv && typeof XRechnung !== 'undefined') {
-                    XRechnung.download(inv);
-                } else {
-                    Utils.showToast('XRechnung-Modul nicht geladen', 'error');
-                }
-            });
-        });
+                break;
+            case 'xrechnung':
+                if (typeof XRechnung !== 'undefined') XRechnung.download(inv);
+                else Utils.showToast('XRechnung-Modul nicht geladen', 'error');
+                break;
+        }
     }
 
-    return { render: render, init: init, showPreview: showPreview, showStornoModal: showStornoModal, showSendModal: showSendModal, showBezahltModal: showBezahltModal, showTeilzahlungModal: showTeilzahlungModal };
+    return { aktion: aktion, showPreview: showPreview, showStornoModal: showStornoModal, showSendModal: showSendModal, showBezahltModal: showBezahltModal, showTeilzahlungModal: showTeilzahlungModal };
 })();

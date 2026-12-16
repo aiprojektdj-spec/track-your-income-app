@@ -46,6 +46,7 @@ const OSS = {
         const euLaender = this._euLaender();
         const customers = Store.getRechCustomers ? Store.getRechCustomers() : [];
         return Store.getRechInvoices()
+            .filter(i => !i.ausVerkaufIds) // Beleg zu einem Verkauf: der Verkauf zaehlt
             .filter(i => (i.typ === 'rechnung' || i.typ === 'gutschrift') && (i.status === 'versendet' || i.status === 'bezahlt') && (i.datum || '').startsWith(String(year)))
             .map(i => ({ inv: i, kunde: customers.find(c => c.id === i.kundeId) }))
             .filter(x => x.kunde && x.kunde.land && x.kunde.land !== 'DE' && euLaender.indexOf(x.kunde.land) !== -1 && !x.kunde.ustIdNr);

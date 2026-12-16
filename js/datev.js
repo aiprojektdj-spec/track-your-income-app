@@ -207,7 +207,7 @@ var DatevExport = (function () {
         // Buchungsdatum: bei Soll-Versteuerung Rechnungsdatum (unabhängig von Zahlung),
         // bei Ist-Versteuerung Zahlungsdatum (nur bezahlte Rechnungen) — muss zu UVA passen
         var invKeyDate = function (i) { return isSoll ? i.datum : (i.bezahltAm || i.datum); };
-        var alleRechnungen = (Store.getRechInvoices ? Store.getRechInvoices() : []);
+        var alleRechnungen = (Store.getRechInvoices ? Store.getRechInvoices() : []).filter(function (i) { return !i.ausVerkaufIds; });
         // Ist: gebucht wird jede Zahlung zu ihrem Datum (Teilzahlungen, Zahlungen über den
         // Jahreswechsel, Zahlung trotz späterem Storno) — dieselben Zuflüsse wie die EÜR.
         // Vorher nur voll bezahlte Rechnungen mit dem vollen Betrag zum bezahltAm-Datum

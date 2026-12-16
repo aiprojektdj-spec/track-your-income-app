@@ -25,7 +25,7 @@
 
     <h1>Verfahrensdokumentation</h1>
     <p class="subtitle">Technische Beschreibung der GoBD-relevanten Verfahren in Stackr (BMF-Schreiben vom 28.11.2019)</p>
-    <p class="update-date">Stand: Oktober 2026</p>
+    <p class="update-date">Stand: Dezember 2026</p>
 
 <nav class="legal-toc" aria-label="Inhaltsverzeichnis"><h2>Inhalt</h2><ol><li><a href="#abschnitt-1">1. Systemüberblick</a></li><li><a href="#abschnitt-2">2. Erfassung (GoBD Rz. 45 ff. — Zeitgerechtigkeit)</a></li><li><a href="#abschnitt-3">3. Unveränderbarkeit (GoBD Rz. 58 ff.)</a></li><li><a href="#abschnitt-4">4. Nachvollziehbarkeit — Änderungsprotokoll (GoBD Rz. 47, 130 ff.)</a></li><li><a href="#abschnitt-5">5. Datenspeicherung &amp; -sicherheit (GoBD Rz. 103 ff.)</a></li><li><a href="#abschnitt-6">6. Aufbewahrung (§147 AO)</a></li><li><a href="#abschnitt-7">7. Maschinelle Auswertbarkeit &amp; Export (GoBD Rz. 138 ff.)</a></li><li><a href="#abschnitt-8">8. Verantwortlichkeiten</a></li><li><a href="#abschnitt-9">9. Änderungshistorie dieses Dokuments</a></li></ol></nav>
 
@@ -156,7 +156,7 @@
             <li><strong>ELSTER-CSV</strong> — Kennzahlen der USt-Voranmeldung je Monat oder Quartal (Modul „USt-Voranmeldung“)</li>
             <li><strong>DATEV-Export</strong> — Buchungssätze inkl. Erlöskonten-Zuordnung nach Steuersatz (Modul „DATEV“)</li>
             <li><strong>CSV/XLSX-Export</strong> — je Modul (Einkäufe, Verkäufe, Ausgaben, EÜR, Fahrtenbuch etc.)</li>
-            <li><strong>E-Rechnung</strong> — Export als <strong>XRechnung 3.0</strong> (EN 16931, UN/CEFACT CII, XML-Datei); Import zusätzlich von <strong>ZUGFeRD/Factur-X</strong> einschließlich der aus dem PDF/A-3 extrahierten XML (Modul „Rechnungen“, §14 UStG i.V.m. Wachstumschancengesetz). Eine eigene ZUGFeRD-<em>Ausgabe</em> als PDF/A-3 erzeugt Stackr nicht.</li>
+            <li><strong>E-Rechnung</strong> — Export als <strong>XRechnung 3.0</strong> (EN 16931, UN/CEFACT CII, XML-Datei); Import zusätzlich von <strong>ZUGFeRD/Factur-X</strong> einschließlich der aus dem PDF/A-3 extrahierten XML (Modul „Rechnungen“, §14 UStG i.V.m. Wachstumschancengesetz). Ausgabe zusätzlich als <strong>ZUGFeRD/Factur-X</strong> (PDF/A-3b mit eingebetteter XML, Profil EN 16931) für Rechnungen an inländische Unternehmen; fehlen Pflichtangaben, wird keine Datei erzeugt (seit Dezember 2026).</li>
             <li><strong>Verschlüsseltes Voll-Backup</strong> (JSON) — vollständiger Datenexport inkl. Audit-Log, zur Übergabe an Betriebsprüfung oder Steuerberater</li>
         </ul>
     </div>

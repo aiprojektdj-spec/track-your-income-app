@@ -2332,55 +2332,24 @@ tbody tr:last-child td {
 /* ============================================
    AGB Modal
    ============================================ */
-.agb-modal-header {
-    text-align: center;
-    padding: 26px 24px 18px;
-    border-bottom: 1px solid var(--border);
-    background: linear-gradient(160deg, var(--accent-subtle) 0%, transparent 70%);
-    border-radius: var(--radius-xl) var(--radius-xl) 0 0;
-}
-
-.agb-scroll-box {
-    max-height: 42vh;
-    overflow-y: auto;
-    padding: 20px 24px;
-    font-size: 13px;
-    line-height: 1.7;
-    color: var(--text-secondary);
-    border-bottom: 1px solid var(--border);
-    scrollbar-width: thin;
-    scrollbar-color: var(--border-light) transparent;
-}
-
-.agb-scroll-box h3 {
-    color: var(--text-primary);
-    font-size: 13px;
-    font-weight: 600;
-    margin: 16px 0 6px 0;
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
-}
-
-.agb-scroll-box h3:first-child {
-    margin-top: 0;
-}
-
-.agb-scroll-box p {
-    margin: 0 0 8px 0;
-}
-
-.agb-scroll-box ul {
-    margin: 4px 0 8px 0;
-    padding-left: 20px;
-}
-
-.agb-scroll-box ul li {
-    margin-bottom: 4px;
-}
-
-.agb-modal-footer {
-    padding: 16px 24px 20px;
-}
+.agb-modal-header { padding: 28px 28px 16px; }
+.agb-modal-header h2 { margin: 12px 0 4px; font-size: 22px; }
+.agb-modal-header p { margin: 0; font-size: 13px; color: var(--text-secondary); }
+.willkommen-marke { display: inline-grid; place-items: center; width: 36px; height: 36px; border-radius: 8px; background: #111; color: #3fc1cb; font-size: 18px; }
+.agb-scroll-box { max-height: 42vh; overflow-y: auto; padding: 0 28px 16px; font-size: 13px; line-height: 1.65; color: var(--text-secondary); }
+.agb-scroll-box h3 { color: var(--text-primary); font-size: 14px; font-weight: 600; margin: 16px 0 6px; padding-top: 14px; border-top: 1px solid var(--border); }
+.agb-scroll-box h3 .ti { margin-right: 6px; font-size: 17px; }
+.agb-scroll-box p { margin: 0 0 8px; }
+.agb-scroll-box ul { margin: 4px 0 8px; padding-left: 20px; }
+.agb-scroll-box li { margin-bottom: 4px; }
+.willkommen-datenschutz { margin-top: 16px; border-block: 1px solid var(--border); }
+.willkommen-datenschutz summary { padding: 12px 0; cursor: pointer; color: var(--text-primary); font-weight: 600; }
+.agb-modal-footer { padding: 16px 28px 20px; border-top: 1px solid var(--border); }
+.agb-modal-footer .willkommen-start { width: 100%; justify-content: center; margin-top: 16px; min-height: 44px; background: #007782; color: #fff; border: 1px solid #00646d; }
+.agb-modal-footer .willkommen-start:hover { background: #00646d; }
+.agb-modal-footer .willkommen-start:disabled { opacity: .4; cursor: not-allowed; }
+.willkommen-ablehnen { display: block; margin: 8px auto 0; min-height: 32px; background: none; border: 0; color: var(--text-secondary); font: inherit; font-size: 13px; text-decoration: underline; cursor: pointer; }
+@media (max-width: 520px) { .agb-modal-header { padding: 16px 20px 8px; } .agb-scroll-box { max-height: 32vh; padding: 0 20px 12px; } .agb-modal-footer { padding: 12px 20px 14px; } }
 
 .agb-checkbox-label {
     display: flex;

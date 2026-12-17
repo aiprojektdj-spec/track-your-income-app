@@ -56,3 +56,5 @@ html{scroll-padding-top:104px}
 /* Markenfarbe: geteilte Raute (oben petrol) und Punkt */
 .nav-brand-icon{background:linear-gradient(#007782 50%,var(--text) 50%);-webkit-background-clip:text;background-clip:text;color:transparent}
 .nav-brand-text::after{content:'.';color:#007782}
+/* Offene Stellen in den Academy-Rechtstexten, vor dem Verkauf zu klaeren */
+.page-wrap .todo,.page-wrap .todo strong{background:#fff1a8;color:#111!important;outline:1px dashed #8a5a00}

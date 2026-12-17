@@ -1,6 +1,6 @@
 # Runbook: Livegang Supabase-Umzug (R9)
 
-**Stand 2026-12-12**, gegen `feat/r9-freigabe` (`acdd2f4`) und `stackr-prod` (nur lesend) geprüft.
+**Stand 2026-12-17** (Nachtrag unten), sonst 2026-12-12, gegen `feat/r9-freigabe` (`acdd2f4`) und `stackr-prod` (nur lesend) geprüft.
 Nichts davon ist live. Jeder Schritt an Prod, `master` oder Vercel braucht das OK des Users.
 
 **L** = Livegangstag, **S** = Stichtag alter Cloud-Sync = L + 6 Monate.
@@ -15,7 +15,7 @@ Nichts davon ist live. Jeder Schritt an Prod, `master` oder Vercel braucht das O
 | B4 | Stichtag `ALT_SYNC_STICHTAG`, Hinweis, Löschlauf | gebaut, Umzugs-Pfad probegelaufen |
 | B5 | Lesen + Export 30 Tage nach Kündigung | gebaut, s. „Grenzen“ |
 | B6 | R7 gemergt | erledigt |
-| B7 | R8 Rechtstexte + Anwalt | **offen** (Anfrage per Outlook läuft) |
+| B7 | R8 Rechtstexte + Anwalt | Freigabe liegt laut User seit 2026-12-16 vor; R8 noch einmischen (E) |
 
 Grenzen B5: Export-Knopf nur auf dem Kaufbildschirm, nur eigene Firmen. Zugriff erst, wenn der
 Tageslauf den Nutzer in `loeschplan` eingetragen hat (bis zu 24 h). Das Änderungsprotokoll ist seit `e136734` im Export. Nicht im Browser getestet.
@@ -24,7 +24,7 @@ Tageslauf den Nutzer in `loeschplan` eingetragen hat (bis zu 24 h). Das Änderun
 
 ### A. Vorher
 
-- [ ] Anwalt-Freigabe schriftlich (User)
+- [x] Anwalt-Freigabe (laut User 2026-12-16; schriftlich ablegen)
 - [x] Whop-DPA liegt vor
 - [x] Probelauf Alt-Sync-Löschung 2026-12-12: 6/6 über den Endpunkt, alle Migrationen liefen auf einem
       frischen Branch durch (danach gelöscht). Vercel Blob war Attrappe, Stichtag-Pfad nicht geprüft.
@@ -64,7 +64,7 @@ Nach jeder Änderung neu deployen. Vorhandene Werte zuerst im Dashboard prüfen.
 - [ ] Vorhanden: `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `WHOP_SESSION_KEY`, `WHOP_API_KEY`,
       `CRON_SECRET`, `ALERT_WEBHOOK_URL`, `BLOB_READ_WRITE_TOKEN` (als Secret; Rotation prüfen)
 - [ ] `STORAGE_BACKEND=supabase`, `STORAGE_MIRROR=redis`
-- [ ] Make-Szenario verarbeitet Event `loeschung-vorwarnung` (vor den beiden Schaltern unten)
+- [x] Make-Szenario verarbeitet Event `loeschung-vorwarnung` (2026-12-17 gelesen: Route „Kuendigung“, Gmail an `email`, Betreff `mail_betreff`, Text `mail_text`; echter Versand noch ungetestet; Gmail-Verbindung bis 2027-04-24 neu autorisieren)
 - [ ] `ALT_SYNC_LOESCHUNG=aktiv`
 - [ ] Am Tag L: `SERVER_UMZUG_FREIGABE=1`, `ALT_SYNC_STICHTAG=<S, JJJJ-MM-TT>`,
       `SYNC_LOESCHUNG=aktiv`
@@ -74,8 +74,8 @@ Vorwarnmail je Nutzer über Make; gelöscht wird frühestens 28 Tage nach dem Ve
 
 ### D. Kundenmails (User)
 
-- [ ] Ankündigung (Mail 4, `plan/whop-mails-entwuerfe.md`) als Entwurf in Whop
-- [ ] Vorwarnung (Mail 5) als Entwurf; Überschneidung mit der automatischen Make-Mail prüfen
+- [x] Ankündigung (Mail 4) als Gmail-Entwurf in aiprojektdj@ (Whop hat keinen Broadcast); ohne Empfänger, `[STICHTAG]` einsetzen, BCC erst am Tag L. Korrigierter Text: `docs/mail-umzug-stackr-cloud-entwurf-2026-12-17.md` (Satz zur Export-Sperre gestrichen, nicht gebaut)
+- [x] Mail 5 entfällt: die automatische Vorwarnung aus dem Code ersetzt sie
 
 ### E. Tag L: Rechtstexte, Landing, Code (erst mit Anwalt-Freigabe)
 
@@ -106,3 +106,14 @@ Abbruch: 2, 3 oder 4 rot → Freigabe aus, nicht unter Zeitdruck nachbessern.
 
 Löschschalter im Zweifel zuerst entfernen (`ALT_SYNC_LOESCHUNG`, `SYNC_LOESCHUNG`): dann läuft nur
 der Probelauf. Gelöschtes kommt nur aus dem Backup zurück.
+
+## Nachtrag 2026-12-17
+
+- Testumzug auf Produktion gelaufen (Firma „Umzugstest R9“, bleibt in Prod): Prüfsumme gleich, Kette intakt,
+  „Server führt“ an. Prüfpunkt 2 teilweise erfüllt; Zweitgerät (3), 409 (4) und Offline (5) offen.
+- Fund und Fix: Firmenname fehlte beim Umzug (`Companies` statt `CompanyManager`), PR 126 gemergt.
+- Vercel Production: `STORAGE_BACKEND`, `BLOB_BACKEND` und alle Schalter fehlen noch; `BLOB_READ_WRITE_TOKEN`
+  ist nicht „Sensitive“ (Rotation durch den User).
+- Supabase: Backups täglich (zuletzt 2026-12-14 01:47 UTC), Security-Advisors ohne neue Warnung;
+  Wartungsfenster 2026-12-15 15:15 bis 16:15 (Zeitzone unklar). Neue Supabase-Terms/DPA gelten ab 2027-01-01.
+- Browser-Test (12 Punkte) weiter nicht gelaufen.

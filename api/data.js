@@ -5,6 +5,7 @@
 // 20261028000001_server_umzug.sql (RLS-Weg E-A: jede Funktion setzt stackr.user = Whop-ID).
 // Der Browser spricht nie direkt mit Supabase.
 //
+// Ohne Pro-Abo: pull/changes bleiben lesend offen, solange der Nutzer im loeschplan steht.
 // POST mit Whop-Bearer-Token (Pro, s. api/_auth.js), Body { action, company, … }:
 //   pull           ohne company: { firmen } (firmen_lesen)
 //                  mit company:  aenderungen_seit ab seq (Default 0 = Vollabzug), blätternd
@@ -23,6 +24,10 @@
 //   pruefsumme     { company } → { pruefsumme, records, settings } (Abgleich, täglich)
 //   status         { company } → { firma, rolle, seq, umgezogen_am, server_fuehrt }
 //   modus          { company, server_fuehrt } → { server_fuehrt } (R6, nur Owner)
+//   nummer         { company, typ: rechnung|angebot|gutschrift|stornorechnung } → { nummer }
+//                  (R7, N1 a: Server zieht die Rechnungsnummer vor dem Speichern, nur Owner)
+//                  { company, typ: eigenbeleg, anzahl 1–500 } → { nummern: [...] } (R7 Eigenbelege,
+//                  E1/E2: Formular 1, CSV-Import n Nummern in einem Aufruf)
 //
 // Body: JSON, oder gzip-komprimiertes JSON als application/octet-stream (der Browser
 // komprimiert große Anfragen, damit Anhänge über 3,5 MB noch unter Vercels 4,5-MB-Grenze
@@ -30,8 +35,11 @@
 //
 // Grenzen: Vercel nimmt höchstens 4,5 MB Body — der Browser schickt in Stücken (MAX_OPS,
 // MAX_AUDIT); was darüber liegt, lehnt Vercel selbst mit 413 ab. Spalten für Regeln (datum,
-// quelle, gesperrt_grund) bestimmt dieser Endpunkt über js/server-abbild.js, nicht der Browser;
-// Nummernkreis (p_kreis) und nummer bleiben bis R7 leer.
+// quelle, gesperrt_grund) bestimmt dieser Endpunkt über js/server-abbild.js, nicht der Browser.
+// nummer (R7): bei rech_dokumente die Dokumentnummer aus dem Inhalt; vergeben wird sie vorher
+// über action 'nummer' (supabase/migrations/20261201000001_r7_rechnungen.sql). Bei eb_belege ist
+// die Belegnummer die id (20261201000002_r7_eigenbelege.sql). p_kreis bleibt
+// leer. Antwort 'gesperrt' trägt den Server-Stand (data, version), den der Browser übernimmt.
 //
 // Env: SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY (api/_db.js), Whop/Owner wie api/sync.js.
 // =============================================================================
@@ -51,7 +59,10 @@ var MAX_AUDIT   = 2000;                    // Einträge je migrate_commit
 var PARALLEL    = 4;                       // gleichzeitige RPCs je Request (DB serialisiert je Firma)
 var RATE_MAX    = 120;                     // je Nutzer und Minute — der Umzug schickt viele Stücke
 var IP_RATE_MAX = 120;                     // je IP und Minute, vor Whop
+var STB_EINLOESEN_MAX     = 10;            // Einlöse-Versuche je Nutzer bzw. IP …
+var STB_EINLOESEN_FENSTER = 600;           // … in 10 Minuten
 var MAX_ENTPACKT = 64 * 1024 * 1024;       // gzip-Body entpackt (Schutz gegen gzip-Bomben)
+var PRAEFIX     = { rechnung: 'RE', angebot: 'AN', gutschrift: 'GU', stornorechnung: 'SR' };   // wie Store
 
 function sha256(s) { return crypto.createHash('sha256').update(s, 'utf8').digest('hex'); }
 
@@ -61,6 +72,16 @@ function rpcFehler(res, e, wo) {
     if (m && m[1] === '403') return res.status(403).json({ error: 'kein_zugriff' });
     _log.logError('data', wo, e);
     return res.status(502).json({ error: 'db_fehler' });
+}
+
+// Vercel nimmt auch als Antwort nur 4,5 MB. Ein einzelner Datensatz mit grossem Anhang kam
+// gzip-komprimiert herein (s. Kopf) und geht deshalb auch so wieder hinaus.
+function antworte(req, res, obj) {
+    var s = JSON.stringify(obj);
+    if (s.length <= 3.5 * 1024 * 1024 || !/\bgzip\b/.test(req.headers['accept-encoding'] || '')) return res.status(200).json(obj);
+    res.setHeader('Content-Encoding', 'gzip');
+    res.setHeader('Content-Type', 'application/json; charset=utf-8');
+    return res.status(200).send(zlib.gzipSync(s));
 }
 
 // Kleine Warteschlange: höchstens n Aufrufe gleichzeitig, Ergebnisse in Eingangsreihenfolge.
@@ -80,7 +101,7 @@ function pruefeOp(op) {
         if (!op.geloescht && (!op.data || typeof op.data !== 'object')) return 'data';
     } else if (op.t === 's') {
         if (!Abbild.KEY_RE.test(String(op.key || ''))) return 'key';
-        if (op.data === null || op.data === undefined) return 'data';
+        if (!op.geloescht && (op.data === null || op.data === undefined)) return 'data';
     } else return 't';
     if (op.version != null && !(Number.isInteger(op.version) && op.version > 0)) return 'version';
     return null;
@@ -88,6 +109,13 @@ function pruefeOp(op) {
 
 async function schreibeOp(userId, company, op, umzug) {
     if (op.t === 's') {
+        if (op.geloescht) {
+            var rl = await db.rpc('einstellung_loeschen', {
+                p_user: userId, p_company: company, p_key: op.key,
+                p_version: umzug ? null : (op.version || null)
+            });
+            return Object.assign({ t: 's', key: op.key }, rl);
+        }
         var rs = await db.rpc('einstellung_schreiben', {
             p_user: userId, p_company: company, p_key: op.key, p_data: op.data,
             p_version: umzug ? null : (op.version || null)
@@ -105,14 +133,55 @@ async function schreibeOp(userId, company, op, umzug) {
         if (!version) version = alt.version;
     }
     var sp = Abbild.spalten(data);
+    var nr = op.art === 'rech_dokumente' ? data.nummer : op.art === 'eb_belege' ? data.id : null;
+    var nummer = (typeof nr === 'string' && nr) ? nr.slice(0, 100) : null;
     var r = await db.rpc('datensatz_schreiben', {
         p_user: userId, p_company: company, p_art: op.art, p_id: op.id, p_data: data,
-        p_version: version, p_datum: sp.datum, p_nummer: null, p_quelle: sp.quelle,
+        p_version: version, p_datum: sp.datum, p_nummer: nummer, p_quelle: sp.quelle,
         p_gesperrt_grund: sp.gesperrt_grund, p_geloescht: !!op.geloescht, p_kreis: null
     });
     if (umzug && r.status === 'konflikt' && Abbild.kanonisch(r.data) === Abbild.kanonisch(data))
         r = { status: 'vorhanden', version: r.version };
+    // Gesperrt: Server-Stand mitgeben, damit der Browser ihn übernehmen kann (Server führt)
+    if (r.status === 'gesperrt') {
+        var stand = await db.rpc('datensatz_lesen', { p_user: userId, p_company: company, p_art: op.art, p_id: op.id });
+        if (stand) r = Object.assign({}, r, { data: stand.data, version: stand.version, geloescht: !!stand.geloescht });
+    }
     return Object.assign({ t: 'r', art: op.art, id: op.id }, r);
+}
+
+// R7: Reihenfolge, in der die Verkaufs-Trigger richtig prüfen: erst alles Übrige und was Verkäufe
+// freigibt (Löschen, Storno), dann Retouren zu vorhandenen Verkäufen, dann Verkäufe, dann Retouren
+// zu Verkäufen aus demselben Paket. Ergebnisse in Eingangsreihenfolge.
+// Kette im selben Paket (Verkauf → Retoure → Wiederverkauf desselben Artikels): diese Retouren und
+// alle Verkäufe ihrer Artikel laufen zuletzt einzeln, nach Anlagezeit — sonst prüft der Trigger den
+// Wiederverkauf vor der Retoure, die den Artikel freigibt.
+async function schreibeGeordnet(userId, company, ops, umzug) {
+    var verkaeufe = {}, kettenArtikel = {};
+    function aktiv(op) { return !op.geloescht && !!op.data && !op.data.storniert && !op.data.gegengebucht && !op.data._gegenbuchungZu; }
+    function artikel(d) { return (d.purchaseIds || []).concat(d.purchaseId ? [d.purchaseId] : []); }
+    function istVerkauf(op) { return op.t === 'r' && op.art === 'sales' && aktiv(op); }
+    function istKettenRetoure(op) { return op.t === 'r' && op.art === 'retouren' && op.data && verkaeufe[op.data.saleId]; }
+    ops.forEach(function (op) { if (istVerkauf(op)) verkaeufe[op.id] = op; });
+    ops.forEach(function (op) { if (istKettenRetoure(op)) artikel(verkaeufe[op.data.saleId].data).forEach(function (p) { kettenArtikel[p] = true; }); });
+    var stufen = [[], [], [], []], out = new Array(ops.length);
+    ops.forEach(function (op, i) {
+        var s = 0;
+        if (istVerkauf(op)) s = artikel(op.data).some(function (p) { return kettenArtikel[p]; }) ? 3 : 2;
+        else if (op.t === 'r' && op.art === 'retouren') s = istKettenRetoure(op) ? 3 : 1;
+        stufen[s].push(i);
+    });
+    // Kette: nach createdAt (bei Gleichstand Verkauf vor Retoure), wenn alle eins haben (Store setzt
+    // es immer); sonst wie bisher erst Verkäufe, dann Retouren.
+    var mitZeit = stufen[3].every(function (i) { return ops[i].data.createdAt; });
+    stufen[3].sort(function (a, b) {
+        var z = mitZeit ? String(ops[a].data.createdAt).localeCompare(String(ops[b].data.createdAt)) : 0;
+        return z || ((ops[a].art === 'retouren') - (ops[b].art === 'retouren')) || a - b;
+    });
+    for (var n = 0; n < stufen.length; n++) {
+        await jeweils(stufen[n], n === 3 ? 1 : PARALLEL, async function (i) { out[i] = await schreibeOp(userId, company, ops[i], umzug); });
+    }
+    return out;
 }
 
 // Alle Zeilen der Firma vom Server (blätternd) → Prüfsumme wie im Browser.
@@ -122,7 +191,7 @@ async function serverPruefsumme(userId, company) {
         var s = await db.rpc('aenderungen_seit', { p_user: userId, p_company: company, p_seq: seq, p_limit: 1000 });
         (s.rows || []).forEach(function (z) {
             if (z.t === 'r') records.push({ art: z.art, id: z.id, data: z.data, geloescht: z.geloescht });
-            else settings.push({ key: z.key, data: z.data });
+            else settings.push({ key: z.key, data: z.data, geloescht: !!z.geloescht });
         });
         if (!s.mehr || ++runde > 10000) break;
         seq = s.bis;
@@ -130,7 +199,7 @@ async function serverPruefsumme(userId, company) {
     return {
         pruefsumme: sha256(Abbild.pruefzeilen(records, settings)),
         records: records.filter(function (r) { return !r.geloescht; }).length,
-        settings: settings.filter(function (s) { return !Abbild.istOrd(s.key); }).length
+        settings: settings.filter(function (s) { return !s.geloescht && !Abbild.istOrd(s.key); }).length
     };
 }
 
@@ -164,6 +233,15 @@ module.exports = async function handler(req, res) {
         return res.status(503).json({ error: 'data_not_configured' });
     }
 
+    // R9: Freigabe des Umzugs kommt vom Server (ENV, zugleich der Rollback-Weg). Ohne Freigabe
+    // und ohne Testschalter (body.test) endet die Startabfrage hier, vor Auth und Datenbank —
+    // aber nur, solange die ENV nie gesetzt wurde. Rücknahme heißt '0', nicht löschen: dann muss
+    // ein Zweitgerät weiter erfahren, dass die Firma schon umgezogen ist.
+    var freigabe = process.env.SERVER_UMZUG_FREIGABE === '1';
+    var kopf = req.body && typeof req.body === 'object' && !Buffer.isBuffer(req.body) ? req.body : null;
+    if (!process.env.SERVER_UMZUG_FREIGABE && kopf && kopf.action === 'status' && kopf.umzug === true && !kopf.test)
+        return res.status(200).json({ freigabe: false });
+
     var rateOk = !store.configProblem();
     if (rateOk) {
         try {
@@ -174,7 +252,6 @@ module.exports = async function handler(req, res) {
 
     var a = await auth.pruefe(req);
     if (!a.ok) return res.status(a.status).json({ error: a.error });
-    if (!a.pro) return res.status(403).json({ error: 'pro_required' });
     var userId = a.userId;
 
     if (rateOk) {
@@ -191,18 +268,54 @@ module.exports = async function handler(req, res) {
     body = body || {};
     var action = body.action;
     var company = String(body.company || '');
-    if (!(action === 'pull' && !body.company) && !COMPANY_RE.test(company))
+    var ohneCompany = (action === 'pull' && !body.company) || action === 'stb_einloesen';
+    if (!ohneCompany && !COMPANY_RE.test(company))
         return res.status(400).json({ error: 'bad_company' });
+
+    // StB-Zugang bleibt kostenlos (02-ENTSCHEIDUNGEN.md): stb_einloesen und lesendes
+    // pull/changes/audit/status fuer Rolle stb_lesen brauchen kein Pro-Abo.
+    var stbFirmen = null;
+    // Gekuendigt, aber in der Loeschfrist (loeschplan, Entscheidung 2026-12-02): nur pull/changes/audit.
+    var inFrist = false;
+    if (!a.pro && (action === 'pull' || action === 'changes' || action === 'audit')) {
+        try { inFrist = (await db.rpc('sync_loeschplan_eintrag', { p_user: userId })) === true; }
+        catch (e) { return rpcFehler(res, e, 'LOESCHPLAN'); }
+    }
+    if (!a.pro && !inFrist) {
+        var stbLesen = action === 'stb_einloesen';
+        if (!stbLesen && action === 'pull' && !body.company) {
+            try {
+                var fList = (await db.rpc('firmen_lesen', { p_user: userId })) || [];
+                if (fList.some(function (x) { return x.rolle === 'stb_lesen'; })) {
+                    stbFirmen = fList.filter(function (x) { return x.rolle === 'stb_lesen'; });
+                    stbLesen = true;
+                }
+            } catch (e) { return rpcFehler(res, e, 'FIRMEN_LESEN'); }
+        } else if (!stbLesen && (action === 'pull' || action === 'changes' || action === 'audit' || action === 'status')) {
+            try {
+                var rolle = await db.rpc('firma_rolle', { p_user: userId, p_company: company });
+                if (rolle === 'stb_lesen') stbLesen = true;
+            } catch (e) { return rpcFehler(res, e, 'FIRMA_ROLLE'); }
+        }
+        if (!stbLesen) return res.status(403).json({ error: 'pro_required' });
+    }
 
     try {
         if (action === 'pull' || action === 'changes') {
             if (action === 'pull' && !body.company) {
-                return res.status(200).json({ firmen: await db.rpc('firmen_lesen', { p_user: userId }) });
+                return res.status(200).json({ firmen: stbFirmen || await db.rpc('firmen_lesen', { p_user: userId }) });
             }
             var seq = body.seq == null ? (action === 'pull' ? 0 : NaN) : Number(body.seq);
             if (!Number.isInteger(seq) || seq < 0) return res.status(400).json({ error: 'bad_seq' });
             var lim = Math.min(Math.max(parseInt(body.limit, 10) || 500, 1), 1000);
-            return res.status(200).json(await db.rpc('aenderungen_seit', { p_user: userId, p_company: company, p_seq: seq, p_limit: lim }));
+            return antworte(req, res, await db.rpc('aenderungen_seit', { p_user: userId, p_company: company, p_seq: seq, p_limit: lim }));
+        }
+
+        if (action === 'audit') {
+            var aseq = body.seq == null ? 0 : Number(body.seq);
+            if (!Number.isInteger(aseq) || aseq < 0) return res.status(400).json({ error: 'bad_seq' });
+            var alim = Math.min(Math.max(parseInt(body.limit, 10) || 500, 1), 1000);
+            return antworte(req, res, await db.rpc('audit_lesen', { p_user: userId, p_company: company, p_seq: aseq, p_limit: alim }));
         }
 
         if (action === 'push' || action === 'migrate') {
@@ -214,7 +327,7 @@ module.exports = async function handler(req, res) {
                 if (f) return res.status(400).json({ error: 'bad_op', index: i, feld: f });
             }
             var umzug = action === 'migrate';
-            var results = await jeweils(ops, PARALLEL, function (op) { return schreibeOp(userId, company, op, umzug); });
+            var results = await schreibeGeordnet(userId, company, ops, umzug);
             var konflikt = results.some(function (r) { return r.status === 'konflikt'; });
             return res.status(konflikt ? 409 : 200).json({ results: results });
         }
@@ -230,17 +343,32 @@ module.exports = async function handler(req, res) {
         if (action === 'status') {
             var firmen = await db.rpc('firmen_lesen', { p_user: userId }) || [];
             var fa = firmen.filter(function (x) { return x.id === company; })[0];
-            if (!fa) return res.status(200).json({ firma: false });
+            var stichtag = process.env.ALT_SYNC_STICHTAG || null; // Hinweis im Umzugsdialog, loescht nichts
+            if (!fa) return res.status(200).json({ firma: false, freigabe: freigabe, stichtag: stichtag });
             var st = fa.rolle === 'owner'
                 ? await db.rpc('umzug_stand', { p_user: userId, p_company: company, p_mit_audit: false }) : {};
             var mo = await db.rpc('firma_modus', { p_user: userId, p_company: company, p_server_fuehrt: null });
             return res.status(200).json({ firma: true, rolle: fa.rolle, seq: fa.seq, umgezogen_am: (st && st.umgezogen_am) || null,
-                                          server_fuehrt: !!(mo && mo.server_fuehrt) });
+                                          server_fuehrt: !!(mo && mo.server_fuehrt), freigabe: freigabe, stichtag: stichtag });
         }
 
         if (action === 'modus') {
             if (typeof body.server_fuehrt !== 'boolean') return res.status(400).json({ error: 'bad_modus' });
             return res.status(200).json(await db.rpc('firma_modus', { p_user: userId, p_company: company, p_server_fuehrt: body.server_fuehrt }));
+        }
+
+        if (action === 'nummer' && body.typ === 'eigenbeleg') {
+            var anzahl = body.anzahl === undefined ? 1 : body.anzahl;
+            if (!Number.isInteger(anzahl) || anzahl < 1 || anzahl > 500) return res.status(400).json({ error: 'bad_anzahl' });
+            return res.status(200).json(await db.rpc('eb_nummern_vergeben', { p_user: userId, p_company: company, p_anzahl: anzahl }));
+        }
+        if (action === 'nummer' && body.typ === 'retoure') {
+            return res.status(200).json(await db.rpc('retoure_nummer_vergeben', { p_user: userId, p_company: company }));
+        }
+        if (action === 'nummer') {
+            var praefix = PRAEFIX[body.typ];
+            if (!praefix) return res.status(400).json({ error: 'bad_typ' });
+            return res.status(200).json(await db.rpc('nummer_vergeben', { p_user: userId, p_company: company, p_praefix: praefix }));
         }
 
         if (action === 'pruefsumme') {
@@ -276,6 +404,51 @@ module.exports = async function handler(req, res) {
                 Object.assign(out, { status: ab && ab.status, server: srv, kette: kette, protokoll: text });
             }
             return res.status(200).json(out);
+        }
+
+        if (action === 'stb_einladen') {
+            var code = 'STB-' + crypto.randomBytes(8).toString('hex').toUpperCase();
+            var ttl  = Math.min(Math.max(parseInt(body.ttl_stunden, 10) || 72, 1), 168);
+            var ein  = await db.rpc('stb_einladung_erstellen', {
+                p_user: userId, p_company: company, p_code_hash: sha256(code), p_ttl_stunden: ttl
+            });
+            return res.status(200).json(Object.assign({ code: code }, ein));
+        }
+
+        if (action === 'stb_einloesen') {
+            var rohCode = String(body.code || '').trim().toUpperCase();
+            if (!/^STB-[0-9A-F]{16}$/.test(rohCode)) return res.status(400).json({ error: 'bad_code' });
+            // Eigener enger Deckel gegen Code-Raten, je Nutzer und je IP (best-effort wie oben).
+            if (rateOk) {
+                try {
+                    if (await store.rateHit('data:stb_einloesen:' + userId, STB_EINLOESEN_FENSTER) > STB_EINLOESEN_MAX
+                        || await store.rateHit('data:stb_einloesen_ip:' + ip, STB_EINLOESEN_FENSTER) > STB_EINLOESEN_MAX)
+                        return res.status(429).json({ error: 'rate_limited' });
+                } catch (e) { await alertOps('data', 'stb-einloesen-rate-limit-open', e && e.message); }
+            }
+            return res.status(200).json(await db.rpc('stb_einladung_einloesen', {
+                p_user: userId, p_code_hash: sha256(rohCode)
+            }));
+        }
+
+        if (action === 'stb_liste') {
+            return res.status(200).json(await db.rpc('stb_mitglieder_lesen', { p_user: userId, p_company: company }));
+        }
+
+        if (action === 'stb_einladungen_widerrufen') {
+            return res.status(200).json(await db.rpc('stb_einladungen_widerrufen', { p_user: userId, p_company: company }));
+        }
+
+        if (action === 'stb_widerrufen') {
+            var stbUser = String(body.stb_user || '').trim();
+            if (!stbUser || stbUser.length > 100) return res.status(400).json({ error: 'bad_stb_user' });
+            var weg = await db.rpc('stb_zugang_widerrufen', {
+                p_user: userId, p_company: company, p_stb_user: stbUser
+            });
+            // Auch eine alte E2E-Freigabe (api/sync.js grant) beenden, sonst signiert
+            // api/blob-upload.js diesem StB weiter Anhaenge. Gilt je Konto, nicht je Firma.
+            await store.revokeGrant(userId, stbUser);
+            return res.status(200).json(weg);
         }
     } catch (e) {
         return rpcFehler(res, e, 'RPC_' + String(action || '').toUpperCase());

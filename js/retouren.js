@@ -22,6 +22,10 @@ const Retouren = {
     _saleBrutto(sale) {
         return (parseFloat(sale.verkaufspreis) || 0) + (parseFloat(sale.versandkostenKaeufer) || 0);
     },
+    // Wie r7_verkauf_aktiv auf dem Server: eine Gegenbuchung setzt `gegengebucht`, nicht `storniert`
+    _verkaufAktiv(s) {
+        return !s.storniert && !s.gegengebucht && !s._gegenbuchungZu;
+    },
     _bisherErstattet(saleId) {
         return Store.getRetouren().filter(r => r.saleId === saleId)
             .reduce((s, r) => s + (parseFloat(r.erstattungBetrag) || 0), 0);
@@ -55,7 +59,9 @@ const Retouren = {
         if (e.saleId) {
             sale = Store.getSales(true).find(s => s.id === e.saleId);
             if (!sale) return { ok: false, fehler: 'Verkauf nicht gefunden' };
-            if (sale.storniert) return { ok: false, fehler: 'Der Verkauf ist storniert' };
+            if (!this._verkaufAktiv(sale)) return { ok: false, fehler: 'Der Verkauf ist storniert' };
+            const beleg = Store._belegSperre ? Store._belegSperre(sale.id) : '';
+            if (beleg) return { ok: false, fehler: beleg };
             const offen = this._saleBrutto(sale) - this._bisherErstattet(sale.id);
             if (erstattung > offen + 0.005) {
                 return { ok: false, fehler: 'Erstattung über dem noch nicht erstatteten Verkaufsbetrag (' + offen.toFixed(2).replace('.', ',') + ' €)' };
@@ -74,6 +80,7 @@ const Retouren = {
         };
         // Herkunft eines Imports (z. B. Shopify-Erstattungs-ID) — Doppelimport-Schutz in js/shopify-import.js
         if (e.quelle) r.quelle = e.quelle;
+        if (e.nummer) r.nummer = e.nummer;   // vom Server (R7)
         const gespeichert = Store.saveRetoure(r);
         if (!gespeichert) return { ok: false, fehler: 'Retoure nicht gespeichert' };
         try {
@@ -123,7 +130,7 @@ const Retouren = {
         // Sales), das Stornieren des Sale-Spiegels hätte also KEINE Wirkung auf die gemeldete USt.
         // Für Rechnungen ist eine Gutschrift (§17 UStG) der korrekte Weg, nicht eine Retoure.
         const recentSales = Store.getSales()
-            .filter(s => !s._invoiceId)
+            .filter(s => !s._invoiceId && this._verkaufAktiv(s))
             .sort((a, b) => (b.datum || '').localeCompare(a.datum || ''))
             .slice(0, 100);
         const salesOptions = recentSales.map(s => {
@@ -335,18 +342,18 @@ const Retouren = {
         const wareSel = document.getElementById('rt_ware');
         if (wareSel) wareSel.addEventListener('change', zeigeArtikel);
 
-        document.getElementById('retourenForm').addEventListener('submit', e => {
+        document.getElementById('retourenForm').addEventListener('submit', async e => {
             e.preventDefault();
             if (this._busy) return; // Doppelklick: kein zweiter Vorgang
             const saleId = (document.getElementById('rt_saleId') || {}).value || '';
             // Negative Beträge liefen früher ungeprüft durch und drehten in EÜR und UVA das Vorzeichen.
             const vkPreisRaw = parseFloat(document.getElementById('rt_vkPreis').value) || 0;
-            if (!Number.isFinite(vkPreisRaw) || vkPreisRaw < 0) { Utils.showToast('Ungültiger Verkaufspreis', 'error'); return; }
+            if (!Number.isFinite(vkPreisRaw) || vkPreisRaw < 0) { Utils.showToast('Ungültiger Verkaufspreis. Bitte 0 € oder einen positiven Betrag eingeben.', 'error'); return; }
             const artikelBoxen = document.querySelectorAll ? Array.from(document.querySelectorAll('.rt-artikel')) : [];
             this._busy = true;
             let res;
             try {
-                res = this.buche({
+                const eingabe = {
                     datum: Utils.getDateInputValue('rt_datum'),
                     saleId,
                     erstattungBetrag: parseFloat(document.getElementById('rt_erstattung').value) || 0,
@@ -356,7 +363,12 @@ const Retouren = {
                     marke: document.getElementById('rt_marke').value.trim(),
                     artikeltyp: document.getElementById('rt_artikeltyp').value.trim(),
                     notizen: document.getElementById('rt_notizen').value.trim()
-                });
+                };
+                // R7: „Server führt“ → Nummer vorab; ohne Antwort meldet ServerStore und nichts wird gespeichert
+                if (typeof ServerStore !== 'undefined' && ServerStore.vergibtNummer(Store._companyId)) {
+                    try { eingabe.nummer = await ServerStore.nummer(Store._companyId, 'retoure'); } catch (err) { return; }
+                }
+                res = this.buche(eingabe);
             } finally { this._busy = false; }
             if (!res.ok) { Utils.showToast(res.fehler, 'error'); return; }
             Utils.showToast('Retoure gespeichert' + (saleId ? ' · Erstattung gebucht' + (res.retoure.artikelIds.length ? ', Lager aktualisiert' : '') : ''), 'success');

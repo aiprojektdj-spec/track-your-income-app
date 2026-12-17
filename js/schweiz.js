@@ -335,7 +335,7 @@ const Schweiz = {
 
         // Bezahlte Rechnungen die noch nicht als Verkauf gesynct sind
         const syncedIds = new Set(Store.getSales(true).filter(s => s._invoiceId).map(s => s._invoiceId));
-        const unsyncedInv = (Store.getRechInvoices ? Store.getRechInvoices() : []).filter(inv => {
+        const unsyncedInv = (Store.getRechInvoices ? Store.getRechInvoices() : []).filter(i => !i.ausVerkaufIds).filter(inv => {
             if (inv.status !== 'bezahlt' || inv._storniert) return false;
             if (syncedIds.has(inv.id)) return false;
             return Utils.isInPeriod(inv.bezahltAm || inv.datum, start, end);
@@ -374,7 +374,7 @@ const Schweiz = {
             return s;
         }, 0);
 
-        const eigenbelegeRaw = (() => { try { const _ebCo = localStorage.getItem('oyi_active_company')||''; const _k = (_ebCo?_ebCo+'__':'')+'eigenbelege_belege'; return (typeof Store !== 'undefined' ? Store._syncReadRaw(_k) : JSON.parse(localStorage.getItem(_k)||'[]')) || []; } catch{return[];} })();
+        const eigenbelegeRaw = (() => { try { const _ebCo = localStorage.getItem('oyi_active_company')||''; const _k = (_ebCo?_ebCo+'__':'')+'eigenbelege_belege'; return (typeof Store !== 'undefined' ? Store._syncReadRaw(_k) : JSON.parse(localStorage.getItem(_k)||'[]')) || []; } catch{return[];} })().filter(b => EigenbelegStatus.zaehlt(b));
         const eigenbelegeAusgaben = eigenbelegeRaw
             .filter(b=>!b.storniert && b.belegDatum && Utils.isInPeriod(b.belegDatum, start, end))
             .reduce((s,b)=>s+(parseFloat(b.betragNetto)||parseFloat(b.betragBrutto)||0), 0);

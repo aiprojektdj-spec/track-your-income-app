@@ -106,29 +106,16 @@ function agbModal(file, fnAnchor) {
     return t.slice(i, j);
 }
 
-for (const [f, anchor] of [['js/app.js', 'showAgbModal() {'], ['rechnungen/js/app.js', 'function showAgbModal(']]) {
-    const t = read(f);
-    const modal = agbModal(f, anchor);
-    assert.ok(!/§ 1 Geltungsbereich/.test(modal), f + ': Paragraphenwerk entfernt');
-    assert.ok(!/§ 8 Schlussbestimmungen/.test(modal), f + ': Paragraphenwerk entfernt');
-    assert.ok(/agb\.html/.test(modal), f + ': verlinkt die AGB');
-    assert.ok(/datenschutz\.html/.test(modal), f + ': verlinkt die Datenschutzerklärung');
-    assert.ok(/Kurzfassung/.test(modal), f + ': als Kurzfassung gekennzeichnet');
-    assert.ok(!/Nutzungsbedingungen gelesen und akzeptiere/.test(modal),
-        f + ': Checkbox bezieht sich nicht mehr auf eine eigene Fassung');
-    // Sub-App liegt eine Ebene tiefer
-    if (f.startsWith('rechnungen/')) assert.ok(/\.\.\/agb\.html/.test(modal), f + ': relativer Pfad korrekt');
-}
-pass++; console.log('✓ beide Modale zeigen die AGB an, statt eine zweite Fassung zu sein');
-
-// Beide Modale müssen inhaltlich IDENTISCH sein — zwei abweichende Fassungen waren der Fund.
-// Verglichen wird ohne Whitespace und ohne die Pfad-Ebene (../agb.html in der Sub-App).
+// Seit dem gemeinsamen Willkommensfenster gibt es den Text nur noch einmal (js/app-willkommen.js).
 {
-    const norm = (s) => s.replace(/\.\.\//g, '').replace(/\s+/g, ' ').trim();
-    assert.strictEqual(norm(agbModal('js/app.js', 'showAgbModal() {')),
-                       norm(agbModal('rechnungen/js/app.js', 'function showAgbModal(')),
-                       'Haupt- und Sub-App zeigen denselben Text');
-    pass++; console.log('✓ Haupt- und Sub-App zeigen denselben Text');
+    const modal = agbModal('js/app-willkommen.js', 'show({');
+    assert.ok(!/§ 1 Geltungsbereich/.test(modal) && !/§ 8 Schlussbestimmungen/.test(modal), 'Paragraphenwerk entfernt');
+    assert.ok(/agb\.html/.test(modal) && /datenschutz\.html/.test(modal), 'verlinkt AGB und Datenschutzerklärung');
+    assert.ok(/Kurzfassung/.test(modal), 'als Kurzfassung gekennzeichnet');
+    assert.ok(/datenschutzText/.test(modal), 'enthält den Art.-13-Hinweis');
+    pass++; console.log('✓ Willkommensfenster zeigt die AGB an, statt eine zweite Fassung zu sein');
+    for (const f of ['js/app.js', 'rechnungen/js/app.js']) assert.ok(/Willkommen\.show\(/.test(read(f)), f + ': nutzt das gemeinsame Fenster');
+    pass++; console.log('✓ Haupt- und Sub-App zeigen dasselbe Fenster');
 }
 
 // Regression: der Art.-13-DSGVO-Hinweis ist ein EIGENES Modal und darf nicht mit dem
@@ -152,7 +139,7 @@ for (const f of ['js/app.js', 'rechnungen/js/app.js']) {
     assert.ok(!/localStorage\.(get|set)Item\('agb_accepted'/.test(read(f)),
         f + ': greift nicht mehr direkt auf agb_accepted zu');
     assert.ok(/Utils\.agbAccepted\(\)/.test(read(f)), f + ': nutzt Utils.agbAccepted()');
-    assert.ok(/Utils\.setAgbAccepted\(\)/.test(read(f)), f + ': nutzt Utils.setAgbAccepted()');
+    assert.ok(/Utils\.setAgbAccepted\(\)/.test(read('js/app-willkommen.js')), f + ': nutzt Utils.setAgbAccepted()');
 }
 pass++; console.log('✓ beide Einstiegspunkte gehen über Utils, kein Direktzugriff');
 

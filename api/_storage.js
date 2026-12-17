@@ -37,7 +37,7 @@ function vercelBlob()     { return require('@vercel/blob'); }
 function sbBase() { return (process.env.SUPABASE_URL || '').replace(/\/+$/, '') + '/storage/v1'; }
 function sbHeaders(extra) {
     var k = db.serviceKey();   // geprüft, siehe api/_db.js (Befund B3)
-    return Object.assign({ 'apikey': k, 'Authorization': 'Bearer ' + k }, extra || {});
+    return Object.assign(db.authHeaders(k), extra || {});
 }
 function encKey(key) { return key.split('/').map(encodeURIComponent).join('/'); }
 

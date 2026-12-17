@@ -108,7 +108,7 @@ const Statistiken = {
         // Nur als Umsatz-Summand nutzbar — Rechnungen haben keine Plattform/Marke/EK, fließen daher
         // nicht in die Plattform-/Marken-/Typ-Aufschlüsselungen ein (dokumentierte Limitation).
         const syncedInvoiceIds = new Set(Store.getSales(true).filter(s => s._invoiceId).map(s => s._invoiceId));
-        const unsyncedRevenue = (Store.getRechInvoices ? Store.getRechInvoices() : []).filter(inv => {
+        const unsyncedRevenue = (Store.getRechInvoices ? Store.getRechInvoices() : []).filter(i => !i.ausVerkaufIds).filter(inv => {
             if (inv.status !== 'bezahlt' || inv._storniert) return false;
             if (inv.typ !== 'rechnung' && inv.typ !== 'gutschrift') return false;
             if (syncedInvoiceIds.has(inv.id)) return false;
@@ -172,6 +172,13 @@ const Statistiken = {
         return { verkaeufe: Infinity, verguetung: Infinity };  // vor 2023 gab es keine Meldepflicht
     },
 
+    // PStTG-relevanter Umsatz eines Verkaufs: Artikelpreis + Käufer-Versand (Begründung s.
+    // _renderPlatformAnalyse). Einzige Quelle, auch für js/steuertermine.js — dort zählte bis
+    // 2026-11-28 nur der Artikelpreis (Entscheidung User 2026-11-28: mit Versand).
+    _pstTgUmsatz(s) {
+        return (parseFloat(s.verkaufspreis) || 0) + (parseFloat(s.versandkostenKaeufer) || 0);
+    },
+
     _renderPlatformAnalyse(sales, allPurchases) {
         const section = document.getElementById('platAnalyseSection');
         if (!section) return;
@@ -185,7 +192,7 @@ const Statistiken = {
             // zeigte "✓ OK", während die Plattform 2.030 € meldet. Entschieden vom Betreiber
             // (plan/funde-statistiken-2026-09-13.md); die Lesart "brutto, vor Gebühren" warnt im
             // Zweifel früher, nicht später.
-            platData[p].umsatz += (parseFloat(s.verkaufspreis) || 0) + (parseFloat(s.versandkostenKaeufer) || 0);
+            platData[p].umsatz += this._pstTgUmsatz(s);
             platData[p].count++;
             // Menge mitrechnen: einkaufspreis ist der Stückpreis, ein Verkauf nimmt den
             // ganzen Einkaufssatz mit (Store.saveSale setzt den Satz komplett auf 'verkauft',
@@ -444,8 +451,6 @@ const Statistiken = {
                 datasets: [{
                     label: 'Gewinn',
                     data: brandLabels.length ? brandData : [0],
-                    backgroundColor: brandData.map(v => v >= 0 ? 'rgba(16,185,129,0.7)' : 'rgba(239,68,68,0.7)'),
-                    borderWidth: 1
                 }]
             },
             options: { ...this._defaultOptions(true), plugins: { legend: { display: false } } }
@@ -477,9 +482,6 @@ const Statistiken = {
                 datasets: [{
                     label: 'Gewinn',
                     data: platLabels.length ? platLabels.map(p => platProfit[p]) : [0],
-                    backgroundColor: 'rgba(16,185,129,0.7)',
-                    borderColor: '#10b981',
-                    borderWidth: 1
                 }]
             },
             options: { ...this._defaultOptions(false), plugins: { legend: { display: false } } }
@@ -492,7 +494,12 @@ const Statistiken = {
             typeCounts[t] = (typeCounts[t] || 0) + 1;
         });
         const typeLabels = Object.keys(typeCounts).sort((a, b) => typeCounts[b] - typeCounts[a]);
-        const colors = ['#10b981', '#3b82f6', '#8b93f8', '#f5a623', '#ef5350', '#14b8a6', '#0891b2', '#f97316'];
+        // Sechs Diagrammfarben: ab dem siebten Typ zusammenfassen, sonst wiederholen sie sich
+        if (typeLabels.length > 6) {
+            const rest = typeLabels.splice(5).reduce((sum, t) => sum + typeCounts[t], 0);
+            typeCounts['Übrige'] = rest;
+            typeLabels.push('Übrige');
+        }
 
         this._createChart('chartTypes', {
             type: 'doughnut',
@@ -500,7 +507,6 @@ const Statistiken = {
                 labels: typeLabels.length ? typeLabels : ['Keine Daten'],
                 datasets: [{
                     data: typeLabels.length ? typeLabels.map(t => typeCounts[t]) : [1],
-                    backgroundColor: typeLabels.length ? typeLabels.map((_, i) => colors[i % colors.length]) : ['#2d2d44']
                 }]
             },
             options: {
@@ -545,8 +551,6 @@ const Statistiken = {
                 datasets: [{
                     label: 'Gewinn',
                     data: monthLabels2.length ? monthKeys.map(k => monthProfit[k]) : [0],
-                    backgroundColor: monthKeys.map(k => monthProfit[k] >= 0 ? 'rgba(16,185,129,0.7)' : 'rgba(239,68,68,0.7)'),
-                    borderWidth: 1
                 }]
             },
             options: { ...this._defaultOptions(false), plugins: { legend: { display: false } } }
@@ -582,15 +586,13 @@ const Statistiken = {
                 datasets: [
                     {
                         label: 'Durchschn. EK',
+                        farbe: 2,
                         data: avgBrands.length ? avgBrands.map(b => brandEK[b] / brandCount[b]) : [0],
-                        backgroundColor: 'rgba(239,68,68,0.7)',
-                        borderWidth: 1
                     },
                     {
                         label: 'Durchschn. VK',
+                        farbe: 1,
                         data: avgBrands.length ? avgBrands.map(b => brandVK[b] / brandCount[b]) : [0],
-                        backgroundColor: 'rgba(16,185,129,0.7)',
-                        borderWidth: 1
                     }
                 ]
             },
@@ -632,8 +634,6 @@ const Statistiken = {
                 datasets: [{
                     label: 'ROI %',
                     data: roiTypes.length ? roiData : [0],
-                    backgroundColor: roiData.map(v => v >= 0 ? 'rgba(59,130,246,0.7)' : 'rgba(239,68,68,0.7)'),
-                    borderWidth: 1
                 }]
             },
             options: {

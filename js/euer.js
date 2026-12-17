@@ -118,7 +118,7 @@ const Euer = {
 
         // Bezahlte Rechnungen die noch nicht als Verkauf gesynct sind
         const syncedInvoiceIds = new Set(Store.getSales(true).filter(s => s._invoiceId).map(s => s._invoiceId));
-        const unsyncedInvoices = (Store.getRechInvoices ? Store.getRechInvoices() : []).filter(inv => {
+        const unsyncedInvoices = (Store.getRechInvoices ? Store.getRechInvoices() : []).filter(i => !i.ausVerkaufIds).filter(inv => {
             if (inv.status !== 'bezahlt' || inv._storniert) return false;
             if (inv.typ !== 'rechnung' && inv.typ !== 'gutschrift') return false;
             if (syncedInvoiceIds.has(inv.id)) return false;
@@ -259,8 +259,11 @@ const Euer = {
         // Bei Jahresauswertung: voller Jahres-AfA-Betrag; bei Teilzeitraum: zeitanteilig
         const afaAnlagen = (typeof Store.getAfaAnlagen === 'function') ? Store.getAfaAnlagen().filter(a => !a.storniert) : [];
         const daysInYear = 365;
-        const periodStart = new Date(startDate);
-        const periodEnd   = new Date(endDate);
+        const parseL = (d) => (typeof Utils !== 'undefined' && Utils.parseLocalDate)
+            ? Utils.parseLocalDate(d)
+            : (() => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(d || '')); return m ? new Date(+m[1], +m[2] - 1, +m[3]) : new Date(d); })();
+        const periodStart = parseL(startDate);
+        const periodEnd   = parseL(endDate);
         const daysInPeriod = Math.max(1, Math.round((periodEnd - periodStart) / (1000 * 60 * 60 * 24)) + 1);
         const afaRatio = period === 'jahr' ? 1 : (daysInPeriod / daysInYear);
         const afaKosten = afaAnlagen.reduce((sum, a) => {
@@ -367,7 +370,7 @@ const Euer = {
 
         // Eigenbelege als Ausgaben (aus eigenbelege/index.html localStorage)
         // Felder: belegDatum (nicht datum), betragNetto (nicht betrag)
-        const eigenbelegeRaw = (() => { try { const _ebCo = localStorage.getItem('oyi_active_company')||''; const _k = (_ebCo?_ebCo+'__':'')+'eigenbelege_belege'; return (typeof Store !== 'undefined' ? Store._syncReadRaw(_k) : JSON.parse(localStorage.getItem(_k) || '[]')) || []; } catch { return []; } })();
+        const eigenbelegeRaw = (() => { try { const _ebCo = localStorage.getItem('oyi_active_company')||''; const _k = (_ebCo?_ebCo+'__':'')+'eigenbelege_belege'; return (typeof Store !== 'undefined' ? Store._syncReadRaw(_k) : JSON.parse(localStorage.getItem(_k) || '[]')) || []; } catch { return []; } })().filter(b => EigenbelegStatus.zaehlt(b));   // unbestaetigte CSV-Eigenbelege zaehlen erst nach "Bestaetigen"
         const eigenbelegeInPeriod = eigenbelegeRaw
             .filter(b => !b.storniert && b.belegDatum && Utils.isInPeriod(b.belegDatum, startDate, endDate));
         // Abgeflossen ist der Bruttobetrag (§11 Abs.2 EStG). Eine abziehbare Vorsteuer steckt darin
@@ -411,8 +414,9 @@ const Euer = {
         const abzugsfaehig = wareneinkauf + versandkosten + plattformgebuehren + fahrtkosten + materialEinkauf + sonstigeAusgaben + eigenbelegeAusgaben + afaKosten + anlagenRestbuchwert + vorsteuerManuell - nichtAbziehbar - privatAnteil;
 
         // ── Vorsteuer: tatsächlicher USt-Satz pro Einkauf (Fix: war pauschal /1.19) ──
-        // Purchases können jetzt ustSatz = 19 | 7 | 0 tragen.
-        // Fallback: 19% wenn kein ustSatz gespeichert (Altdaten-Kompatibilität).
+        // Purchases tragen ustSatz = 19 | 7 | 0 (EinkaufUst.satz). Ohne Satz: keine Vorsteuer,
+        // brutto bleibt Aufwand (Entscheidung User 2026-11-28; vorher 19 %-Fallback).
+        // Gerechnet in SteuerBerechnung.nettoPurchases.
         const vorsteuerTeile = (() => {
             // Einkäufe: nach tatsächlichem Satz gewichtet (gleiches Set wie bisher — periodPurchases
             // ist bereits ohne storniert, der zusätzliche Filter hier ist ein No-Op, aber bewusst
@@ -472,8 +476,11 @@ const Euer = {
             const mSales = Store.getSales().filter(s => !s.storniert && Utils.isInPeriod(s.datum, mS, mE));
             const mPurch = Store.getPurchases().filter(p => !p.storniert && Utils.isInPeriod(p.datum, mS, mE));
             const mExp   = Store.getExpenses().filter(e => Utils.isInPeriod(e.datum, mS, mE));
-            const ein = Math.round(mSales.reduce((s,x) => s+(parseFloat(x.verkaufspreis)||0)+(parseFloat(x.versandkostenKaeufer)||0), 0)*100)/100;
-            const aus = Math.round((mPurch.reduce((s,p) => s+(parseFloat(p.einkaufspreis)||0)*(parseInt(p.anzahl)||1), 0)+mExp.reduce((s,e) => s+(parseFloat(e.betrag)||0),0))*100)/100;
+            const r2 = (v) => (typeof RechnungSummen !== 'undefined' && RechnungSummen.r2)
+                ? RechnungSummen.r2(v)
+                : ((n) => (n < 0 ? -1 : 1) * Math.round(Math.abs(n) * 100 + 1e-7) / 100)(Number(v) || 0);
+            const ein = r2(mSales.reduce((s,x) => s+(parseFloat(x.verkaufspreis)||0)+(parseFloat(x.versandkostenKaeufer)||0), 0));
+            const aus = r2(mPurch.reduce((s,p) => s+(parseFloat(p.einkaufspreis)||0)*(parseInt(p.anzahl)||1), 0)+mExp.reduce((s,e) => s+(parseFloat(e.betrag)||0),0));
             return { ein, aus };
         });
 
@@ -1148,8 +1155,11 @@ const Euer = {
         if (typeof ApexCharts !== 'undefined') {
             const d = this._lastRenderData;
             const isDark = document.documentElement.getAttribute('data-theme') !== 'light';
-            const textMuted = isDark ? '#71717a' : '#9ca3af';
-            const borderColor = isDark ? '#27272a' : '#e4e4e7';
+            const css = getComputedStyle(document.documentElement);
+            const token = name => css.getPropertyValue(name).trim();
+            const textMuted = token('--muted');
+            const borderColor = token('--line');
+            const serien = [1, 2, 3, 4, 5, 6].map(n => token('--chart-' + n));
 
             // Monats-Balken
             const monthEl = document.getElementById('euerMonthChart');
@@ -1163,7 +1173,7 @@ const Euer = {
                     ],
                     xaxis: { categories: months, labels: { style: { fontSize: '10px', colors: textMuted } }, axisBorder: { show: false }, axisTicks: { show: false } },
                     yaxis: { labels: { formatter: v => v >= 1000 ? (v/1000).toLocaleString('de-DE',{maximumFractionDigits:1})+'k€' : v+'€', style: { fontSize: '10px', colors: textMuted } } },
-                    colors: ['#22c55e', '#ef4444'],
+                    colors: serien.slice(0, 2),
                     plotOptions: { bar: { borderRadius: 3, columnWidth: '65%', borderRadiusApplication: 'end' } },
                     dataLabels: { enabled: false },
                     grid: { borderColor, strokeDashArray: 3, padding: { left: 0, right: 0 } },
@@ -1177,13 +1187,16 @@ const Euer = {
             // Donut Ausgaben
             const donutEl = document.getElementById('euerDonutChart');
             if (donutEl && d.donutLabels && d.donutValues) {
+                // Sechs Diagrammfarben: Posten ohne Betrag weglassen, ab dem siebten zusammenfassen
+                const posten = d.donutLabels.map((l, i) => [l, d.donutValues[i]]).filter(p => p[1] > 0).sort((a, b) => b[1] - a[1]);
+                if (posten.length > 6) posten.push(['Übrige', posten.splice(5).reduce((sum, p) => sum + p[1], 0)]);
                 const total = d.donutValues.reduce((a,b) => a+b, 0);
                 if (total > 0) {
                     const donutChart = new ApexCharts(donutEl, {
                         chart: { type: 'donut', height: 200, background: 'transparent', fontFamily: 'inherit', animations: { enabled: true, speed: 500 } },
-                        series: d.donutValues,
-                        labels: d.donutLabels,
-                        colors: ['#ef5350','#f5a623','#3b82f6','#8b93f8','#ec4899','#10b981','#6b7280','#f97316'],
+                        series: posten.map(p => p[1]),
+                        labels: posten.map(p => p[0]),
+                        colors: serien,
                         dataLabels: { enabled: false },
                         plotOptions: { pie: { donut: { size: '68%', labels: { show: true, total: { show: true, label: 'Gesamt', color: textMuted, fontSize: '11px', formatter: () => total.toLocaleString('de-DE',{style:'currency',currency:'EUR'}) } } } } },
                         legend: { position: 'bottom', fontSize: '10px', labels: { colors: textMuted }, itemMargin: { horizontal: 5, vertical: 2 } },
@@ -1372,7 +1385,7 @@ const Euer = {
         const syncBtn = document.getElementById('euerSync');
         if (syncBtn) {
             syncBtn.addEventListener('click', () => {
-                const toSync = (Store.getRechInvoices ? Store.getRechInvoices() : []).filter(inv => {
+                const toSync = (Store.getRechInvoices ? Store.getRechInvoices() : []).filter(i => !i.ausVerkaufIds).filter(inv => {
                     if (inv.status !== 'bezahlt' || inv._storniert) return false;
                     if (inv.typ !== 'rechnung' && inv.typ !== 'gutschrift') return false;
                     const ids = new Set(Store.getSales(true).filter(s => s._invoiceId).map(s => s._invoiceId));

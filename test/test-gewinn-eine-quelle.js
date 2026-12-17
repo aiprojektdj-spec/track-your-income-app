@@ -117,6 +117,8 @@ global.SteuerBerechnung = {
 // Ausgaben  600 Ware + 40 Versand + 105 Gebuehr + 150 Fahrt + 90 Material
 //         + 200 Ausgabe + 120 Eigenbeleg + 800 AfA = 2105.
 // Gewinn = 950 - 2105 = -1155.
+// js/euer.js / js/datev.js filtern Eigenbelege ueber EigenbelegStatus (unbestaetigte zaehlen nicht); echtes Modul als Global
+global.EigenbelegStatus = require('./_lade-module').ladeModule(['js/eigenbeleg-status.js']).EigenbelegStatus;
 const euerSrc = fs.readFileSync(__dirname + '/../js/euer.js', 'utf8');
 const berechneBody = extractMethod(euerSrc, '_berechne(year, month, period) {', /\n    \},/);
 const _berechne = new Function('year', 'month', 'period', berechneBody);
@@ -315,6 +317,8 @@ block('render()', () => {
 // an dem die Warnung "Entnahmen uebersteigen den Gewinn" haengt.
 block('Dashboard', () => {
     const privSrc = fs.readFileSync(__dirname + '/../js/privatbuchungen.js', 'utf8');
+    const calcBody = extractMethod(privSrc, '_calcSummen(year) {', /\n    \},/);
+    const _calcSummen = new Function('year', calcBody);
     const renderBody = extractMethod(privSrc, 'render() {', /\n    \},/);
     const privRender = new Function(renderBody);
 
@@ -326,7 +330,7 @@ block('Dashboard', () => {
     global.Utils.formatCurrency = (v) => { gesehen.push(Number(v)); return Number(v).toFixed(2) + ' €'; };
     global.Utils.formatDate = (x) => x;
 
-    const html = privRender.call({ _selectedYear: 2026 });
+    const html = privRender.call({ _selectedYear: 2026, _calcSummen });
     check('privatbuchungen: render() liefert HTML', typeof html === 'string' && html.length > 500);
     check('privatbuchungen: zeigt den EUER-Gewinn (-1155)',
         gesehen.some(v => Math.abs(v - d.gewinn) < 0.01));
@@ -378,7 +382,7 @@ block('GbR-Modul', () => {
     const rfSrc = fs.readFileSync(__dirname + '/../js/rechtsform.js', 'utf8');
     const schwelleBody = extractMethod(rfSrc, 'ueberschreitetAO141Schwelle(year) {', /\n    \},/);
     const _schwelle = new Function('year', schwelleBody);
-    const self = { AO141_UMSATZ_GRENZE: 800000, AO141_GEWINN_GRENZE: 80000 };
+    const self = { _getAO141Grenzen: new Function('year', extractMethod(rfSrc, '_getAO141Grenzen(year) {', /\n    \},/)) };
 
     // Betrieb mit 85.000 EUR vor AfA & Co., davon 20.000 EUR AfA/Fahrt/Material/Eigenbelege.
     // Echter Gewinn 65.000 EUR — unter der Schwelle.

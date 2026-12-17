@@ -1,14 +1,16 @@
 var RechApp = (function() {
 
-    var currentPage = 'rech-dashboard';
+    var currentPage = 'dokumente';
     var currentParams = {};
 
     var pageMap = {
         'rech-dashboard':    RechDashboard,
-        'rechnung-neu':      Rechnung,
-        'angebot-neu':       Rechnung,
+        'beleg-neu':         RechFormularUi,   // neues Formular (Entwurf/Fertigstellen), ab Task 5b
+        'rechnung-neu':      RechFormularUi,
+        'angebot-neu':       RechFormularUi,
         'rechnung-edit':     Rechnung,
-        'dokumente':         Dokumente,
+        'dokumente':         RechListe,
+        'einstellungen':     RechEinstellungen,
         'erechnung-empfang': ERechnungImport,
         'kunden':            Kunden,
         'produkte':          Produkte,
@@ -21,18 +23,22 @@ var RechApp = (function() {
 
     // Embedded-Modus (in app.html eingebettet als Finanzen-Sub-Tab):
     // RechApp-Nav wird zweite Sub-Nav-Zeile (#rechSubnav) statt eigener Sidebar.
+    // Drei Reiter; alle anderen Seiten stehen versteckt in der Leiste, weil redesign-shell
+    // die aktive Unterseite dort abliest. "Neu" sitzt als ein Knopf in der Liste.
     var NAV_PAGES = [
-        { page:'rech-dashboard',    icon:'ti-layout-dashboard', label:'Dashboard' },
-        { page:'rechnung-neu',      icon:'ti-plus',             label:'Neue Rechnung' },
-        { page:'angebot-neu',       icon:'ti-file-text',        label:'Neues Angebot' },
-        { page:'dokumente',         icon:'ti-folder',           label:'Dokumente' },
-        { page:'erechnung-empfang', icon:'ti-file-download',    label:'E-Rechnung' },
+        { page:'dokumente',         icon:'ti-folder',           label:'Rechnungen' },
         { page:'kunden',            icon:'ti-users',            label:'Kunden' },
-        { page:'produkte',          icon:'ti-package',          label:'Produkte' },
-        { page:'mahnungen',         icon:'ti-alert-triangle',   label:'Mahnungen' },
-        { page:'wiederkehrend',     icon:'ti-repeat',           label:'Wiederkehrend' },
-        { page:'protokoll',         icon:'ti-notebook',         label:'Protokoll' },
-        { page:'unternehmensdaten', icon:'ti-building',         label:'Unternehmensdaten' },
+        { page:'einstellungen',     icon:'ti-settings',         label:'Einstellungen' },
+        { page:'rech-dashboard',    icon:'ti-layout-dashboard', label:'Dashboard',          versteckt:true },
+        { page:'rechnung-neu',      icon:'ti-plus',             label:'Neue Rechnung',      versteckt:true },
+        { page:'angebot-neu',       icon:'ti-file-text',        label:'Neues Angebot',      versteckt:true },
+        { page:'erechnung-empfang', icon:'ti-file-download',    label:'E-Rechnung',         versteckt:true },
+        { page:'produkte',          icon:'ti-package',          label:'Produkte',           versteckt:true },
+        { page:'mahnungen',         icon:'ti-alert-triangle',   label:'Mahnungen',          versteckt:true },
+        { page:'wiederkehrend',     icon:'ti-repeat',           label:'Wiederkehrend',      versteckt:true },
+        { page:'protokoll',         icon:'ti-notebook',         label:'Protokoll',          versteckt:true },
+        { page:'unternehmensdaten', icon:'ti-building',         label:'Unternehmensdaten',  versteckt:true },
+        { page:'testrechnung',      icon:'ti-flask',            label:'Testrechnung',       versteckt:true },
     ];
 
     function renderSubnav() {
@@ -44,7 +50,7 @@ var RechApp = (function() {
                 '<div class="module-subnav-tabs">' +
                 NAV_PAGES.map(function (p) {
                     return '<button class="msub-tab' + (p.page === currentPage ? ' active' : '') + '" type="button" ' +
-                        'data-rech-page="' + p.page + '" data-action="rech-navigate">' +
+                        'data-rech-page="' + p.page + '" data-action="rech-navigate"' + (p.versteckt ? ' hidden' : '') + '>' +
                         '<i class="ti ' + p.icon + '"></i><span>' + p.label + '</span></button>';
                 }).join('') +
                 '</div>' +
@@ -63,7 +69,7 @@ var RechApp = (function() {
             setTimeout(function () { Wiederkehrend.processDueRules(); }, 500);
         }
         renderSubnav();
-        navigate('rech-dashboard');
+        navigate('dokumente');
     }
 
     // ── Unsaved-Changes-Tracking (Muster aus js/app.js) ────────────────────────
@@ -124,6 +130,9 @@ var RechApp = (function() {
         // Erst NACH der Rueckfrage: bleibt der Nutzer auf der Seite, darf nichts aufgeraeumt werden.
         if (page !== currentPage) _runLeaveHook();
 
+        // Vom Formular zur Liste: alter Filterstand darf den neuen Beleg nicht verstecken
+        if (page === 'dokumente' && ['beleg-neu', 'rechnung-neu', 'angebot-neu', 'rechnung-edit'].indexOf(currentPage) !== -1) RechListe.zuruecksetzen();
+
         currentPage = page;
         currentParams = params;
 
@@ -137,6 +146,8 @@ var RechApp = (function() {
         var renderParams = Object.assign({}, params);
         if (page === 'rechnung-neu') {
             renderParams.typ = 'rechnung';
+        } else if (page === 'beleg-neu') {
+            renderParams.typ = renderParams.typ || 'rechnung';
         } else if (page === 'angebot-neu') {
             renderParams.typ = 'angebot';
         }
@@ -181,13 +192,24 @@ var RechApp = (function() {
         window.scrollTo(0, 0);
     }
 
+    var _modalTrigger = null;
+
+    function _modalFocusables(modal) {
+        return Array.prototype.slice.call(
+            modal.querySelectorAll('button:not(:disabled), input:not([type="hidden"]):not(:disabled), select:not(:disabled), textarea:not(:disabled), [href], [tabindex]:not([tabindex="-1"])')
+        ).filter(function(el) { return el.offsetParent !== null || el === document.activeElement; });
+    }
+
     function showModal(title, bodyHtml, footerHtml) {
         var modal = document.getElementById('modal');
         var overlay = document.getElementById('modalOverlay');
+        if (overlay && !overlay.classList.contains('active')) {
+            _modalTrigger = document.activeElement;
+        }
 
         var html = '<div class="modal-header">';
         html += '<h3 id="modalTitle">' + title + '</h3>';
-        html += '<button class="modal-close" id="modalCloseBtn">&times;</button>';
+        html += '<button class="modal-close" id="modalCloseBtn" aria-label="Schließen">&times;</button>';
         html += '</div>';
         html += '<div class="modal-body">' + bodyHtml + '</div>';
         if (footerHtml) {
@@ -202,14 +224,18 @@ var RechApp = (function() {
             if (e.target === overlay) closeModal();
         });
 
-        var focusable = modal.querySelector('button, input, select, textarea, [href], [tabindex]:not([tabindex="-1"])');
-        if (focusable) focusable.focus();
+        var focusables = _modalFocusables(modal);
+        if (focusables.length) focusables[0].focus();
     }
 
     function closeModal() {
         var overlay = document.getElementById('modalOverlay');
         if (overlay) overlay.classList.remove('active');
         document.getElementById('modal').innerHTML = '';
+        if (_modalTrigger && typeof _modalTrigger.focus === 'function') {
+            _modalTrigger.focus();
+        }
+        _modalTrigger = null;
     }
 
     // Fokus-Trap (Tab bleibt im Modal) + ESC schließt (WCAG 2.4.3/2.1.2)
@@ -219,7 +245,7 @@ var RechApp = (function() {
         if (!modalOpen) return;
         var modal = document.getElementById('modal');
         if (e.key === 'Tab') {
-            var focusables = modal.querySelectorAll('button, input, select, textarea, [href], [tabindex]:not([tabindex="-1"])');
+            var focusables = _modalFocusables(modal);
             if (!focusables.length) return;
             var first = focusables[0], last = focusables[focusables.length - 1];
             if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
@@ -255,66 +281,17 @@ var RechApp = (function() {
     }
 
     function showAgbModal(onAccept) {
-        var overlay = document.getElementById('modalOverlay');
-        var modal = document.getElementById('modal');
-        modal.innerHTML = `
-            <div class="agb-modal-header">
-                <div style="font-size:28px;margin-bottom:8px;color:var(--accent);"><i class="ti ti-clipboard-text"></i></div>
-                <h2 style="margin:0 0 4px 0;font-size:20px;">Wichtige Hinweise zur Nutzung</h2>
-                <p style="margin:0;color:var(--text-secondary);font-size:13px;">Kurzfassung — es gelten die vollständigen AGB</p>
-            </div>
-            <div class="agb-scroll-box">
-                <p style="margin-top:0;">Es gelten die <strong><a href="../agb.html" target="_blank" rel="noopener">Allgemeinen Geschäftsbedingungen</a></strong>
-                und die <a href="../datenschutz.html" target="_blank" rel="noopener">Datenschutzerklärung</a>. Dort stehen
-                unter anderem Widerrufsrecht, Zahlungsbedingungen und Kündigung. Diese Übersicht ersetzt sie nicht,
-                sondern hebt drei Punkte hervor, die im Alltag am häufigsten zu Missverständnissen führen:</p>
-
-                <h3>Kein steuerlicher oder rechtlicher Rat</h3>
-                <p>Stackr ersetzt <strong>keinen Steuerberater</strong>. Alle Auswertungen — EÜR, Umsatzsteuer,
-                Gewinn, Margen — sind <strong>unverbindliche Hilfsmittel</strong> und vor der Abgabe an das Finanzamt
-                fachlich zu prüfen. Die GoBD-Funktionen (Protokoll, Storno, Prüfsummen) unterstützen dabei,
-                garantieren die steuerrechtliche Vollständigkeit aber nicht.</p>
-
-                <h3>Nutzung auf eigenes Risiko</h3>
-                <p>Die Software wird ohne Gewährleistung für Fehlerfreiheit bereitgestellt. Der Umfang der Haftung
-                ergibt sich aus den AGB; die gesetzlich zwingende Haftung (Vorsatz, grobe Fahrlässigkeit, Körper-
-                und Gesundheitsschäden) bleibt davon unberührt.</p>
-
-                <h3>Die Sicherung deiner Daten liegt bei dir</h3>
-                <p>Die Buchhaltungsdaten liegen <strong>lokal in deinem Browser</strong> (IndexedDB /
-                localStorage). Wird der Browser-Speicher gelöscht, sind sie weg. Lege regelmäßig ein
-                verschlüsseltes Backup an oder aktiviere Cloud-Sync — beides unter „Backup &amp; Daten".</p>
-            </div>
-            <div class="agb-modal-footer">
-                <label class="agb-checkbox-label">
-                    <input type="checkbox" id="agbCheckbox">
-                    <span>Ich habe die <a href="../agb.html" target="_blank" rel="noopener">AGB</a> und die
-                    <a href="../datenschutz.html" target="_blank" rel="noopener">Datenschutzerklärung</a> gelesen und akzeptiere sie.</span>
-                </label>
-                <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:14px;">
-                    <button class="btn btn-danger" id="agbDeclineBtn">Ablehnen</button>
-                    <button class="btn btn-primary" id="agbAcceptBtn" disabled>Akzeptieren &amp; Starten</button>
-                </div>
-            </div>
-        `;
-        overlay.classList.add('active');
-
-        document.getElementById('agbCheckbox').addEventListener('change', function() {
-            document.getElementById('agbAcceptBtn').disabled = !this.checked;
-        });
-        document.getElementById('agbAcceptBtn').addEventListener('click', function() {
-            Utils.setAgbAccepted();
-            overlay.classList.remove('active');
-            onAccept();
-        });
-        document.getElementById('agbDeclineBtn').addEventListener('click', function() {
-            overlay.classList.remove('active');
+        Willkommen.show({
+            root: '../',
+            onAccept: onAccept,
+            onDecline: function() {
             document.getElementById('content').innerHTML = `
                 <div style="display:flex;flex-direction:column;align-items:center;justify-content:center;height:80vh;text-align:center;padding:40px;">
                     <h2>Nutzung nicht möglich</h2>
                     <p style="color:var(--text-secondary);">Die Nutzung ist nur nach Akzeptanz der AGB möglich.</p>
                     <button class="btn btn-primary" style="margin-top:24px;" data-action="reload">Seite neu laden</button>
                 </div>`;
+            }
         });
     }
 
@@ -360,8 +337,8 @@ var RechApp = (function() {
             mobileOverlay.addEventListener('click', closeMobileMenu);
         }
 
-        // Navigate to dashboard
-        navigate('rech-dashboard');
+        // Start ist die Rechnungsliste
+        navigate('dokumente');
     }
 
     // Initialize on DOM ready — IndexedDB MUSS vor allem anderen fertig sein,

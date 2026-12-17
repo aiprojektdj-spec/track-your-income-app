@@ -29,7 +29,7 @@ function uva(o) {
         getDifferenzVortrag: () => 0, getUstPerioden: () => []
     };
     const Utils = { isInPeriod: (x, s, e) => !!x && x >= s && x <= e, istDrittland: () => false };
-    const ctx = ladeModule(['js/steuerstatus.js', 'js/steuer-berechnung.js', 'js/ustvoranmeldung.js'], { Store, Utils });
+    const ctx = ladeModule(['js/einkauf-ust.js', 'js/steuerstatus.js', 'js/steuer-berechnung.js', 'js/ustvoranmeldung.js'], { Store, Utils });
     ctx.UstVoranmeldung._year = 2026;
     return (von, bis) => ctx.UstVoranmeldung._calcPeriode(von, bis);
 }

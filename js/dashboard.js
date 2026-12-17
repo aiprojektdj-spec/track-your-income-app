@@ -33,7 +33,8 @@ const Dashboard = {
             text: css.getPropertyValue('--text-primary').trim(),
             muted: css.getPropertyValue('--text-muted').trim(),
             border: css.getPropertyValue('--border').trim(),
-            secondary: css.getPropertyValue('--control').trim()
+            danger: css.getPropertyValue('--danger').trim(),
+            series: [1, 2, 3].map(n => css.getPropertyValue('--chart-' + n).trim())
         };
     },
 
@@ -51,7 +52,7 @@ const Dashboard = {
         return {
             chart: { type, height, parentHeightOffset: 0, background: 'transparent', toolbar: { show: false }, zoom: { enabled: false }, fontFamily: 'Inter, Arial, sans-serif', foreColor: palette.muted, animations: { enabled: false } },
             theme: { mode: isDark ? 'dark' : 'light' },
-            colors: [palette.text, palette.secondary, palette.muted],
+            colors: palette.series,
             plotOptions: { bar: { columnWidth: '42%', borderRadius: 2, borderRadiusApplication: 'end' } },
             fill: { opacity: 1 },
             stroke: { width: 0 },
@@ -161,7 +162,7 @@ const Dashboard = {
         const expenses  = allExpenses.filter(e => Utils.isInPeriod(e.datum, startDate, endDate));
 
         // Rechnungen (aus Rechnungsbuch)
-        const allRechnungen   = Store.getRechInvoices ? Store.getRechInvoices() : [];
+        const allRechnungen   = (Store.getRechInvoices ? Store.getRechInvoices() : []).filter(i => !i.ausVerkaufIds);
         const settings        = Store.getSettings();
         const isKlein         = (settings.ustMode || 'klein') === 'klein';
 
@@ -511,7 +512,7 @@ const Dashboard = {
         this._chartGewinn = new ApexCharts(el, {
             ...this._chartOptions('area', 260, labels, [gewinne]),
             series: [{ name: (typeof I18n !== 'undefined' ? I18n.t('chart.profit') : 'Gewinn'), data: gewinne }],
-            colors: [palette.text],
+            colors: [palette.series[0]],
             stroke: { curve: 'straight', width: 2 },
             fill: { type: 'solid', opacity: 0.06 },
             markers: { size: 0, hover: { size: 4 } }
@@ -532,7 +533,8 @@ const Dashboard = {
                     { name: (typeof I18n !== 'undefined' ? I18n.t('chart.expenses') : 'Ausgaben'),  data: stats.map(s => parseFloat(s.ausgaben.toFixed(2)))  },
                     { name: (typeof I18n !== 'undefined' ? I18n.t('chart.profit')   : 'Gewinn'),    data: stats.map(s => parseFloat(s.gewinn.toFixed(2)))    }
                 ],
-                fill: { type: ['solid', 'solid', 'pattern'], pattern: { style: 'slantedLines', width: 5, height: 5, strokeWidth: 2 } }
+                // Verlustjahr: Gewinnbalken rot
+                colors: [palette.series[0], palette.series[1], ({ value }) => value < 0 ? palette.danger : palette.series[2]]
             });
             this._chartJahres.render();
         }
@@ -623,32 +625,5 @@ const Dashboard = {
             xaxis: { ...base.xaxis, labels: { ...base.xaxis.labels, formatter: value => value } }
         });
         this._chart.render();
-    },
-
-    _animateIn() {
-        if (typeof gsap === 'undefined' || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-        const cards = document.querySelectorAll('.stat-card');
-        if (!cards.length) return;
-        gsap.from(cards, { y: 20, opacity: 0, stagger: 0.07, duration: 0.5, ease: 'power2.out', clearProps: 'all' });
-        cards.forEach(card => {
-            const valEl = card.querySelector('.card-value');
-            if (!valEl) return;
-            const raw = valEl.textContent.trim();
-            // Skip ratio/mixed values like "10 / 27" or values without a single number
-            if (raw.includes('/') || raw.includes(' ')) return;
-            const num = parseFloat(raw.replace(/\./g, '').replace(',', '.').replace(/[^\d.-]/g, ''));
-            if (isNaN(num) || num === 0) return;
-            const isNeg = num < 0, hasCurrency = raw.includes('€');
-            const obj = { val: 0 };
-            gsap.to(obj, {
-                val: Math.abs(num), duration: 1.2, ease: 'power2.out',
-                onUpdate() {
-                    valEl.textContent = hasCurrency
-                        ? (isNeg ? '-' : '') + obj.val.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €'
-                        : Math.round(obj.val).toLocaleString('de-DE');
-                },
-                onComplete() { valEl.textContent = raw; }
-            });
-        });
     }
 };

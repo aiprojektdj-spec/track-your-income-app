@@ -14,20 +14,22 @@
 //   `records` (art = Name). Alles andere → eine Zeile in `settings` (key = Name).
 //   Doppelte id in einem Array: ab dem zweiten Vorkommen id + '#2', '#3' … (data bleibt
 //   unverändert) — verlustfrei und auf beiden Seiten gleich.
-//   Ausgenommen: audit_log (geht über audit_uebernehmen), reselling_tombstones (entfällt).
+//   Ausgenommen: audit_log (geht über audit_uebernehmen), reselling_tombstones (entfällt),
+//   lokale Entwurfs-/Konfliktlisten (reselling_abgelehnte_entwuerfe, reselling_verworfene_aenderungen).
 //   Reihenfolge: Zeilen haben keine Position. Je Liste deshalb zusätzlich eine Einstellung
 //   ord__<art> = [ids in Browser-Reihenfolge] — auch für leere Listen (der Schlüssel existiert).
 //   R6 baut daraus die Arrays wieder auf.
 //
-// Annahme: Zähler (invoice_counter …) und Festschreibungen (closed_years, ust_perioden)
-// liegen bis R7 als gewöhnliche settings auf dem Server; nummernkreise/perioden füllt erst
-// R7. Die Nummer vergibt bis dahin der Browser, die Spalte `nummer` bleibt leer.
+// Zähler (invoice_counter …) und Festschreibungen (closed_years, ust_perioden) liegen als
+// gewöhnliche settings auf dem Server. R7 (Rechnungen): ein Trigger spiegelt closed_years/
+// ust_perioden nach `perioden`; die Rechnungsnummer zieht der Server über nummernkreise
+// (api/data.js action 'nummer'), der Zähler in settings dient nur als Startwert.
 // ============================================================================
 const ServerAbbild = {
     FIRMA_RE: /^(co_[a-z0-9]{1,40})__(.+)$/,
     ART_RE:   /^[a-z0-9_]{1,40}$/,
     KEY_RE:   /^[a-z0-9_]{1,60}$/,
-    AUSGENOMMEN: ['audit_log', 'reselling_tombstones'],
+    AUSGENOMMEN: ['audit_log', 'reselling_tombstones', 'reselling_abgelehnte_entwuerfe', 'reselling_verworfene_aenderungen'],
     ORD: 'ord__',
 
     istOrd(key) { return String(key || '').indexOf(this.ORD) === 0; },
@@ -98,20 +100,22 @@ const ServerAbbild = {
     },
 
     // Spalten für die GoBD-Regeln — setzt api/data.js, nicht der Browser.
-    //   datum:  wie Store.isLocked (datum || anschaffungsdatum), nur gültiges JJJJ-MM-TT
+    //   datum:  wie Store.isLocked (datum || anschaffungsdatum), Eigenbelege belegDatum (R7, wie
+    //           isBelegGesperrt), nur gültiges JJJJ-MM-TT
     //   gesperrt_grund: storniert | gegengebucht | gesperrt (Satz-Sperre aus Store.isLocked;
     //           die Perioden-Sperre kommt mit R7 über `perioden`)
     //   quelle: nur Shopify (Doppelimport-Index, Plan 1 Punkt 5). Andere quelle-Werte wie
     //           'bestandscheck' sind nicht eindeutig und bleiben nur im JSON.
     spalten(data) {
         const d = data || {};
-        let datum = d.datum || d.anschaffungsdatum;
+        let datum = d.datum || d.anschaffungsdatum || d.belegDatum;
         datum = (typeof datum === 'string' && /^\d{4}-\d{2}-\d{2}/.test(datum)) ? datum.slice(0, 10) : null;
         if (datum) {
             const t = new Date(datum + 'T00:00:00Z');
             if (isNaN(t.getTime()) || t.toISOString().slice(0, 10) !== datum) datum = null;
         }
-        const grund = d.storniert ? 'storniert'
+        // status 'storniert': Rechnungsbuch-Dokumente (R7) tragen das Storno im Status
+        const grund = (d.storniert || d.status === 'storniert') ? 'storniert'
             : (d.gegengebucht || d._gegenbuchungZu) ? 'gegengebucht'
             : d.gesperrt ? 'gesperrt' : null;
         let quelle = null;
@@ -139,7 +143,7 @@ const ServerAbbild = {
         const z = [];
         (records || []).forEach((r) => { if (!r.geloescht) z.push('r\t' + r.art + '\t' + r.id + '\t' + this.kanonisch(r.data)); });
         (settings || []).forEach((s) => {
-            if (s.data === null || s.data === undefined) return;
+            if (s.geloescht || s.data === null || s.data === undefined) return;
             if (this.istOrd(s.key) && Array.isArray(s.data) && !s.data.length) return;
             z.push('s\t' + s.key + '\t' + this.kanonisch(s.data));
         });
@@ -187,6 +191,16 @@ const ServerAbbild = {
             vorige = e;
         });
         return { total: (texte || []).length, broken, clockBack, positionen };
+    },
+
+    rechtsform(company, cache) {
+        try {
+            const c = cache || ((typeof Store !== 'undefined' && Store._cache) ? Store._cache : null);
+            const raw = c ? c[company + '__gbr_einstellungen'] : null;
+            if (!raw) return '';
+            const e = JSON.parse(raw);
+            return (e && typeof e.firmenform === 'string') ? e.firmenform.trim().slice(0, 60) : '';
+        } catch (err) { return ''; }
     }
 };
 

@@ -1,0 +1,50 @@
+/* Topnav rechts: Konto, Firma, Cloud-Status und ihre Dropdowns (2026-11-30).
+   Monochrom wie redesign.css; Rot nur fuer "Abmelden". Laedt nach redesign.css. */
+
+/* ── Leiste ─────────────────────────────────────────────── */
+.stackr-shell #planBadge { display: none !important; } /* "Pro" steht im Kontomenue */
+.stackr-shell #authWidget { gap: 4px !important; }
+.stackr-shell #cloudSyncDot { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: 6px; font-size: 18px !important; }
+.stackr-shell #cloudSyncDot:hover { background: var(--surface-muted); }
+
+.stackr-shell .topnav .auth-user-btn { min-width: 44px; padding: 0; border: 0; background: transparent; }
+.auth-avatar { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; border-radius: 50%; background: var(--surface-muted); border: 1px solid var(--line); color: var(--text); font-size: 13px; font-weight: 550; line-height: 1; }
+.auth-user-btn:hover .auth-avatar, .auth-user-btn[aria-expanded="true"] .auth-avatar { border-color: var(--control); }
+
+.stackr-shell .company-switcher-btn { gap: 6px; padding: 0 10px !important; font: 550 14px/1 var(--font-sans); cursor: pointer; }
+.stackr-shell .company-switcher-btn:hover, .stackr-shell .company-switcher-btn[aria-expanded="true"] { background: var(--surface-muted) !important; }
+.co-switcher-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#companySwitcherChevron { font-size: 14px; color: var(--muted); transition: transform .15s; }
+
+/* ── Gemeinsames Dropdown ───────────────────────────────── */
+.sr-menu { position: fixed; z-index: 99999; min-width: 260px; max-width: 320px; padding: 6px; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 16px 40px rgb(0 0 0 / 35%); color: var(--text); font-size: 14px; animation: sr-menu-in .12s ease-out; }
+@keyframes sr-menu-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .sr-menu { animation: none; } }
+
+.sr-menu-label { padding: 8px 10px 4px; color: var(--muted); font-size: 12px; font-weight: 450; }
+.sr-menu-sep { height: 1px; margin: 6px -6px; background: var(--line); }
+.sr-menu-item { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 36px; padding: 6px 10px; border: 0; border-radius: 6px; background: transparent; color: var(--text); font: 400 14px/1.3 var(--font-sans); text-align: left; cursor: pointer; }
+.sr-menu-item i { width: 18px; font-size: 17px; color: var(--muted); flex-shrink: 0; }
+.sr-menu-item:hover, .sr-menu-item:focus-visible { background: var(--surface-muted); }
+.sr-menu-item.is-danger, .sr-menu-item.is-danger i { color: var(--danger); }
+
+.sr-menu-account { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 10px; }
+.sr-menu-account-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 550; }
+.sr-menu-badge { flex-shrink: 0; padding: 2px 8px; border: 1px solid var(--line); border-radius: 4px; color: var(--muted); font-size: 12px; }
+
+/* ── Firmenliste ────────────────────────────────────────── */
+.co-menu-list { max-height: 320px; overflow-y: auto; }
+.co-menu-row { display: flex; align-items: center; border-radius: 6px; }
+.co-menu-row:hover { background: var(--surface-muted); }
+.co-menu-main { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0; min-height: 44px; padding: 6px 10px; border: 0; background: transparent; color: var(--text); text-align: left; cursor: pointer; border-radius: 6px; }
+.co-menu-check { width: 18px; font-size: 16px; flex-shrink: 0; visibility: hidden; }
+.co-menu-row.is-active .co-menu-check { visibility: visible; }
+.co-menu-text { display: flex; flex-direction: column; min-width: 0; }
+.co-menu-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 400 14px/1.3 var(--font-sans); }
+.co-menu-row.is-active .co-menu-name { font-weight: 550; }
+.co-menu-sub { color: var(--muted); font-size: 12px; line-height: 1.3; }
+.co-menu-sub:empty { display: none; }
+.co-menu-gear { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; margin-right: 4px; border: 0; border-radius: 6px; background: transparent; color: var(--muted); font-size: 17px; cursor: pointer; opacity: 0; flex-shrink: 0; }
+.co-menu-row:hover .co-menu-gear, .co-menu-gear:focus-visible, .co-menu-row.is-active .co-menu-gear { opacity: 1; }
+.co-menu-gear:hover { background: var(--hover); color: var(--text); }
+@media (hover: none) { .co-menu-gear { opacity: 1; } }

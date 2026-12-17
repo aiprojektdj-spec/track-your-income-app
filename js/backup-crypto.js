@@ -171,6 +171,16 @@ var BackupCrypto = (function () {
         if (!probe) return Array.isArray(a) || Array.isArray(b);
         return probe.every(function (x) { return x && typeof x === 'object' && ('id' in x); });
     }
+    // Rechnungen/Angebote: ein fertiggestelltes Dokument (Nummer, Status != 'entwurf') faellt nie auf einen
+    // Entwurfs-Stand zurueck, egal welches updatedAt — sonst wuerde der Merge die Nummer wieder wegwerfen.
+    // 'a'/'b' = die beiden Staende; Rueckgabe: der fertige Stand oder null (dann gilt LWW wie bisher).
+    function _fertigGewinnt(a, b) {
+        var fertig = function (x) { return x && x.status && x.status !== 'entwurf' && x.nummer; };
+        if (a && b && a.status === 'entwurf' && fertig(b)) return b;
+        if (a && b && b.status === 'entwurf' && fertig(a)) return a;
+        return null;
+    }
+
     function _mergeRecords(localArr, remoteArr) {
         var byId = {};
         (localArr || []).forEach(function (r) { if (r && r.id != null) byId[r.id] = r; });
@@ -178,6 +188,7 @@ var BackupCrypto = (function () {
             if (!r || r.id == null) return;
             var ex = byId[r.id];
             if (!ex) byId[r.id] = r;
+            else if (_fertigGewinnt(ex, r)) byId[r.id] = _fertigGewinnt(ex, r);
             else if ((r.updatedAt || 0) > (ex.updatedAt || 0)) byId[r.id] = r;   // LWW
         });
         return Object.keys(byId).map(function (id) { return byId[id]; });
@@ -211,7 +222,8 @@ var BackupCrypto = (function () {
         var gobd = Store._mergeGobdWert ? Store._mergeGobdWert(fullKey, lv, rv) : undefined;
         if (gobd !== undefined) return gobd;   // Abschlüsse/Perioden/Zähler vereinigen (F7/B7b)
         if (_isRecArr(lv, rv)) return _mergeRecords(lv, rv);
-        return (lv !== undefined) ? lv : rv;   // Whole-Value: lokal gewinnt, sonst Backup
+        var sieger = (lv !== undefined) ? lv : rv;   // Whole-Value: lokal gewinnt, sonst Backup
+        return Store._nummernformatNachziehen ? Store._nummernformatNachziehen(fullKey, sieger, lv, rv) : sieger;
     }
 
     // ── Export ────────────────────────────────────────────────────────────────
@@ -446,7 +458,7 @@ var BackupCrypto = (function () {
             a.download = name;
             document.body.appendChild(a); a.click();
             setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 0);
-            try { localStorage.setItem('last_backup_date', new Date().toISOString()); } catch (e) {}
+            BackupMerker.alleExportiert();
             _toast('Verschlüsseltes Backup gespeichert: ' + name, 'success', 5000);
         } catch (e) {
             console.error('[Backup] export', e);

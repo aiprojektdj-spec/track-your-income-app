@@ -8,14 +8,20 @@
 // ============================================
 const SteuerBerechnung = {
 
+    _r2(v) {
+        if (typeof RechnungSummen !== 'undefined' && RechnungSummen.r2) return RechnungSummen.r2(v);
+        const n = Number(v) || 0;
+        return (n < 0 ? -1 : 1) * Math.round(Math.abs(n) * 100 + 1e-7) / 100;
+    },
+
     // Netto/USt aus einem Brutto-Betrag bei gegebenem Satz. 0% ist ein gültiger,
     // expliziter Satz (steuerfreie Ausgabe / Privatankauf) — fällt NICHT auf den
     // 19%-Fallback zurück. Nur null/''/NaN fallen auf 19% (Altdaten ohne Satz-Feld).
     nettoAusBrutto(brutto, rate) {
         const parsed = (rate != null && rate !== '') ? parseFloat(rate) : NaN;
         const r = isNaN(parsed) ? 19 : parsed;
-        const netto = brutto / (1 + r / 100);
-        return { netto, ust: brutto - netto, rate: r };
+        const netto = this._r2(brutto / (1 + r / 100));
+        return { netto, ust: this._r2(brutto - netto), rate: r };
     },
 
     // Verkäufe: Brutto = Verkaufspreis + Versand vom Käufer, genettet am Satz je Verkauf.
@@ -46,7 +52,7 @@ const SteuerBerechnung = {
     },
     _margeUst(vk, d) {
         const marge = d.pauschal ? Math.max(0, vk * this.pauschalmargeSatz(d.jahr)) : Math.max(0, vk - d.ek);
-        return marge * 19 / 119;   // §25a Abs. 5 S. 1 UStG: immer allgemeiner Steuersatz
+        return this._r2(marge * 19 / 119);   // §25a Abs. 5 S. 1 UStG: immer allgemeiner Steuersatz
     },
 
     nettoSales(sales, isRegel) {
@@ -65,7 +71,7 @@ const SteuerBerechnung = {
                 : [{ satz: s.steuersatz, brutto: b }];
             groups.forEach(g => { netto += this.nettoAusBrutto(g.brutto, g.satz).netto; });
         });
-        return { brutto, netto, ust: brutto - netto };
+        return { brutto: this._r2(brutto), netto: this._r2(netto), ust: this._r2(brutto - netto) };
     },
 
     // Retouren: Erstattungsbetrag genettet am Satz des VERKNÜPFTEN Verkaufs (allSalesRaw inkl.
@@ -116,7 +122,7 @@ const SteuerBerechnung = {
         const y = parseInt(String(s.datum).slice(0, 4), 10);
         if (!ossCache[y]) ossCache[y] = OSS._ueberSchwelleIds(y);
         if (!ossCache[y].has(s.id)) return null;
-        const r = OSS.EU_VAT_RATES[s.land];
+        const r = OSS._getEuSaetze(y)[s.land];
         return r === undefined ? null : r;
     },
 
@@ -144,13 +150,16 @@ const SteuerBerechnung = {
         return { netto, ust };
     },
 
-    // Wareneinkauf/-einsatz: Satz je Einkauf (ustSatz), 0% gültig (Privatankauf ohne Vorsteuer).
+    // Wareneinkauf/-einsatz: Satz je Einkauf (EinkaufUst.satz), 0% gültig (Privatankauf ohne
+    // Vorsteuer). Ohne Satz ('unklar') keine Vorsteuer: netto = brutto, der volle Betrag ist
+    // Aufwand (Entscheidung User 2026-11-28, vorher 19 %-Fallback) — gleiche Regel wie js/vorsteuer.js.
     nettoPurchases(purchases) {
         let brutto = 0, netto = 0;
         (purchases || []).forEach(p => {
             const b = (parseFloat(p.einkaufspreis) || 0) * (parseInt(p.anzahl) || 1);
+            const satz = EinkaufUst.satz(p);
             brutto += b;
-            netto += this.nettoAusBrutto(b, p.ustSatz).netto;
+            netto += satz === 'unklar' ? b : this.nettoAusBrutto(b, satz).netto;
         });
         return { brutto, netto, ust: brutto - netto };
     },
@@ -182,6 +191,13 @@ const SteuerBerechnung = {
     // Gesetzeswert gehört nie in eine jahresfeste Konstante.
     pauschalmargeSatz(year) {
         return 0.30;
+    },
+
+    // Gesamtdifferenz nach §25a Abs. 4 UStG nur für Gegenstände, deren Einkaufspreis diesen
+    // Betrag „nicht übersteigt“. Jahresfunktion nach Arbeitsregel 7. Annahme: für alle Jahre
+    // 750 €, wie vorher die feste Zahl in js/ustvoranmeldung.js.
+    gesamtdifferenzGrenze(year) {
+        return 750;
     },
 
     // Rohmarge EINER Position, vor Floor und vor Korrektur.

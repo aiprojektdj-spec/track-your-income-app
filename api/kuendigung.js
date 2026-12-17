@@ -11,7 +11,7 @@
 //   1. Erklärung in kuendigungen speichern (supabase/migrations/20261024000001_kuendigungen.sql)
 //   2. Ordentliche Kündigung zum nächstmöglichen Zeitpunkt: alle laufenden Whop-Mitgliedschaften
 //      mit genau dieser E-Mail zum Periodenende kündigen (POST /api/v1/memberships/{id}/cancel,
-//      cancellation_mode at_period_end). Außerordentliche Kündigung und Wunschdatum werden
+//      cancel_at_period_end: true). Außerordentliche Kündigung und Wunschdatum werden
 //      bewusst NICHT automatisch ausgeführt, sondern als 'manuell' gemeldet.
 //   3. Meldung an ALERT_WEBHOOK_URL (Make) mit event 'kuendigung' — das Szenario schickt daraus
 //      die Eingangsbestätigung per E-Mail an den Kunden (§ 312k Abs. 4 BGB) und benachrichtigt
@@ -35,6 +35,7 @@
 var _log  = require('./_log.js');
 var db    = require('./_db.js');
 var store = require('./_sync-store.js');
+var whopEmails = require('./_whop-mitglieder.js').whopEmails;
 
 var BODY_MAX     = 8192;
 var IP_RATE_MAX  = 5;
@@ -93,7 +94,13 @@ async function _whop(pfad, opts) {
         headers: Object.assign({ 'Authorization': 'Bearer ' + _env('WHOP_API_KEY'), 'Accept': 'application/json' },
                                (opts && opts.headers) || {})
     }));
-    if (!r.ok) { var e = new Error('Whop ' + pfad.split('?')[0].replace(/mem_\w+/, 'mem_…') + ' HTTP ' + r.status); e.httpStatus = r.status; throw e; }
+    if (!r.ok) {
+        // Whop nennt den Grund (z. B. bei 400) nur im Antwort-Body — ohne ihn ist der Fehler nicht diagnostizierbar
+        var grund = '';
+        try { grund = (await r.text()).replace(/mem_\w+/g, 'mem_…').replace(/\s+/g, ' ').slice(0, 200); } catch (x) { /* Body egal */ }
+        var e = new Error('Whop ' + pfad.split('?')[0].replace(/mem_\w+/, 'mem_…') + ' HTTP ' + r.status + (grund ? ': ' + grund : ''));
+        e.httpStatus = r.status; throw e;
+    }
     return r.json();
 }
 
@@ -101,12 +108,16 @@ async function _whop(pfad, opts) {
 async function _mitgliedschaften(email) {
     var treffer = [], after = '', seite = 0;
     var firma = _env('WHOP_COMPANY_ID', 'biz_2OEWYGlOwb8b0f');
+    // Whop API v1: E-Mail steht nur in /members; Mitgliedschaften haben nur user_id
+    var mails = await whopEmails({ WHOP_API_KEY: _env('WHOP_API_KEY'), WHOP_COMPANY_ID: firma }, fetch);
     while (seite++ < MAX_PAGES) {
         var q = '/memberships?account_id=' + encodeURIComponent(firma) + '&first=100' +
                 (after ? '&after=' + encodeURIComponent(after) : '');
         var j = await _whop(q);
         (j.data || []).forEach(function (m) {
-            var mail = m && m.user && m.user.email;
+            if (!m) return;
+            var uid  = m.user_id || (m.user && m.user.id);
+            var mail = (m.user && m.user.email) || (uid && mails[uid]);
             if (mail && String(mail).toLowerCase() === email && LAUFEND[m.status]) treffer.push(m);
         });
         var pi = j.page_info;
@@ -130,10 +141,11 @@ async function kuendigeBeiWhop(d) {
             var m = await _whop('/memberships/' + encodeURIComponent(liste[i].id) + '/cancel', {
                 method:  'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body:    JSON.stringify({ cancellation_mode: 'at_period_end' })
+                // v1: ohne cancel_at_period_end=true entzieht Whop den Zugang SOFORT
+                body:    JSON.stringify({ cancel_at_period_end: true })
             });
             ids.push(liste[i].id);
-            var ende = (m && m.renewal_period_end) || liste[i].renewal_period_end;
+            var ende = (m && (m.current_period_end || m.renewal_period_end)) || liste[i].current_period_end || liste[i].renewal_period_end;
             if (ende) {
                 var t = typeof ende === 'number' ? new Date(ende < 1e12 ? ende * 1000 : ende) : new Date(ende);
                 if (!isNaN(t) && (!wirksam || t > wirksam)) wirksam = t;
@@ -174,15 +186,16 @@ function _berlinTag(t) { return t.toLocaleDateString('de-DE', { timeZone: 'Europ
 
 var VERTRAG = { monatlich: 'Stackr Pro monatlich', jaehrlich: 'Stackr Pro jährlich', unbekannt: 'Stackr Pro' };
 
-function _wirksamText(d, w) {
+// Das genaue Enddatum steht nur in der E-Mail, die Seite ist für alle gleich.
+function _wirksamText(d, w, fuerMail) {
     if (d.zeitpunkt === 'datum') return 'zum gewünschten Datum ' + _berlinTag(new Date(d.datum + 'T12:00:00Z')) + ', frühestens zum Ende des laufenden Abrechnungszeitraums';
     if (d.art === 'ausserordentlich') return 'nach Prüfung des Grundes; wir melden uns per E-Mail';
-    if (w.wirksam) return 'zum Ende des laufenden Abrechnungszeitraums am ' + _berlinTag(w.wirksam);
+    if (fuerMail && w.wirksam) return 'zum Ende des laufenden Abrechnungszeitraums am ' + _berlinTag(w.wirksam);
     return 'zum nächstmöglichen Zeitpunkt (Ende des laufenden Abrechnungszeitraums)';
 }
 
-// Inhalt der Bestätigung — dieselbe Liste für Seite und E-Mail.
-function bestaetigung(d, nr, eingang, w) {
+// Inhalt der Bestätigung für Seite und E-Mail; das Whop-Datum nur mit fuerMail.
+function bestaetigung(d, nr, eingang, w, fuerMail) {
     return {
         nr: nr ? 'K-' + nr : '',
         zeilen: [
@@ -193,7 +206,7 @@ function bestaetigung(d, nr, eingang, w) {
             ['Name',                d.name],
             ['E-Mail',              d.email],
             d.kennung ? ['Whop-Benutzername / Bestellnummer', d.kennung] : null,
-            ['Wirksam',             _wirksamText(d, w)]
+            ['Wirksam',             _wirksamText(d, w, fuerMail)]
         ].filter(Boolean)
     };
 }
@@ -220,6 +233,8 @@ async function _melden(d, b, w) {
                 email:       d.email,
                 name:        d.name,
                 whop_status: w.status,
+                // 'detail' liest die Make-Vorlage (Zeile „Detail:“), whop_detail bleibt für Bestandsszenarien
+                detail:      String(w.detail || '').slice(0, 300),
                 whop_detail: String(w.detail || '').slice(0, 300),
                 mail_betreff: 'Eingangsbestätigung deiner Kündigung bei Stackr' + (b.nr ? ' (' + b.nr + ')' : ''),
                 mail_text:   text
@@ -312,8 +327,8 @@ async function handler(req, res) {
     var eingang = row && row.eingang ? new Date(row.eingang) : new Date();
     var w       = await kuendigeBeiWhop(d);
     await _status(row && row.id, w);
-    var b       = bestaetigung(d, row && row.id, eingang, w);
-    var gemeldet = await _melden(d, b, w);
+    var b       = bestaetigung(d, row && row.id, eingang, w, false);
+    var gemeldet = await _melden(d, bestaetigung(d, row && row.id, eingang, w, true), w);
 
     if (!row && !gemeldet) {
         _log.logError('kuendigung', 'NOT_RECORDED', 'weder Supabase noch Webhook');

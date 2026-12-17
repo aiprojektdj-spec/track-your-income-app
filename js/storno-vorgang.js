@@ -21,6 +21,12 @@
 const StornoVorgang = {
     _busy: {},
 
+    _r2(v) {
+        if (typeof RechnungSummen !== 'undefined' && RechnungSummen.r2) return RechnungSummen.r2(v);
+        const n = Number(v) || 0;
+        return (n < 0 ? -1 : 1) * Math.round(Math.abs(n) * 100 + 1e-7) / 100;
+    },
+
     // Was zur Rechnung schon gezahlt wurde (aktive Verkäufe aus Rechnung/Teilzahlungen) abzüglich
     // bereits gebuchter Erstattungen.
     bezahlt(invoiceId) {
@@ -30,7 +36,7 @@ const StornoVorgang = {
             .filter(r => r.saleId && ids.has(r.saleId))
             .reduce((sum, r) => sum + (parseFloat(r.erstattungBetrag) || 0), 0);
         const summe = sales.reduce((sum, s) => sum + (parseFloat(s.verkaufspreis) || 0), 0);
-        return { sales, summe, erstattet, offen: Math.round((summe - erstattet) * 100) / 100 };
+        return { sales, summe, erstattet, offen: this._r2(summe - erstattet) };
     },
 
     // Artikel, die zur Rechnung gehören (Positionen und verknüpfte Verkäufe)
@@ -56,7 +62,7 @@ const StornoVorgang = {
         const zahl = this.bezahlt(inv.id);
         let erstattung = null;
         if (e.erstattung) {
-            const betrag = Math.round((parseFloat(e.erstattung.betrag) || 0) * 100) / 100;
+            const betrag = this._r2(parseFloat(e.erstattung.betrag) || 0);
             if (!(betrag > 0)) return { ok: false, fehler: 'Erstattungsbetrag fehlt' };
             if (betrag > zahl.offen + 0.005) return { ok: false, fehler: 'Erstattung über dem gezahlten Betrag' };
             if (!/^\d{4}-\d{2}-\d{2}$/.test(String(e.erstattung.datum || ''))) return { ok: false, fehler: 'Datum der Rückzahlung fehlt' };
@@ -68,6 +74,12 @@ const StornoVorgang = {
         this._busy[inv.id] = true;
         const hinweise = [];
         try {
+            // R7: Retourennummer vor dem Storno holen — ohne Antwort passiert gar nichts
+            let rtNummer;
+            if (erstattung && typeof ServerStore !== 'undefined' && ServerStore.vergibtNummer(Store._companyId)) {
+                try { rtNummer = await ServerStore.nummer(Store._companyId, 'retoure'); }
+                catch (err) { return { ok: false, fehler: err.message }; }
+            }
             const stornoDoc = await Store.createStornoRechnung(inv.id, e.grund, e.grundText || '', { stornoModell: 2 });
             if (!stornoDoc) return { ok: false, fehler: 'Stornorechnung konnte nicht erstellt werden' };
 
@@ -75,6 +87,7 @@ const StornoVorgang = {
                 // Auf den größten Zahlungsverkauf buchen — sein Satz bestimmt die USt-Berichtigung.
                 const ziel = zahl.sales.slice().sort((a, b) => (parseFloat(b.verkaufspreis) || 0) - (parseFloat(a.verkaufspreis) || 0))[0];
                 const r = Store.saveRetoure({
+                    nummer: rtNummer,
                     datum: erstattung.datum, saleId: ziel.id, rechnungId: inv.id, modell: 2,
                     erstattungBetrag: erstattung.betrag, ware: 'keine', zustand: 'Keine Ware zurück', artikelIds: [],
                     marke: 'Rechnung', artikeltyp: inv.nummer || '', vkPreis: zahl.summe,

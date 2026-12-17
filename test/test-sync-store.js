@@ -40,7 +40,9 @@ pass++; console.log('✓ ' + calls.length + ' rpc-Aufrufe passen zur Migration')
 // Ausnahme: Funktionen des RLS-Wegs E-A (Eigentümer stackr_app) bringen ihr revoke einzeln
 // mit; das prüfen test/test-migration-rechte.js und test/test-server-datenmodell.js.
 const stackrApp = new Set([...sql.matchAll(/alter function (\w+)\([^)]*\)\s+owner to stackr_app/g)].map(m => m[1]));
-for (const name of Object.keys(fns)) assert.ok(/^sync_/.test(name) || stackrApp.has(name), 'Funktion ohne sync_-Präfix: ' + name);
+// Interne RLS-Helfer (Eigentuemer postgres): Rechte prueft test/test-migration-rechte.js.
+const intern = new Set(['ist_firma_owner_intern', 'hat_stb_einladung_intern']);
+for (const name of Object.keys(fns)) assert.ok(/^sync_/.test(name) || stackrApp.has(name) || intern.has(name), 'Funktion ohne sync_-Präfix: ' + name);
 assert.ok(/revoke all on function %s from public, anon, authenticated/.test(sql));
 pass++; console.log('✓ alle Funktionen fallen unter den Rechte-Entzug');
 

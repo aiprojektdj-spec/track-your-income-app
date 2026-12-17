@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; script-src 'self'; script-src-elem 'self'; script-src-attr 'none'; style-src 'self' 'unsafe-inline'; style-src-elem 'self'; style-src-attr 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; connect-src 'self'; frame-src 'none';">
-  <title>stackr · Buchhaltung &amp; EÜR für Kleinunternehmer</title>
+  <title>stackr – Buchhaltung &amp; EÜR für Kleinunternehmer</title>
   <meta name="description" content="Rechnungen schreiben, Belege erfassen, EÜR erstellen und DATEV-Export für Selbstständige, Reseller und GbR. 7 Tage kostenlos testen.">
   <link rel="canonical" href="https://getstackr.de/">
   <meta property="og:type" content="website">
@@ -18,12 +18,15 @@
   <meta name="twitter:title" content="stackr · Deine Buchhaltung. Ein klarer Überblick.">
   <meta name="twitter:description" content="Rechnungen, Belege und Zahlen. An einem Ort.">
   <meta name="twitter:image" content="https://getstackr.de/assets/stackr-landing-social.png">
-  <meta name="theme-color" content="#111111">
+  <meta name="theme-color" content="#111111" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
   <link rel="icon" href="assets/stackr-concepts/raute-facette.svg" type="image/svg+xml">
   <link rel="icon" href="/favicon.ico" sizes="48x48">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
   <link rel="manifest" href="/manifest.json">
   <link rel="preload" href="fonts/inter-var-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <!-- Synchron vor den Stylesheets: setzt data-theme (System/Hell/Dunkel wie in der App), sonst blitzt die dunkle Palette auf. -->
+  <script src="js/theme.js"></script>
   <link rel="stylesheet" href="css/cookie-banner.css">
   <link rel="stylesheet" href="css/landing.css">
   <script src="js/actions.js" defer></script>
@@ -33,10 +36,10 @@
 <body class="landing">
   <a class="skip-link" href="#inhalt">Zum Inhalt springen</a>
   <header class="header wrap">
-    <a class="brand" href="/" aria-label="stackr – Startseite"><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M32 6 48 32 32 58 16 32Z" fill="currentColor"/></svg><span>stackr</span></a>
-    <button class="menu-toggle" type="button" aria-controls="navigation" aria-expanded="false" aria-label="Navigation öffnen" hidden>Menü</button>
+    <a class="brand" href="/" aria-label="stackr – Startseite"><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M32 6 46 29H18Z" fill="#007782"/><path d="M18 35h28L32 58Z" fill="currentColor"/></svg><span>stackr</span></a>
+    <button class="menu-toggle" type="button" aria-controls="navigation" aria-expanded="false" aria-label="Menü öffnen" hidden>Menü</button>
     <nav id="navigation" class="navigation" aria-label="Hauptnavigation">
-      <a href="#funktionen">Funktionen</a><a href="#preise">Preise</a><a href="app.html" data-login>Anmelden</a>
+      <a href="#funktionen">Funktionen</a><a href="#preise">Preise</a><a href="app.html?login=1" data-login>Anmelden</a>
     </nav>
   </header>
   <main id="inhalt" tabindex="-1">
@@ -49,7 +52,7 @@
       <figure class="product-figure ad" aria-label="stackr zum Durchklicken, mit Beispieldaten">
         <div class="ad-window">
           <div class="ad-bar">
-            <span class="ad-brand" aria-hidden="true"><svg viewBox="0 0 64 64"><path d="M32 6 48 32 32 58 16 32Z" fill="currentColor"/></svg>stackr</span>
+            <span class="ad-brand" aria-hidden="true"><svg viewBox="0 0 64 64"><path d="M32 6 46 29H18Z" fill="#007782"/><path d="M18 35h28L32 58Z" fill="currentColor"/></svg>stackr</span>
             <div class="ad-tabs" role="tablist" aria-label="Bereiche der Demo">
               <button type="button" role="tab" id="ad-tab-uebersicht" aria-controls="ad-uebersicht" aria-selected="true">Übersicht</button>
               <button type="button" role="tab" id="ad-tab-buchungen" aria-controls="ad-buchungen" aria-selected="false" tabindex="-1">Buchungen</button>
@@ -85,6 +88,7 @@
                   <button type="button" data-filter="alle" aria-pressed="true">Alle</button><button type="button" data-filter="ein" aria-pressed="false">Einnahmen</button><button type="button" data-filter="aus" aria-pressed="false">Ausgaben</button>
                 </div>
               </div>
+              <div style="overflow-x:auto;">
               <table class="ad-table">
                 <thead><tr><th>Datum</th><th>Beschreibung</th><th class="ad-opt">Kategorie</th><th class="ad-num">Betrag</th></tr></thead>
                 <tbody>
@@ -97,6 +101,7 @@
                   <tr data-typ="ein"><td>06.10.</td><td>Rechnung RE-2026-018</td><td class="ad-opt">Warenverkauf</td><td class="ad-num">+ 240,00 €</td></tr>
                 </tbody>
               </table>
+              </div>
             </section>
             <section class="ad-panel" role="tabpanel" id="ad-rechnungen" aria-labelledby="ad-tab-rechnungen" tabindex="0" hidden>
               <div class="ad-head"><h2>Rechnungen</h2><span class="ad-chip">2 offen · 409,00 €</span></div>
@@ -123,6 +128,7 @@
                 <div class="ad-card"><span>Lagerwert</span><strong>1.240,00 €</strong><small>zum Einkaufspreis</small></div>
                 <div class="ad-card"><span>Ø Standzeit</span><strong>23 Tage</strong><small>bis zum Verkauf</small></div>
               </div>
+              <div style="overflow-x:auto;">
               <table class="ad-table">
                 <thead><tr><th>Artikel</th><th class="ad-opt">Nr.</th><th class="ad-num">Einkauf</th><th class="ad-num">Preis</th></tr></thead>
                 <tbody>
@@ -133,6 +139,7 @@
                   <tr><td>Levi's 501, W34</td><td class="ad-opt">VK-098</td><td class="ad-num">8,00 €</td><td class="ad-num">48,00 €</td></tr>
                 </tbody>
               </table>
+              </div>
             </section>
             <section class="ad-panel" role="tabpanel" id="ad-euer" aria-labelledby="ad-tab-euer" tabindex="0" hidden>
               <div class="ad-head"><h2>Einnahmenüberschussrechnung</h2><span class="ad-chip">2026</span></div>
@@ -183,6 +190,20 @@
       <p>Auch Belege liegen zunächst lokal. Beim Sync werden große Anhänge verschlüsselt separat gespeichert. Bewahre deinen Wiederherstellungscode sicher auf. Anmeldung und Zahlung laufen über Whop.</p>
       <a class="text-link" href="datenschutz.html">Mehr zum Datenschutz</a>
     </section>
+    <section class="voices wrap" id="stimmen" aria-labelledby="voices-title">
+      <h2 id="voices-title">Das sagen Nutzer über Stackr.</h2>
+      <div class="voices-grid">
+        <figure class="voice voice-lead">
+          <blockquote>„Seitdem ich Stackr nutze, ist meine Buchhaltung viel übersichtlicher. Früher hatte ich nur eine Sheets-Tabelle, mittlerweile macht es mir richtig Spaß, mit dem System zu arbeiten.“</blockquote>
+          <figcaption><strong>Johannes</strong></figcaption>
+        </figure>
+        <figure class="voice">
+          <blockquote>„Ich habe mit Hilfe von Stackr meine gesamte Buchhaltung automatisiert. Claude schaut jeden Tag, ob es neue Verkäufe oder Einkäufe gibt. Und trägt dann alles automatisch ein.“</blockquote>
+          <figcaption><strong>Anonym</strong>Die Automatik läuft über ein eigenes Setup mit dem KI-Dienst Claude. Sie ist keine Funktion von Stackr.</figcaption>
+        </figure>
+      </div>
+      <p class="voices-note">Ausgewählte Rückmeldungen. Vor der Veröffentlichung haben wir geprüft, dass beide Personen Stackr selbst abonniert haben.</p>
+    </section>
     <section class="pricing-section wrap" id="preise" aria-labelledby="pricing-title">
       <div class="pricing-layout">
         <div class="pricing-copy">
@@ -220,7 +241,7 @@
     </section>
   </main>
   <footer class="footer wrap">
-    <div class="footer-top"><div><a class="brand" href="/" aria-label="stackr – Startseite"><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M32 6 48 32 32 58 16 32Z" fill="currentColor"/></svg><span>stackr</span></a><p>Buchhaltung für Selbstständige.</p></div><nav aria-label="Ratgeber und Rechtliche Informationen"><a href="buchhaltung-reseller-vinted.html">Reseller &amp; Vinted</a><a href="euer-software.html">EÜR-Software</a><a href="rechnung-schreiben-kleinunternehmer.html">Rechnung &amp; XRechnung</a><a href="lager-bestandsfuehrung-reseller.html">Lager für Reseller</a><a href="kleinunternehmergrenze-2026-2027.html">Kleinunternehmergrenze</a><a href="datev-export-selbststaendige.html">DATEV-Export</a><a href="buchhaltung-gbr.html">GbR</a><a href="impressum.html">Impressum</a><a href="datenschutz.html">Datenschutz</a><a href="agb.html">AGB</a><a href="cookies.html">Cookies</a><a href="refund.html">Widerruf</a><a href="barrierefreiheit.html">Barrierefreiheit</a><a href="verfahrensdokumentation.html">Verfahrensdokumentation</a><a href="kuendigen.html">Verträge hier kündigen</a><a href="cookies.html" data-consent-settings>Cookie-Einstellungen</a></nav></div>
+    <div class="footer-top"><div><a class="brand" href="/" aria-label="stackr – Startseite"><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M32 6 46 29H18Z" fill="#007782"/><path d="M18 35h28L32 58Z" fill="currentColor"/></svg><span>stackr</span></a><p>Buchhaltung für Selbstständige.</p></div><nav aria-label="Ratgeber und Rechtliche Informationen"><a href="buchhaltungssoftware-reseller.html">Software-Vergleich</a><a href="buchhaltung-reseller-vinted.html">Reseller &amp; Vinted</a><a href="euer-software.html">EÜR-Software</a><a href="rechnung-schreiben-kleinunternehmer.html">Rechnung &amp; XRechnung</a><a href="eigenbeleg-privatankauf-reseller.html">Eigenbeleg</a><a href="lager-bestandsfuehrung-reseller.html">Lager für Reseller</a><a href="kleinunternehmergrenze-2026-2027.html">Kleinunternehmergrenze</a><a href="datev-export-selbststaendige.html">DATEV-Export</a><a href="buchhaltung-gbr.html">GbR</a><a href="dac7-reseller-plattformmeldung.html">DAC7</a><a href="differenzbesteuerung-reseller.html">Differenzbesteuerung § 25a</a><a href="gewinn-pro-artikel-reseller.html">Gewinn pro Artikel</a><a href="impressum.html">Impressum</a><a href="datenschutz.html">Datenschutz</a><a href="agb.html">AGB</a><a href="cookies.html">Cookies</a><a href="refund.html">Widerruf</a><a href="barrierefreiheit.html">Barrierefreiheit</a><a href="verfahrensdokumentation.html">Verfahrensdokumentation</a><a href="kuendigen.html">Verträge hier kündigen</a><a href="cookies.html" data-consent-settings>Cookie-Einstellungen</a></nav></div>
     <p class="copyright">© 2026 stackr</p>
   </footer>
   <script type="application/ld+json">{
@@ -250,6 +271,16 @@
       "url": "https://getstackr.de/",
       "inLanguage": "de",
       "publisher": { "@id": "https://getstackr.de/#organisation" },
+      "featureList": [
+        "Rechnungen als PDF und XRechnung 3.0 (UN/CEFACT CII) erstellen",
+        "E-Rechnungen (XRechnung und ZUGFeRD) empfangen",
+        "Kleinunternehmerregelung (§ 19 UStG) ohne Umsatzsteuerausweis (§ 14c-Schutz)",
+        "Einnahmenüberschussrechnung (EÜR) und Belegverwaltung",
+        "Lager & Bestandsführung mit Differenzbesteuerung (§ 25a UStG) und Eigenbelegen",
+        "DATEV-Export (SKR 03 / SKR 04) inkl. Beleg-ZIP und Lesezugriff für Steuerberater",
+        "GbR- und eGbR-Gewinnverteilung auf Gesellschafter",
+        "Lokale Browser-Speicherung mit optionalem Ende-zu-Ende-verschlüsseltem Cloud-Sync"
+      ],
       "offers": [
         {
           "@type": "Offer",

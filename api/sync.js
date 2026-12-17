@@ -32,6 +32,7 @@ var alertOps = require('./_alert.js').alertOps;
 var _log     = require('./_log.js');
 var gesperrt = require('./_gesperrt.js');
 var store    = require('./_sync-store.js');
+var db       = require('./_db.js');
 var setzeCorsOrigin = require('./_cors.js');
 
 // Zugangs-Check — zwei unabhängige Wege, Zugang sobald EINER bestätigt (identisch zu
@@ -294,6 +295,14 @@ module.exports = async function handler(req, res) {
         if (action === 'push') {
             // Grantee (StB) ist strikt read-only: nie in fremde Owner-Keys schreiben
             if (body.owner) return res.status(403).json({ error: 'readonly' });
+            // R9: Führt der Server die Firma, nimmt der alte Cloud-Sync nichts mehr an (auch von
+            // Tabs mit altem Code). Fehler hier (kein Mitglied, Migration fehlt) sperren nichts.
+            if (scope !== '__account' && db.isConfigured()) {
+                var modus = null;
+                try { modus = await db.rpc('firma_modus', { p_user: userId, p_company: scope, p_server_fuehrt: null }, 3000); }
+                catch (e) {}
+                if (modus && modus.server_fuehrt) return res.status(409).json({ error: 'umgezogen' });
+            }
             var expected = parseInt(body.version, 10);
             if (isNaN(expected) || expected < 0) return res.status(400).json({ error: 'bad_version' });
             if (typeof body.iv !== 'string') return res.status(400).json({ error: 'bad_payload' });

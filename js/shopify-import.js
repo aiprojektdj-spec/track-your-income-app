@@ -42,6 +42,11 @@ const ShopifyImport = {
     //            verkaeufe[], erstattungen[] }
     importiere(order, opts) {
         opts = opts || {};
+        // R7: Bei „Server führt“ kommt die Retourennummer vom Server (async) — bis R10 nicht unterstützt,
+        // lieber vorab ablehnen als Verkäufe buchen und die Erstattung scheitern lassen.
+        if (typeof ServerStore !== 'undefined' && ServerStore.vergibtNummer(Store._companyId)) {
+            return { status: 'pruefen', gruende: ['Shopify-Import bei „Server führt“ folgt mit R10 (Retourennummer vom Server)'], hinweise: [], verkaeufe: [], erstattungen: [] };
+        }
         const vorhanden = (opts.shop && order && order.id != null) ? this._verkaeufe(opts.shop, order.id) : [];
         let status, gruende = [], hinweise = [], verkaeufe = vorhanden;
 

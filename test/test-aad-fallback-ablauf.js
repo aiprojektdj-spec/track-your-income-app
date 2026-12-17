@@ -77,4 +77,16 @@ assert.ok(/NACH diesem Datum ersatzlos entfernen: diesen Block, die Variable all
     'Aufräum-Hinweis am Ablaufdatum nennt beide Stellen');
 pass++; console.log('✓ Aufräum-Auftrag steht im Code');
 
-console.log('\n' + pass + '/6 Tests bestanden ✅');
+// 6) Selbstheilung (2026-12-01): Ein Scope, der nur über den Fallback lesbar war, wird sofort
+//    neu gepusht. Ohne das blieb Alt-Chiffrat unveränderter Firmen bis zum Stichtag liegen und
+//    der Sync stand danach mit key_mismatch.
+assert.ok(/ohneAad = true;/.test(wsrc) && /ohneAad: ohneAad/.test(wsrc),
+    'Worker meldet, dass nur der Fallback gegriffen hat');
+assert.ok(/ohneAad = !!cw\.ohneAad;/.test(src), 'Worker-Meldung wird übernommen');
+const inlineCatch = src.slice(src.indexOf('if (!allowNoAad) throw e;'), src.indexOf('function _markiereOhneAad'));
+assert.ok(/ohneAad = true;/.test(inlineCatch), 'Inline-Fallback setzt ohneAad');
+assert.ok(/if \(remote === null \|\| merged\.remoteDirty \|\| fehlend\.length \|\| remote\._ohneAad\)/.test(src),
+    'Push-Bedingung in _syncScope enthält remote._ohneAad');
+pass++; console.log('✓ Alt-Chiffrat wird beim nächsten Sync mit AAD neu geschrieben');
+
+console.log('\n' + pass + '/7 Tests bestanden ✅');

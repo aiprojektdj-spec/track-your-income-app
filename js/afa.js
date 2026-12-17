@@ -17,6 +17,18 @@ const Afa = {
         return { jahr: parseInt(d.slice(0, 4), 10), monat: parseInt(d.slice(5, 7), 10) - 1 };
     },
 
+    _r2(v) {
+        if (typeof RechnungSummen !== 'undefined' && RechnungSummen.r2) return RechnungSummen.r2(v);
+        const n = Number(v) || 0;
+        return (n < 0 ? -1 : 1) * Math.round(Math.abs(n) * 100 + 1e-7) / 100;
+    },
+
+    _parseLocal(datum) {
+        if (typeof Utils !== 'undefined' && Utils.parseLocalDate) return Utils.parseLocalDate(datum);
+        const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(datum || '').trim());
+        return m ? new Date(+m[1], +m[2] - 1, +m[3]) : new Date(datum);
+    },
+
     // AfA für eine Anlage in einem bestimmten Jahr, unter Berücksichtigung eines Abgangs
     _calcJahresAfa(asset, year) {
         if (asset.storniert) return 0;
@@ -25,7 +37,7 @@ const Afa = {
         if (!ab || year < ab.jahr) return voll;
         if (year > ab.jahr) return 0;
         if (asset.methode === 'sofort') return voll;   // GWG: voll im Anschaffungsjahr, kein Restwert
-        const kauf = new Date(asset.anschaffungsdatum);
+        const kauf = this._parseLocal(asset.anschaffungsdatum);
         const kaufJahr = kauf.getFullYear(), kaufMonat = kauf.getMonth();
         const nd = parseInt(asset.nutzungsdauer) || 1;
         // Monate, die der Plan diesem Jahr zuordnet, und davon die Monate bis einschließlich Abgang
@@ -42,17 +54,17 @@ const Afa = {
         const ab = this._abgang(asset);
         if (!ab || ab.jahr !== year || asset.storniert) return 0;
         const ak = parseFloat(asset.anschaffungskosten) || 0;
-        const kaufJahr = new Date(asset.anschaffungsdatum).getFullYear();
+        const kaufJahr = this._parseLocal(asset.anschaffungsdatum).getFullYear();
         let bw = ak;
         for (let y = kaufJahr; y <= year; y++) bw -= this._calcJahresAfa(asset, y);
-        return bw > 0.005 ? Math.round(bw * 100) / 100 : 0;
+        return bw > 0.005 ? this._r2(bw) : 0;
     },
 
     // Plan-AfA ohne Abgang
     _planJahresAfa(asset, year) {
         const ak = parseFloat(asset.anschaffungskosten) || 0;
         const nd = parseInt(asset.nutzungsdauer) || 1;
-        const kaufDatum = new Date(asset.anschaffungsdatum);
+        const kaufDatum = this._parseLocal(asset.anschaffungsdatum);
         const kaufJahr = kaufDatum.getFullYear();
         const kaufMonat = kaufDatum.getMonth(); // 0-indexed
 
@@ -116,11 +128,11 @@ const Afa = {
         const ak = parseFloat(asset.anschaffungskosten) || 0;
         const nd = parseInt(asset.nutzungsdauer) || 1;
         const regel = this._degressivRegel(asset.anschaffungsdatum);
-        const kaufDatum = new Date(asset.anschaffungsdatum);
+        const kaufDatum = this._parseLocal(asset.anschaffungsdatum);
         const kaufJahr = kaufDatum.getFullYear();
         const kaufMonat = kaufDatum.getMonth();
         const degRate = Math.min((1 / nd) * regel.faktor, regel.cap);
-        const r2 = v => Math.round(v * 100) / 100;
+        const r2 = v => this._r2(v);
         const plan = {};
         let bw = ak, restMonate = nd * 12, linear = false;
         for (let y = kaufJahr; restMonate > 0 && bw > 0; y++) {
@@ -143,7 +155,7 @@ const Afa = {
         if (ab && year >= ab.jahr) return 0;
         const ak = parseFloat(asset.anschaffungskosten) || 0;
         let bw = ak;
-        const kaufJahr = new Date(asset.anschaffungsdatum).getFullYear();
+        const kaufJahr = this._parseLocal(asset.anschaffungsdatum).getFullYear();
         for (let y = kaufJahr; y <= year; y++) {
             bw -= this._calcJahresAfa(asset, y);
         }
@@ -169,7 +181,7 @@ const Afa = {
         const rows = aktive.map(a => {
             const ak = parseFloat(a.anschaffungskosten) || 0;
             const nd = parseInt(a.nutzungsdauer) || 1;
-            const kaufJahr = new Date(a.anschaffungsdatum).getFullYear();
+            const kaufJahr = this._parseLocal(a.anschaffungsdatum).getFullYear();
             const afaJahr = this._calcJahresAfa(a, year);
             const bwEnde = this._buchwertEnde(a, year);
             const fertigJahr = kaufJahr + nd - 1;
@@ -208,7 +220,7 @@ const Afa = {
             : '';
 
         // Kumulierte AfA aller Jahre für Gesamtübersicht
-        const kaufJahre = [...new Set(aktive.map(a => new Date(a.anschaffungsdatum).getFullYear()))].sort();
+        const kaufJahre = [...new Set(aktive.map(a => this._parseLocal(a.anschaffungsdatum).getFullYear()))].sort();
         const minJahr = kaufJahre.length > 0 ? Math.min(...kaufJahre) : year;
 
         return `
@@ -409,13 +421,21 @@ const Afa = {
         akInput.addEventListener('input', () => {
             if (methodeManuellGesetzt) return;
             const ak = akNettoForm();
-            methodeSel.value = (ak > 0 && ak <= 800) ? 'sofort' : 'linear';
+            const datumEl = document.getElementById('afa_datum');
+            methodeSel.value = (ak > 0 && ak <= this._gwgGrenze(datumEl && datumEl.value)) ? 'sofort' : 'linear';
             updateSofortState();
         });
         updateSofortState();
     },
 
     _editAnlage(id) { this._openForm(id); },
+
+    // GWG-Grenze §6 Abs. 2 S. 1 EStG (netto) je Anschaffungsdatum — Muster wie _eAutoGrenze
+    // (CLAUDE.md Regel 7). Annahme: für jedes Datum 800 €, wie vorher die feste Zahl; ältere
+    // Grenzen sind nicht abgebildet.
+    _gwgGrenze(anschaffung) {
+        return 800;
+    },
 
     // Netto-AK für die GWG-Grenze (E-02)
     _gwgNetto(ak, ustEnthalten) {
@@ -441,6 +461,12 @@ const Afa = {
         if (d < '2025-07-01') return 70000;
         return 100000;
     },
+    // 1 % des Listenpreises je Monat (§6 Abs. 1 Nr. 4 S. 2 EStG) und 80 % davon als USt-Bemessung
+    // (Abschn. 15.23 Abs. 5 UStAE) — als Jahresfunktion (CLAUDE.md Regel 7). Annahme: für jedes
+    // Datum dieselben Werte, wie vorher die festen 0.01 und 0.8.
+    _kfzPauschalen(datum) {
+        return { satz: 0.01, ustBemessung: 0.8 };
+    },
     _kfzFaktor(asset) {
         const d = String(asset.anschaffungsdatum || '');
         const beguenstigt = d >= '2019-01-01' && d < '2031-01-01';
@@ -461,7 +487,8 @@ const Afa = {
         ((typeof Store !== 'undefined' && Store.getAfaAnlagen) ? Store.getAfaAnlagen() : []).filter(a => this._hat1Prozent(a)).forEach(a => {
             const blp = parseFloat(a.bruttolistenpreis) || 0;
             const abger = Math.floor(blp / 100) * 100;
-            const wert = Math.floor(blp * this._kfzFaktor(a) / 100) * 100 * 0.01;
+            const pausch = this._kfzPauschalen(a.anschaffungsdatum);
+            const wert = Math.floor(blp * this._kfzFaktor(a) / 100) * 100 * pausch.satz;
             const vst = regelAm(a.anschaffungsdatum);
             const von = String(a.anschaffungsdatum).slice(0, 7);
             const bis = a.abgangsdatum ? String(a.abgangsdatum).slice(0, 7) : '9999-12';
@@ -471,8 +498,8 @@ const Afa = {
                 const mon = y + '-' + String(m).padStart(2, '0');
                 if (mon > ende) break;
                 if (mon >= von && mon <= bis) {
-                    const bemessung = vst && regelAm(mon + '-01') ? Math.round(abger * 0.01 * 0.8 * 100) / 100 : 0;
-                    monate.push({ anlageId: a.id, monat: mon, wert, bemessung, ust: Math.round(bemessung * 19) / 100 });
+                    const bemessung = vst && regelAm(mon + '-01') ? this._r2(abger * pausch.satz * pausch.ustBemessung) : 0;
+                    monate.push({ anlageId: a.id, monat: mon, wert, bemessung, ust: this._r2(bemessung * 0.19) });
                 }
                 if (++m > 12) { m = 1; y++; }
             }
@@ -483,7 +510,7 @@ const Afa = {
 
     _saveForm(existingId) {
         const bez = document.getElementById('afa_bez')?.value?.trim();
-        const datum = document.getElementById('afa_datum')?.value;
+        const datum = Utils.getDateInputValue('afa_datum');
         const ak = parseFloat(document.getElementById('afa_ak')?.value) || 0;
         let nd = parseInt(document.getElementById('afa_nd')?.value) || 0;
         const methode = document.getElementById('afa_methode')?.value || 'linear';
@@ -495,10 +522,10 @@ const Afa = {
 
         if (!bez) { Utils.showToast('Bezeichnung fehlt', 'error'); return; }
         if (!datum) { Utils.showToast('Datum fehlt', 'error'); return; }
-        if (!Number.isFinite(ak) || ak <= 0 || ak > 99999999) { Utils.showToast('Anschaffungskosten ungültig', 'error'); return; }
+        if (!Number.isFinite(ak) || ak <= 0 || ak > 99999999) { Utils.showToast('Anschaffungskosten ungültig. Bitte einen Betrag über 0 € eingeben.', 'error'); return; }
         // §6 Abs.2 EStG: Sofortabschreibung nur für GWG bis 800€ netto — sonst Bußgeldrisiko bei Betriebsprüfung
         if (ustEnthalten >= ak && ustEnthalten > 0) { Utils.showToast('Die enthaltene USt muss kleiner als die Anschaffungskosten sein', 'error'); return; }
-        if (methode === 'sofort' && this._gwgNetto(ak, ustEnthalten) > 800) { Utils.showToast('Sofortabschreibung (GWG) nur bis 800€ netto AK zulässig (§6 Abs.2 EStG)', 'error'); return; }
+        if (methode === 'sofort' && this._gwgNetto(ak, ustEnthalten) > this._gwgGrenze(datum)) { Utils.showToast('Sofortabschreibung (GWG) nur bis 800€ netto AK zulässig (§6 Abs.2 EStG)', 'error'); return; }
         if (methode === 'sofort') nd = 1; // Nutzungsdauer irrelevant bei Sofortabschreibung
         // §7 Abs.2 EStG: degressiv nur bei Anschaffung in einem begünstigten Zeitfenster (T08)
         if (methode === 'degressiv' && !this._degressivRegel(datum)) {
@@ -548,7 +575,7 @@ const Afa = {
         if (erlRaw === null) return;
         const _e = erlRaw.trim();
         const erl = !_e ? 0 : parseFloat(_e.indexOf(',') !== -1 ? _e.replace(/\./g, '').replace(',', '.') : _e);   // 1.234,56 oder 1234.56
-        if (!Number.isFinite(erl) || erl < 0) { Utils.showToast('Ungültiger Verkaufserlös', 'error'); return; }
+        if (!Number.isFinite(erl) || erl < 0) { Utils.showToast('Ungültiger Verkaufserlös. Bitte 0 € oder einen positiven Betrag eingeben.', 'error'); return; }
         const r = Store.abgangAfaAnlage(id, datum.trim());
         if (!r.ok) { Utils.showToast(r.fehler, 'error'); return; }
         if (erl > 0) {

@@ -84,7 +84,7 @@ async function doEncrypt(msg) {
 async function doDecrypt(msg) {
     var ct = (typeof msg.ct === 'string') ? unb64(msg.ct) : msg.ct;
     var iv = (typeof msg.iv === 'string') ? unb64(msg.iv) : msg.iv;
-    var pt;
+    var pt, ohneAad = false;
     try {
         var params = { name: 'AES-GCM', iv: iv };
         if (msg.aad) params.additionalData = msg.aad;
@@ -95,10 +95,12 @@ async function doDecrypt(msg) {
         // der Worker kennt das Datum nicht und soll es auch nicht kennen.
         if (!msg.allowNoAad) throw e;
         pt = await self.crypto.subtle.decrypt({ name: 'AES-GCM', iv: iv }, msg.key, ct);
+        ohneAad = true;
     }
     pt = new Uint8Array(pt);
     if (istGzip(pt)) pt = await gzipBytes(pt, true);
-    return { json: new TextDecoder().decode(pt) };
+    // ohneAad sagt dem Aufrufer: Scope muss neu (mit AAD) geschrieben werden.
+    return { json: new TextDecoder().decode(pt), ohneAad: ohneAad };
 }
 
 self.onmessage = async function (ev) {

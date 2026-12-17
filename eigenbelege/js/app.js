@@ -30,7 +30,14 @@ async function _ebEnsureStoreReady() {
 
 const EB = {
     getBelege:        () => _ebRead('eigenbelege_belege', []),
-    saveBelege:       v  => _ebWrite('eigenbelege_belege', v),
+    // R7 (E4): _ebWrite umgeht Store.set — Nur-Lese-Sperre (offline bei „Server führt“, StB-Ansicht) hier prüfen
+    saveBelege(v) {
+        if (typeof Store !== 'undefined' && Store._isReadonlyCompany()) {
+            Store._refuseReadonly('eigenbelege_belege');
+            throw new Error('Nur lesen — Eigenbeleg nicht gespeichert');
+        }
+        _ebWrite('eigenbelege_belege', v);
+    },
     getKategorien:    () => _ebRead('eigenbelege_kategorien', []),
     saveKategorien:   v  => _ebWrite('eigenbelege_kategorien', v),
 
@@ -64,6 +71,22 @@ const EB = {
         const s = this.getEinstellungen();
         const n = this.bumpNum();
         return `${s.prefix||'EB'}-${new Date().getFullYear()}-${String(n).padStart(3,'0')}`;
+    },
+    // R7 (E1/E2): bei „Server führt“ vergibt der Server die Nummern (js/server-store.js), sonst
+    // lokal über genId. Ohne Server-Antwort wirft es (Hinweis kommt von ServerStore).
+    async neueIds(anzahl) {
+        const co = localStorage.getItem('oyi_active_company') || '';   // dieselbe Firma wie _ebPrefix
+        if (typeof ServerStore === 'undefined' || !ServerStore.vergibtNummer(co)) {
+            const l = [];
+            for (let i = 0; i < anzahl; i++) l.push(this.genId());
+            return l;
+        }
+        const l = await ServerStore.ebNummern(co, anzahl);
+        // lokalen Zähler nur für die Vorschau (peekId) auf die höchste Server-Nummer heben
+        let jahr = 0, max = 0;
+        l.forEach(nr => { const m = /-(\d{4})-(\d+)$/.exec(nr); if (m && +m[2] > max) { jahr = +m[1]; max = +m[2]; } });
+        if (max && this.getNextNum() <= max) _ebWrite('eigenbelege_naechste_nummer', { year: jahr, num: max + 1 });
+        return l;
     },
 
     // ── Produkt-Vorlagen ──
@@ -279,7 +302,7 @@ window.addEventListener('themechange', () => {
 function renderDashboard() {
     const belege  = EB.getBelege();
     const year    = new Date().getFullYear();
-    const thisYear= belege.filter(b => (b.belegDatum||'').startsWith(String(year)));
+    const thisYear= belege.filter(b => (b.belegDatum||'').startsWith(String(year)) && EigenbelegStatus.zaehlt(b));
     const summe   = thisYear.reduce((a,b) => a+(b.betragBrutto||0), 0);
 
     const zwMap={}, katMap={};
@@ -929,7 +952,8 @@ async function saveBeleg(e, editId) {
     const brutto   = (parseFloat(bruttoRaw) || 0);
     const mwstSatz = parseInt(document.getElementById('eb-mwst').value || 0);
     const { netto, mwst } = calcMwst(brutto, mwstSatz);
-    const id  = editId || EB.genId();
+    let id = editId;
+    if (!id) { try { id = (await EB.neueIds(1))[0]; } catch (err) { return; } }   // R7: Nummer ggf. vom Server
     const old = editId ? EB.getBelege().find(b=>b.id===editId) : null;
     if (editId && isBelegGesperrt(old)) {
         toast('Dieser Eigenbeleg liegt in einer GoBD-festgeschriebenen Periode und kann nicht mehr bearbeitet werden.', 'warning');
@@ -1223,6 +1247,7 @@ function renderAlle() {
             <div style="display:flex;gap:8px">
                 <button class="btn btn-secondary" data-action="eb-export-csv"><i class="ti ti-table-export"></i> CSV</button>
                 <button class="btn btn-secondary" data-action="eb-export-json"><i class="ti ti-database-export"></i> Backup</button>
+                <button class="btn btn-secondary" data-action="eb-import-csv"><i class="ti ti-table-import"></i> CSV importieren</button>
                 <button class="btn btn-primary"   data-action="eb-navigate" data-page="neu"><i class="ti ti-plus"></i> Neuer Eigenbeleg</button>
             </div>
         </div>
@@ -1285,7 +1310,7 @@ function applyFilter() {
     const tbl   = document.getElementById('belege-table');
     const foot  = document.getElementById('belege-footer');
     // Stornierte Belege bleiben sichtbar (GoBD), zaehlen aber nicht in die Summen mit.
-    const aktiv = res.filter(x=>!x.storniert);
+    const aktiv = res.filter(x=>!x.storniert && EigenbelegStatus.zaehlt(x));   // unbestaetigte zaehlen nicht mit
     const total = aktiv.reduce((a,x)=>a+(x.betragBrutto||0), 0);
     const bar   = aktiv.filter(x=>x.zahlungsweg==='bar').reduce((a,x)=>a+(x.betragBrutto||0), 0);
 
@@ -1311,7 +1336,7 @@ function applyFilter() {
                 const vName = x.verkäufer?.name || x.empfaenger || '—';
                 const storniert = !!x.storniert;
                 return `<tr${storniert ? ' style="opacity:.5"' : ''}>
-                    <td><span style="font-family:monospace;font-size:11px;color:var(--accent-light)">${x.id}</span>${storniert ? ' <span class="badge" style="background:#dc262622;color:#dc2626">Storniert</span>' : ''}</td>
+                    <td><span style="font-family:monospace;font-size:11px;color:var(--accent-light)">${x.id}</span>${storniert ? ' <span class="badge" style="background:#dc262622;color:#dc2626">Storniert</span>' : ''}${!storniert && !EigenbelegStatus.zaehlt(x) ? ' <span class="badge" style="background:#f59e0b22;color:#b45309">Unbestätigt</span>' : ''}</td>
                     <td style="white-space:nowrap">${datum(x.belegDatum)}</td>
                     <td>${esc(vName)}</td>
                     <td style="max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${esc(x.zweck||'')}">${esc(x.zweck||'—')}</td>
@@ -1320,6 +1345,7 @@ function applyFilter() {
                     <td style="text-align:right;font-weight:600;white-space:nowrap">${euro(x.betragBrutto)}</td>
                     <td style="white-space:nowrap">
                         <button class="action-btn" data-action="eb-view" data-id="${x.id}"   aria-label="Ansehen" title="Ansehen"><i class="ti ti-eye"></i></button>
+                        ${!storniert && !EigenbelegStatus.zaehlt(x) ? `<button class="btn btn-small btn-primary" data-action="eb-confirm-beleg" data-id="${esc(x.id)}" title="Beleg prüfen und bestätigen: erst dann zählt er in EÜR und DATEV">Bestätigen</button>` : ''}
                         ${storniert ? '' : `<button class="action-btn action-btn-accent" data-action="eb-edit" data-id="${x.id}"   aria-label="Bearbeiten" title="Bearbeiten"><i class="ti ti-pencil"></i></button>`}
                         <button class="action-btn" data-action="eb-print" data-id="${x.id}"  aria-label="PDF / Drucken" title="PDF / Drucken"><i class="ti ti-file-download"></i></button>
                         ${storniert ? '' : `<button class="action-btn action-btn-danger" data-action="eb-delete" data-id="${x.id}" aria-label="Löschen" title="Löschen"><i class="ti ti-trash"></i></button>`}
@@ -1434,7 +1460,7 @@ function viewBeleg(id) {
                 ${b.foto&&!b.foto.startsWith('data:application')?`
                 <div style="margin-bottom:14px">
                     <div style="font-size:10px;text-transform:uppercase;color:var(--text-muted);margin-bottom:6px">Anhang</div>
-                    <img src="${b.foto}" style="max-width:100%;max-height:180px;border-radius:8px;border:1px solid var(--border)">
+                    <img src="${b.foto}" alt="Belegfoto" style="max-width:100%;max-height:180px;border-radius:8px;border:1px solid var(--border)">
                 </div>`:''}
                 <div style="border-top:1px solid var(--border);padding-top:10px;font-size:12px;color:var(--text-muted)">
                     <i class="ti ti-check" style="color:var(--success,#22c55e)"></i> Ausgestellt von: <strong>${esc(b.aussteller||'—')}</strong>
@@ -1463,6 +1489,38 @@ function editBeleg(id) {
         return;
     }
     renderNeu(id);
+}
+
+// Unbestaetigten (per CSV importierten) Beleg bestaetigen: erst danach zaehlt er in EUER/DATEV/Summen.
+// Periodensperre wie bei Bearbeiten; Audit-Eintrag mit altem und neuem Stand.
+function bestaetigeBeleg(id) {
+    const belege = EB.getBelege();
+    const idx = belege.findIndex(x => x.id === id);
+    const pruef = EigenbelegStatus.kannBestaetigen(belege[idx], { gesperrt: d => typeof Store !== 'undefined' && Store.isPeriodLocked(d) });
+    if (!pruef.ok) { toast(pruef.grund === 'Periode festgeschrieben' ? 'Dieser Eigenbeleg liegt in einer GoBD-festgeschriebenen Periode und kann nicht mehr bestätigt werden.' : pruef.grund + '.', 'warning'); return; }
+    if (!confirm(`Eigenbeleg ${id} bestätigen?
+Der Beleg zählt danach in EÜR und DATEV-Export. Bitte vorher Betrag, Verkäufer, Zweck und Begründung prüfen.`)) return;
+    const old = belege[idx];
+    belege[idx] = EigenbelegStatus.bestaetigt(old, new Date().toISOString());
+    EB.saveBelege(belege);
+    if (typeof Store !== 'undefined') Store._addAuditEntry('bearbeitet', 'eigenbeleg', id, old, belege[idx], 'Eigenbeleg bestätigt');
+    toast('Eigenbeleg bestätigt', 'success');
+    applyFilter();
+}
+
+// CSV-Import (js/import-eigenbelege.js): Belege kommen unbestaetigt an; Nummer ueber EB.genId() wie im Formular.
+function csvImportOeffnen() {
+    EigenbelegImport.oeffneDialog({
+        kategorien: getAllKat(), begruendungen: BEGRUENDUNGEN,
+        bestand: () => EB.getBelege(),
+        gesperrt: d => typeof Store !== 'undefined' && Store.isPeriodLocked(d),
+        // _ebPrefix() liest localStorage, Store.setCompany() setzt Store._companyId: beide muessen dieselbe Firma meinen
+        firmaPasst: () => typeof Store === 'undefined' || (Store._companyId || '') === (localStorage.getItem('oyi_active_company') || ''),
+        modal: document.getElementById('modal'), openModal, closeModal, toast, nachImport: () => applyFilter(),
+        genId: () => EB.genId(), genIds: n => EB.neueIds(n), calcMwst, heute: today, einstellungen: EB.getEinstellungen(),
+        getBelege: () => EB.getBelege(), saveBelege: v => EB.saveBelege(v),
+        audit: (id, b) => { if (typeof Store !== 'undefined') Store._addAuditEntry('erstellt', 'eigenbeleg', id, null, b, 'Eigenbeleg erstellt (CSV-Import, unbestätigt): ' + id); }
+    });
 }
 
 // GoBD §146 Abs.4 HGB: kein physisches Löschen mehr — Storno-Flag, Beleg bleibt
@@ -1728,7 +1786,7 @@ body{font-family:Arial,sans-serif;font-size:13px;color:#1a1a1a;padding:24px;max-
 ${b.foto&&!b.foto.startsWith('data:application')?`
 <div style="margin-top:22px;padding-top:14px;border-top:1px solid #eee">
     <div style="font-size:10px;text-transform:uppercase;color:#666;margin-bottom:8px">Anhang – Foto</div>
-    <img src="${b.foto}" style="max-width:100%;max-height:260px;border-radius:8px;border:1px solid #eee">
+    <img src="${b.foto}" alt="Belegfoto" style="max-width:100%;max-height:260px;border-radius:8px;border:1px solid #eee">
 </div>`:''}
 
 <div class="footer">Eigenbeleg gemäß GoBD – Aufbewahrungspflicht 8 Jahre (§ 147 AO) | Erstellt: ${datum(b.erstelltAm)} | ${esc(s.firmenname||'')}</div>
@@ -2089,11 +2147,16 @@ function renderEbSubnav() {
         }).join('') +
         '</div></div>';
 }
-async function ebMount() {
+// Store auf die aktive Firma stellen (eingebettet und Standalone), sonst pruefen
+// Periodensperre und Audit gegen die leere Firma und der CSV-Import verweigert.
+function _ebSetStoreCompany() {
     if (typeof CompanyManager !== 'undefined' && typeof Store !== 'undefined' && Store.setCompany) {
         var id = CompanyManager.getActiveId();
         if (id) Store.setCompany(id);
     }
+}
+async function ebMount() {
+    _ebSetStoreCompany();
     await _ebEnsureStoreReady();   // eingebettet meist schon bereit (Host-App), Guard ist idempotent
     renderEbSubnav();
     navigate('dashboard');
@@ -2106,6 +2169,7 @@ window.EBApp = { mount: ebMount, navigate: navigate };
 // ═══════════════════════════════════════════════════════════════════
 if (!document.getElementById('moduleSubnav')) {
     async function _ebStandaloneBoot() {
+        _ebSetStoreCompany();
         await _ebEnsureStoreReady();
         navigate('dashboard');
 
@@ -2170,6 +2234,8 @@ document.addEventListener('click', function (e) {
         case 'eb-edit':               editBeleg(d.id); break;
         case 'eb-print':              printBeleg(d.id); break;
         case 'eb-delete':             deleteBeleg(d.id); break;
+        case 'eb-confirm-beleg':      bestaetigeBeleg(d.id); break;
+        case 'eb-import-csv':         csvImportOeffnen(); break;
         case 'eb-close':              closeModal(); break;
         case 'eb-close-edit':         closeModal(); editBeleg(d.id); break;
         case 'eb-select-lager':       selectLagerArtikel(Number(d.idx), d.id); closeModal(); break;

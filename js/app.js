@@ -192,7 +192,10 @@ const App = {
                 setTimeout(() => this.showBackupModal && this.showBackupModal(), 300);
             }
             // Backup-Hinweis-Banner (verzögert damit Seite erst gerendert ist)
-            setTimeout(() => this._showBackupBanner(), 2000);
+            setTimeout(() => {
+                this._showBackupBanner();
+                if (typeof Bestandscheck !== 'undefined') Bestandscheck.hinweisZeigen(); // R7: abgelehnte Entwürfe
+            }, 2000);
         }
     },
 
@@ -269,7 +272,7 @@ const App = {
         `;
 
         const footer = `
-            ${hasData ? `<button class="btn" id="updateBackupNow"><i class="ti ti-device-floppy"></i> Backup jetzt herunterladen</button>` : ''}
+            ${hasData ? `<button class="btn" id="updateBackupNow"><i class="ti ti-device-floppy"></i> Backup herunterladen (nur „${Utils.escapeHtml(BackupMerker.firmaName())}“)</button>` : ''}
             <button class="btn btn-primary" data-action="close-modal">Verstanden</button>
         `;
 
@@ -280,7 +283,7 @@ const App = {
             const data = Store.exportAll();
             const filename = `reselling_backup_v${newV}_${Utils.todayISO()}.json`;
             Utils.downloadFile(data, filename, 'application/json');
-            localStorage.setItem('last_backup_date', new Date().toISOString());
+            BackupMerker.exportiert();
             Utils.showToast('Backup heruntergeladen', 'success');
         });
     },
@@ -420,7 +423,8 @@ const App = {
             // Focus-Trap: Tab bleibt im Modal (WCAG 2.4.3)
             if (modalOpen && e.key === 'Tab') {
                 const modal = document.getElementById('modal');
-                const focusables = modal.querySelectorAll('button, input, select, textarea, [href], [tabindex]:not([tabindex="-1"])');
+                const focusables = Array.from(modal.querySelectorAll('button:not(:disabled), input:not([type="hidden"]):not(:disabled), select:not(:disabled), textarea:not(:disabled), [href], [tabindex]:not([tabindex="-1"])'))
+                    .filter(el => el.offsetParent !== null || el === document.activeElement);
                 if (!focusables.length) return;
                 const first = focusables[0], last = focusables[focusables.length - 1];
                 if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
@@ -490,7 +494,6 @@ const App = {
 
     // ── Dirty-Form Tracking ──────────────────────────────────────────────────
     _formDirty: false,
-    markDirty()  { this._formDirty = true; },
     markClean()  { this._formDirty = false; },
 
     // ── Backup-Hinweis-Banner (C) ─────────────────────────────────────────────
@@ -514,7 +517,7 @@ const App = {
                     data-action="app-backup-modal">Backup einrichten</button>
             <button style="background:none;border:none;cursor:pointer;color:var(--text-muted);
                            font-size:18px;padding:0 4px;line-height:1;"
-                    title="Hinweis schließen"
+                    title="Hinweis schließen" aria-label="Hinweis schließen"
                     data-action="app-dismiss-backup-banner">&times;</button>`;
         // Nach Topnav einfügen
         const topnav = document.querySelector('.topnav');
@@ -523,10 +526,6 @@ const App = {
     },
 
     _updateGbrTabVisibility() {
-        const isGbR = (typeof GbR !== 'undefined' && GbR.isPersonengesellschaft());
-        const gbrTabEl = document.getElementById('toolTabGbr');
-        if (gbrTabEl) gbrTabEl.style.display = isGbR ? '' : 'none';
-
         // Sidebar-Links je nach Rechtsform ein-/ausblenden
         if (typeof Rechtsform !== 'undefined') {
             const cfg = Rechtsform.getConfig();
@@ -634,15 +633,12 @@ const App = {
         // Akademie: Sidebar ausblenden → volle Breite
         if (sidebarEl) sidebarEl.classList.toggle('euer-hidden', page === 'akademie');
 
-        // GbR-Sektion ein-/ausblenden + Topnav-Tab zeigen/verbergen
+        // GbR-Sektion ein-/ausblenden
         const onGbr = (page === 'gbr');
-        const isGbR = (typeof GbR !== 'undefined' && GbR.isPersonengesellschaft());
         const gbrSection  = document.getElementById('gbrSidebarSection');
         const gbrItems    = document.getElementById('gbrSidebarItems');
-        const gbrTabEl    = document.getElementById('toolTabGbr');
         if (gbrSection) gbrSection.style.display = onGbr ? '' : 'none';
         if (gbrItems)   gbrItems.style.display   = onGbr ? '' : 'none';
-        if (gbrTabEl)   gbrTabEl.style.display   = isGbR ? '' : 'none';
 
         // GbR Tab aktiv markieren
         if (onGbr && typeof GbrModul !== 'undefined') {
@@ -660,10 +656,7 @@ const App = {
         if (euerItems)   euerItems.style.display    = (onEuer && !onGbr) ? '' : 'none';
 
         // Finanzen-Modul: transaktionale Seiten teilen sich eine persistente Sub-Nav
-        const onFinanzen = App.FINANZ_PAGES.includes(page);
         this._renderModuleSubnav(page);
-        const finanzTab = document.getElementById('toolTabFinanzen');
-        if (finanzTab) finanzTab.classList.toggle('active', onFinanzen);
 
         // Steuer & Soziales Sektion ein-/ausblenden
         // (afa + bankimport sind ins Finanzen-Modul gewandert → hier raus)
@@ -868,38 +861,7 @@ const App = {
                 <h2 style="margin:0 0 4px 0;font-size:20px;">Datenschutzhinweis</h2>
                 <p style="margin:0;color:var(--text-secondary);font-size:13px;">Gemäß Art. 13 DSGVO – einmalige Information zur Datenverarbeitung</p>
             </div>
-            <div class="agb-scroll-box">
-                <h3>Wer ist verantwortlich?</h3>
-                <p>Diese Software wird von Ihnen lokal betrieben. Verantwortlich für die Datenverarbeitung sind <strong>Sie als Nutzer</strong>. Ihre Buchhaltungsdaten werden standardmäßig ausschließlich lokal gespeichert und nicht übertragen — außer Sie aktivieren ausdrücklich den optionalen, Ende-zu-Ende-verschlüsselten Cloud-Sync (siehe Datenschutzerklärung, Ziffer 4). Für Login/Zahlung wird der Drittanbieter Whop genutzt.</p>
-
-                <h3>Welche Daten werden gespeichert?</h3>
-                <ul>
-                    <li><strong>Buchhaltungsdaten</strong>: Einkäufe, Verkäufe, Ausgaben, Rechnungen, Fahrtenbuch, Kassenbuch</li>
-                    <li><strong>Stammdaten</strong>: Kundendaten (Name, Adresse, E-Mail), Einstellungen</li>
-                    <li><strong>Protokolldaten</strong>: Änderungsprotokoll (Audit-Log) gemäß GoBD</li>
-                    <li><strong>App-Daten</strong>: Theme-Einstellungen, Backup-Zeitstempel, Onboarding-Status</li>
-                </ul>
-
-                <h3>Wo werden die Daten gespeichert?</h3>
-                <p>Alle Daten werden <strong>standardmäßig ausschließlich lokal auf Ihrem Gerät</strong> gespeichert – in <code>IndexedDB</code> und <code>localStorage</code> Ihres Browsers. Es findet keine Übertragung an externe Server statt, <strong>es sei denn</strong>, Sie aktivieren den optionalen Cloud-Sync (Ende-zu-Ende-verschlüsselt, EU-Server) — Details in der Datenschutzerklärung.</p>
-
-                <h3>Wie lange werden Daten gespeichert?</h3>
-                <p>Daten bleiben bis zur aktiven Löschung durch Sie erhalten. Steuerrelevante Unterlagen müssen nach <strong>§ 147 AO</strong> aufbewahrt werden — Rechnungen/Buchungsbelege 8 Jahre, Bücher und Aufzeichnungen (dazu zählt das Audit-Log) 10 Jahre; das Audit-Log ist daher aus rechtlichen Gründen nicht löschbar.</p>
-
-                <h3>Ihre Rechte (DSGVO Art. 15–22)</h3>
-                <ul>
-                    <li><strong>Auskunft</strong> (Art. 15): Alle Daten sind über „Backup & Daten → Backup herunterladen" einsehbar</li>
-                    <li><strong>Berichtigung</strong> (Art. 16): Daten können direkt in der App bearbeitet werden</li>
-                    <li><strong>Löschung</strong> (Art. 17): Über „Backup & Daten → Geschäftsdaten löschen" möglich (außer GoBD-Protokoll); löscht bei aktivem Cloud-Sync auch den verschlüsselten Cloud-Stand</li>
-                    <li><strong>Datenportabilität</strong> (Art. 20): Export als JSON oder CSV jederzeit verfügbar</li>
-                </ul>
-
-                <h3>Kundendaten in Rechnungen</h3>
-                <p>Wenn Sie Kundendaten (Name, Adresse) erfassen, verarbeiten Sie personenbezogene Daten im Sinne der DSGVO. <strong>Als Verantwortlicher müssen Sie Ihre Kunden bei der ersten Kontaktaufnahme über die Verarbeitung informieren</strong> (Art. 13 DSGVO – z.B. durch Datenschutzhinweis auf Rechnungen oder Website).</p>
-
-                <h3>Drittanbieter</h3>
-                <p>Diese Software lädt <strong>keine externen Ressourcen</strong> (keine CDNs, keine Analytics, keine Tracker). Google Fonts sind in der Einstellungs-Oberfläche verlinkt – bei Bedarf durch lokale Schriften ersetzbar.</p>
-            </div>
+            <div class="agb-scroll-box">${Willkommen.datenschutzText}</div>
             <div class="agb-modal-footer">
                 <p style="font-size:12px;color:var(--text-muted);margin-bottom:12px;">Dieser Hinweis wird einmalig angezeigt. Er kann jederzeit unter <strong>Einstellungen → Datenschutz</strong> erneut aufgerufen werden.</p>
                 <div style="display:flex;justify-content:flex-end;">
@@ -918,87 +880,21 @@ const App = {
     },
 
     showAgbModal() {
-        const overlay = document.getElementById('modalOverlay');
-        const modal = document.getElementById('modal');
-
-        modal.innerHTML = `
-            <div class="agb-modal-header">
-                <div style="font-size:28px;margin-bottom:8px;color:var(--accent);"><i class="ti ti-clipboard-text"></i></div>
-                <h2 style="margin:0 0 4px 0;font-size:20px;">Wichtige Hinweise zur Nutzung</h2>
-                <p style="margin:0;color:var(--text-secondary);font-size:13px;">Kurzfassung — es gelten die vollständigen AGB</p>
-            </div>
-            <div class="agb-scroll-box">
-                <p style="margin-top:0;">Es gelten die <strong><a href="agb.html" target="_blank" rel="noopener">Allgemeinen Geschäftsbedingungen</a></strong>
-                und die <a href="datenschutz.html" target="_blank" rel="noopener">Datenschutzerklärung</a>. Dort stehen
-                unter anderem Widerrufsrecht, Zahlungsbedingungen und Kündigung. Diese Übersicht ersetzt sie nicht,
-                sondern hebt drei Punkte hervor, die im Alltag am häufigsten zu Missverständnissen führen:</p>
-
-                <h3>Kein steuerlicher oder rechtlicher Rat</h3>
-                <p>Stackr ersetzt <strong>keinen Steuerberater</strong>. Alle Auswertungen — EÜR, Umsatzsteuer,
-                Gewinn, Margen — sind <strong>unverbindliche Hilfsmittel</strong> und vor der Abgabe an das Finanzamt
-                fachlich zu prüfen. Die GoBD-Funktionen (Protokoll, Storno, Prüfsummen) unterstützen dabei,
-                garantieren die steuerrechtliche Vollständigkeit aber nicht.</p>
-
-                <h3>Nutzung auf eigenes Risiko</h3>
-                <p>Die Software wird ohne Gewährleistung für Fehlerfreiheit bereitgestellt. Der Umfang der Haftung
-                ergibt sich aus den AGB; die gesetzlich zwingende Haftung (Vorsatz, grobe Fahrlässigkeit, Körper-
-                und Gesundheitsschäden) bleibt davon unberührt.</p>
-
-                <h3>Die Sicherung deiner Daten liegt bei dir</h3>
-                <p>Die Buchhaltungsdaten liegen <strong>lokal in deinem Browser</strong> (IndexedDB /
-                localStorage). Wird der Browser-Speicher gelöscht, sind sie weg. Lege regelmäßig ein
-                verschlüsseltes Backup an oder aktiviere Cloud-Sync — beides unter „Backup &amp; Daten".</p>
-            </div>
-            <div class="agb-modal-footer">
-                <label class="agb-checkbox-label" id="agbCheckLabel">
-                    <input type="checkbox" id="agbCheckbox">
-                    <span>Ich habe die <a href="agb.html" target="_blank" rel="noopener">AGB</a> und die
-                    <a href="datenschutz.html" target="_blank" rel="noopener">Datenschutzerklärung</a> gelesen und akzeptiere sie.</span>
-                </label>
-                <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:14px;">
-                    <button class="btn btn-danger" id="agbDeclineBtn">Ablehnen</button>
-                    <button class="btn btn-primary" id="agbAcceptBtn" disabled>Akzeptieren &amp; Starten</button>
-                </div>
-            </div>
-        `;
-
-        overlay.classList.add('active');
-
-        const checkbox = document.getElementById('agbCheckbox');
-        const acceptBtn = document.getElementById('agbAcceptBtn');
-        const declineBtn = document.getElementById('agbDeclineBtn');
-
-        checkbox.addEventListener('change', () => {
-            acceptBtn.disabled = !checkbox.checked;
-        });
-
-        acceptBtn.addEventListener('click', () => {
-            Utils.setAgbAccepted();
-            overlay.classList.remove('active');
-            this.bindGlobalEvents();
-            // DSGVO-Hinweis anzeigen, wenn noch nicht gesehen
-            if (!localStorage.getItem('dsgvo_notice_shown')) {
-                this.showDsgvoModal(() => {
-                    const settings = Store.getSettings();
-                    if (!settings.onboardingDone) this.showOnboarding();
-                    else this.navigate('dashboard');
-                });
-            } else {
-                const settings = Store.getSettings();
-                if (!settings.onboardingDone) this.showOnboarding();
+        Willkommen.show({
+            onAccept: () => {
+                this.bindGlobalEvents();
+                if (!Store.getSettings().onboardingDone) this.showOnboarding();
                 else this.navigate('dashboard');
+            },
+            onDecline: () => {
+                document.getElementById('content').innerHTML = `
+                    <div style="display:flex;flex-direction:column;align-items:center;justify-content:center;height:80vh;text-align:center;padding:40px;">
+                        <h2 style="color:var(--text-primary);margin-bottom:12px;">Nutzung nicht möglich</h2>
+                        <p style="color:var(--text-secondary);max-width:400px;">Die Nutzung dieser Software ist nur nach Akzeptanz der AGB möglich.<br><br>Bitte lade die Seite neu, um die Hinweise erneut anzuzeigen.</p>
+                        <button class="btn btn-primary" style="margin-top:24px;" data-action="reload">Seite neu laden</button>
+                    </div>
+                `;
             }
-        });
-
-        declineBtn.addEventListener('click', () => {
-            document.getElementById('content').innerHTML = `
-                <div style="display:flex;flex-direction:column;align-items:center;justify-content:center;height:80vh;text-align:center;padding:40px;">
-                    <h2 style="color:var(--text-primary);margin-bottom:12px;">Nutzung nicht möglich</h2>
-                    <p style="color:var(--text-secondary);max-width:400px;">Die Nutzung dieser Software ist nur nach Akzeptanz der AGB möglich.<br><br>Bitte lade die Seite neu, um die Hinweise erneut anzuzeigen.</p>
-                    <button class="btn btn-primary" style="margin-top:24px;" data-action="reload">Seite neu laden</button>
-                </div>
-            `;
-            overlay.classList.remove('active');
         });
     },
 
@@ -1083,11 +979,14 @@ const App = {
         const input = document.getElementById('set_webhook_' + key);
         const url = input ? input.value.trim() : '';
         if (!url) { Utils.showToast('Erst eine Webhook-URL eintragen', 'warning'); return; }
-        Utils.showToast('Sende Test-Payload …', 'info');
+        Utils.showToast('Sende Test-Nachricht …', 'info');
         const res = await Webhooks.test(key, url);
-        if (res.ok) Utils.showToast('Test-Payload gesendet (' + res.status + ')', 'success');
+        if (res.ok) Utils.showToast('Test-Nachricht an den Webhook gesendet', 'success');
         else if (res.error === 'not_allowed') Utils.showToast('Nur Make.com-Webhooks möglich (https://hook.….make.com/…)', 'error');
-        else Utils.showToast('Fehlgeschlagen: ' + (res.error || 'HTTP ' + res.status), 'error');
+        else {
+            console.error('[Webhook] Test fehlgeschlagen:', res.error || ('HTTP ' + res.status));
+            Utils.showToast('Test-Nachricht konnte nicht gesendet werden. Bitte die Webhook-URL in Make.com prüfen und erneut versuchen.', 'error');
+        }
     },
 
     // ── §19 UStG Jahresumsatz-Grenzprüfung ───────────────────────
@@ -1241,22 +1140,24 @@ const App = {
         // Auto-Backup läuft jetzt vollautomatisch via IndexedDB (Store._triggerAutoBackup)
         // Hier nur Erinnerung für manuelles JSON-Export alle 30 Tage
         if (typeof CloudSync !== 'undefined' && CloudSync.isHealthy()) return; // Cloud-Sync übernimmt bereits nachweislich das Backup
-        const lastBackup = localStorage.getItem('last_backup_date');
+        const lastBackup = BackupMerker.lesen('last_backup_date');
         if (!lastBackup) {
             setTimeout(() => {
-                Utils.showToast('Tipp: Regelmäßig Backup herunterladen — Backup & Daten im Menü', 'info');
+                Utils.showToast(`Tipp: Regelmäßig Backup für „${BackupMerker.firmaName()}“ herunterladen — Backup & Daten im Menü`, 'info');
             }, 4000);
             return;
         }
         const daysSince = Math.floor((Date.now() - new Date(lastBackup).getTime()) / 86400000);
         if (daysSince >= 30) {
             setTimeout(() => {
-                Utils.showToast(`Letztes Backup vor ${daysSince} Tagen — bitte herunterladen!`, 'warning');
+                Utils.showToast(`Letztes Backup für „${BackupMerker.firmaName()}“ vor ${daysSince} Tagen — bitte herunterladen!`, 'warning');
             }, 3000);
         }
     },
 
     showOnboarding() {
+        // Steuerberater ohne eigenes Abo richtet keine Firma ein (js/stb-share.js)
+        if (typeof StbShare !== 'undefined' && StbShare.mandantenStattOnboarding && StbShare.mandantenStattOnboarding()) return;
         // Show language picker first if not already chosen explicitly
         const langChosen = localStorage.getItem('stackr_lang_chosen');
         if (!langChosen) {
@@ -1356,7 +1257,7 @@ const App = {
         document.getElementById('onboarding').innerHTML = `
             <div class="onboarding-overlay">
                 <div class="onboarding-card" style="text-align:center;max-width:420px;">
-                    <div style="font-size:36px;color:var(--accent);margin-bottom:16px;">◆</div>
+                    <div style="font-size:36px;background:linear-gradient(#007782 50%,var(--text,#eee) 50%);-webkit-background-clip:text;background-clip:text;color:transparent;margin-bottom:16px;">◆</div>
                     <h2 style="margin-bottom:8px;">${L.t('ob.lang.title')}</h2>
                     <p style="color:var(--text-muted);font-size:13px;margin-bottom:32px;">${L.t('ob.lang.subtitle')}</p>
                     <div style="display:flex;gap:16px;justify-content:center;">
@@ -1848,7 +1749,7 @@ const App = {
                     <input type="color" class="form-input" id="set_primaryColor" value="${s.invoicePrimaryColor || '#10b981'}" style="height:42px;padding:4px;">
                 </div>
             </div>
-            ${s.logoBase64 ? `<div style="margin-top:8px;"><img src="${s.logoBase64}" style="max-height:60px;max-width:200px;object-fit:contain;border:1px solid var(--border);border-radius:6px;padding:4px;background:white;"></div>` : ''}
+            ${s.logoBase64 ? `<div style="margin-top:8px;"><img src="${s.logoBase64}" alt="Firmenlogo" style="max-height:60px;max-width:200px;object-fit:contain;border:1px solid var(--border);border-radius:6px;padding:4px;background:white;"></div>` : ''}
             ${(typeof GbR !== 'undefined') ? GbR.renderSettingsBlock() : ''}
             <hr style="border-color:var(--border);margin:16px 0;">
             <div class="section-title" style="margin-bottom:12px;">Make.com-Webhooks</div>
@@ -1902,8 +1803,8 @@ const App = {
                 steuernummer: document.getElementById('set_steuernummer').value.trim(),
                 ustId: document.getElementById('set_ustId').value.trim(),
                 ustMode: document.getElementById('set_ustMode').value,
-                _ustModeAb: (document.getElementById('set_ustModeAb') || {}).value || '',
-                taetigkeitsbeginn: (document.getElementById('set_taetigkeitsbeginn') || {}).value || '',
+                _ustModeAb: Utils.getDateInputValue('set_ustModeAb'),
+                taetigkeitsbeginn: Utils.getDateInputValue('set_taetigkeitsbeginn'),
                 ustVersteuerungsart: (document.getElementById('set_ustVersteuerungsart') || {}).value || 'soll',
                 ustVaPeriodenTyp: (document.getElementById('set_ustVaPeriodenTyp') || {}).value || 'quartal',
                 ustDauerfristverlaengerung: !!(document.getElementById('set_ustDauerfrist') || {}).checked,
@@ -2032,7 +1933,7 @@ const App = {
         let errors = [];
         try { errors = JSON.parse(localStorage.getItem('stackr_error_log') || '[]'); } catch (e) {}
         const si = this._getStorageInfo();
-        const co = (typeof Companies !== 'undefined' && Companies.getActive) ? Companies.getActive() : null;
+        const co = (typeof CompanyManager !== 'undefined') ? CompanyManager.getActive() : null;
         const lines = [
             'Stackr Diagnose-Export',
             '======================',
@@ -2074,11 +1975,11 @@ const App = {
 
     showBackupModal() {
         const si = this._getStorageInfo();
-        const lastBackup = localStorage.getItem('last_backup_date');
+        const lastBackup = BackupMerker.lesen('last_backup_date');
         const lastBackupStr = lastBackup ? Utils.formatDate(lastBackup.split('T')[0]) : 'Noch kein Backup';
         const fsFolder = Store.getFsBackupFolderName();
-        const fsLastFile = localStorage.getItem('_fs_backup_last_file') || '—';
-        const fsLastTs   = localStorage.getItem('_fs_backup_last');
+        const fsLastFile = BackupMerker.lesen('_fs_backup_last_file') || '—';
+        const fsLastTs   = BackupMerker.lesen('_fs_backup_last');
         const fsLastStr  = fsLastTs ? new Date(fsLastTs).toLocaleString('de-DE') : '—';
         const fsSupported = !!window.showDirectoryPicker;
 
@@ -2095,6 +1996,7 @@ const App = {
             </div>
             <div class="section" style="border:2px solid var(--success);border-radius:8px;padding:14px;background:rgba(34,197,94,0.04);margin-bottom:4px;">
                 <div class="section-title" style="color:var(--success);"><i class="ti ti-device-floppy"></i> Datei-Backup — Ordner auf deinem PC</div>
+                <p style="margin-bottom:8px;color:var(--text-secondary);font-size:12px;">Jede Datei enthält nur die gerade aktive Firma (<strong>${Utils.escapeHtml(BackupMerker.firmaName())}</strong>).</p>
                 ${!fsSupported ? `
                     <div style="background:rgba(220,38,38,0.1);border-radius:6px;padding:10px;font-size:13px;color:var(--danger);">
                         <i class="ti ti-alert-triangle"></i> Dein Browser unterstützt kein Datei-Backup. Bitte <strong>Chrome</strong> oder <strong>Edge</strong> verwenden.
@@ -2155,8 +2057,9 @@ const App = {
                 <div id="idbSnapshotsList" style="font-size:13px;color:var(--text-secondary);">Lade Snapshots…</div>
             </div>
             <div class="section">
-                <div class="section-title">Manuelles Backup herunterladen</div>
-                <p style="margin-bottom:8px;color:var(--text-secondary);font-size:13px;">Letztes manuelles Backup: <strong>${lastBackupStr}</strong></p>
+                <div class="section-title">Manuelles Backup — nur „${Utils.escapeHtml(BackupMerker.firmaName())}“</div>
+                <p style="margin-bottom:8px;color:var(--text-secondary);font-size:13px;">Enthält ausschließlich die aktive Firma. Weitere Firmen einzeln exportieren oder das Komplett-Backup unten nutzen.</p>
+                <p style="margin-bottom:8px;color:var(--text-secondary);font-size:13px;">Letztes Backup dieser Firma: <strong>${lastBackupStr}</strong></p>
                 <div style="display:flex;gap:10px;flex-wrap:wrap;">
                     <button class="btn btn-primary" id="exportBackupBtn"><i class="ti ti-package-export"></i> Backup herunterladen</button>
                     <button class="btn btn-secondary" id="exportEncryptedBtn"><i class="ti ti-lock"></i> Verschlüsseltes Backup</button>
@@ -2207,6 +2110,18 @@ const App = {
                 </div>
                 <input type="file" accept=".xlsx,.xls" id="xlsxImportFile" style="display:none;">
                 <div id="xlsxImportStatus" style="font-size:12px;color:var(--text-secondary);"></div>
+            </div>
+            <div class="section" style="border:1px solid var(--border);border-radius:8px;padding:14px;">
+                <div class="section-title"><i class="ti ti-braces"></i> JSON-Automation-Import (v1)</div>
+                <p style="color:var(--text-secondary);font-size:12px;margin-bottom:10px;">
+                    Versionierte JSON-Datei (<code>schemaVersion: 1</code>) mit Einkäufen, Verkäufen und Ausgaben importieren — mit Vorschau, <code>ext_id</code>-Dublettenschutz und Periodenprüfung.<br>
+                    <em>Stackr sendet nie Daten an eine KI; was du in deine KI kopierst, entscheidest du.</em>
+                </p>
+                <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                    <button class="btn btn-small" id="jsonAutoTemplateBtn"><i class="ti ti-download"></i> JSON-Beispiel herunterladen</button>
+                    <button class="btn btn-small" id="jsonAutoExportBtn"><i class="ti ti-file-export"></i> Bestand als JSON exportieren</button>
+                    <button class="btn btn-small btn-primary" id="jsonAutoImportOpenBtn"><i class="ti ti-upload"></i> JSON-Datei importieren</button>
+                </div>
             </div>
             <div class="section">
                 <div class="section-title"><i class="ti ti-stethoscope"></i> Diagnose für Support</div>
@@ -2386,7 +2301,8 @@ const App = {
                         this.closeModal();
                         App.navigate(App.currentPage);
                     }).catch(err => {
-                        Utils.showToast('Fehler: ' + err, 'error');
+                        console.error('[Backup] Wiederherstellen fehlgeschlagen:', err);
+                        Utils.showToast('Wiederherstellen fehlgeschlagen: ' + Utils.errorText(err, 'Bitte einen anderen Sicherungsstand wählen oder ein Backup importieren.'), 'error');
                     });
                 });
             });
@@ -2438,6 +2354,15 @@ const App = {
                     fsSelectBtn.disabled = true;
                     fsSelectBtn.textContent = 'Ordner wird gewählt…';
                     const handle = await Store.selectBackupFolder();
+                    // Leere App + Ordner mit Backups: Wiederherstellung anbieten statt leer dazuzuschreiben
+                    if (await BackupOrdner.leereAppSchuetzen(Store)) {
+                        this._updateFsBackupStatus(handle.name, true);
+                        this.closeModal();
+                        this.showBackupModal();
+                        document.getElementById('fsListBackupsBtn').click();
+                        Utils.showToast('Der Ordner enthält Backups. Wähle eines zum Wiederherstellen.', 'info');
+                        return;
+                    }
                     // Sofort ein Backup schreiben um Berechtigung zu testen
                     const filename = await Store.writeFileSystemBackup('einrichtung');
                     this._updateFsBackupStatus(handle.name, true);
@@ -2471,6 +2396,12 @@ const App = {
                         return;
                     }
                 }
+                if (await BackupOrdner.leereAppSchuetzen(Store)) {
+                    Utils.showToast('Die App enthält noch keine Daten, deshalb wurde nichts gesichert. Vorhandene Backups findest du unter „Vorhandene Backups“.', 'info');
+                    fsNowBtn.disabled = false;
+                    fsNowBtn.textContent = 'Jetzt sichern';
+                    return;
+                }
                 App.showSpinner('Backup wird geschrieben…');
                 const filename = await Store.writeFileSystemBackup('manuell');
                 App.hideSpinner();
@@ -2498,7 +2429,8 @@ const App = {
                     Utils.showToast('Keine Backup-Dateien im Ordner gefunden', 'info');
                     return;
                 }
-                const listHtml = files.slice(0, 30).map(f => {
+                // Alle Dateien zeigen: die neuesten koennen leer sein, die echten stehen dann weiter unten
+                const listHtml = files.map(f => {
                     // Datum aus Dateiname extrahieren — funktioniert mit und ohne Firmenname
                     const m = f.name.match(/(\d{4}-\d{2}-\d{2})_(\d{2}-\d{2}-\d{2})/);
                     const dateStr = m ? `${m[1]} ${m[2].replace(/-/g, ':')}` : f.name;
@@ -2510,20 +2442,24 @@ const App = {
                         <div style="font-size:13px;min-width:0;">
                             <span style="font-weight:500;">${dateStr}</span>
                             <span style="font-size:11px;color:var(--text-muted);margin-left:6px;">${Utils.escapeHtml(typeLabel)}</span>
+                            ${f.size != null ? `<span style="font-size:11px;color:var(--text-muted);margin-left:6px;">${Math.max(1, Math.round(f.size / 1024))} KB</span>` : ''}
                             ${otherFirma ? `<span style="font-size:10px;background:var(--warning-bg);color:var(--warning);border-radius:4px;padding:1px 5px;margin-left:6px;">andere Firma</span>` : ''}
                         </div>
                         <button class="btn btn-small btn-warning" data-fs-restore="${Utils.escapeHtml(f.name)}" style="white-space:nowrap;flex-shrink:0;">Wiederherstellen</button>
                     </div>`;
                 }).join('');
                 const otherCount = files.filter(f => !f.isCurrentCompany).length;
-                const totalExtra = files.length > 30 ? `<div style="font-size:12px;color:var(--text-muted);margin-top:8px;">… und ${files.length - 30} weitere</div>` : '';
+                const leerHinweis = BackupOrdner.appIstLeer(Store)
+                    ? '<div style="margin-bottom:10px;font-size:13px;">Wähle das neueste Backup mit deinen Daten. Sehr kleine Dateien sind meist leer.</div>'
+                    : '';
                 const modalBody = `
+                    ${leerHinweis}
                     <div style="margin-bottom:10px;font-size:13px;color:var(--text-secondary);">
                         Ordner: <strong>${Utils.escapeHtml(Store.getFsBackupFolderName())}</strong>
                         &nbsp;·&nbsp; ${files.length} Backup-Datei(en)
                         ${otherCount > 0 ? `<span style="font-size:11px;color:var(--text-muted);margin-left:8px;">(${otherCount} von anderen Firmen — gedimmt)</span>` : ''}
                     </div>
-                    <div style="max-height:400px;overflow-y:auto;">${listHtml}${totalExtra}</div>
+                    <div style="max-height:400px;overflow-y:auto;">${listHtml}</div>
                 `;
                 this.showModal('Backup-Dateien im Ordner', modalBody, '');
 
@@ -2577,23 +2513,23 @@ const App = {
             const data = Store.exportAll();
             const filename = 'reselling_backup_' + Utils.todayISO() + '.json';
             Utils.downloadFile(data, filename, 'application/json');
-            localStorage.setItem('last_backup_date', new Date().toISOString());
+            BackupMerker.exportiert();
             Utils.showToast('Backup heruntergeladen', 'success');
         });
 
         const cleanupBtn = document.getElementById('openCleanupBtn');
         if (cleanupBtn) cleanupBtn.addEventListener('click', () => this.showCleanupModal());
 
-        document.getElementById('exportEncryptedBtn').addEventListener('click', () => {
-            const pw = prompt('Passwort für verschlüsseltes Backup (mind. 8 Zeichen):');
+        document.getElementById('exportEncryptedBtn').addEventListener('click', async () => {
+            const pw = await PasswortDialog.frage('Passwort für verschlüsseltes Backup (mind. 8 Zeichen):', 'new-password');
             if (!pw) return;
             if (pw.length < 8) { Utils.showToast('Passwort zu kurz (min. 8 Zeichen)', 'error'); return; }
-            const pw2 = prompt('Passwort bestätigen:');
+            const pw2 = await PasswortDialog.frage('Passwort bestätigen:', 'new-password');
             if (pw !== pw2) { Utils.showToast('Passwörter stimmen nicht überein', 'error'); return; }
             this._encryptBackup(Store.exportAll(), pw).then(enc => {
                 const filename = 'reselling_backup_' + Utils.todayISO() + '.enc.json';
                 Utils.downloadFile(JSON.stringify(enc), filename, 'application/json');
-                localStorage.setItem('last_backup_date', new Date().toISOString());
+                BackupMerker.exportiert();
                 Utils.showToast('Verschlüsseltes Backup heruntergeladen', 'success');
             }).catch(err => Utils.showToast('Verschlüsseltes Backup fehlgeschlagen: ' + Utils.errorText(err, 'Bitte erneut versuchen.'), 'error'));
         });
@@ -2615,7 +2551,7 @@ const App = {
                     // Verschlüsseltes Backup erkennen
                     let jsonStr = raw;
                     if (parsed && parsed._encrypted === true) {
-                        const pw = prompt('Passwort für verschlüsseltes Backup:');
+                        const pw = await PasswortDialog.frage('Passwort für verschlüsseltes Backup:', 'current-password');
                         if (!pw) return;
                         jsonStr = await this._decryptBackup(parsed, pw);
                     }
@@ -2665,55 +2601,7 @@ const App = {
             reader.readAsText(file);
         });
 
-        // ---- Spaltenaufbau der Import-Vorlage: EINE Definition fuer beide Seiten ----
-        // Die Vorlage schreibt diese Kopfzeilen, und der Import prueft eingehende Dateien
-        // dagegen. Beides stand vorher getrennt da, und der Import las ueberhaupt keine
-        // Kopfzeile — er nahm stur Spalte 0,1,2… Traf der Blattname, passte aber die
-        // Spaltenfolge nicht, entstand stiller Unsinn MIT Erfolgsmeldung (an einer echten
-        // Datei gemessen: Versandkosten 3,29 wurden zu "3 Stueck", der Platzhalter "/" zur
-        // Einkaufsquelle). Getrennte Listen koennten ausserdem auseinanderlaufen, ohne dass
-        // es jemandem auffaellt.
-        //
-        // `schluessel` ist der normalisierte Name, gegen den geprueft wird; `titel` steht in
-        // der erzeugten Vorlage. Die Reihenfolge IST die Spaltenreihenfolge — sie entspricht
-        // den Indizes r[0], r[1], … im Import weiter unten.
-        const IMPORT_SPALTEN = {
-            einkauf: [
-                { schluessel: 'datum',        titel: 'Datum (JJJJ-MM-TT)', beispiel: '2026-01-15' },
-                { schluessel: 'marke',        titel: 'Marke',              beispiel: 'Nike' },
-                { schluessel: 'artikeltyp',   titel: 'Artikeltyp',         beispiel: 'Schuhe' },
-                { schluessel: 'groesse',      titel: 'Größe',              beispiel: '42' },
-                { schluessel: 'beschreibung', titel: 'Beschreibung',       beispiel: 'Air Max 90 White' },
-                { schluessel: 'ekpreis',      titel: 'EK-Preis (€)',       beispiel: '80' },
-                { schluessel: 'anzahl',       titel: 'Anzahl',             beispiel: '1' },
-                { schluessel: 'einkaufsquelle', titel: 'Einkaufsquelle',   beispiel: 'Privatkauf' },
-                { schluessel: 'notizen',      titel: 'Notizen',            beispiel: '' }
-            ],
-            verkauf: [
-                { schluessel: 'datum',        titel: 'Datum (JJJJ-MM-TT)',   beispiel: '2026-01-20' },
-                { schluessel: 'marke',        titel: 'Marke',                beispiel: 'Nike' },
-                { schluessel: 'artikeltyp',   titel: 'Artikeltyp',           beispiel: 'Schuhe' },
-                { schluessel: 'groesse',      titel: 'Größe',                beispiel: '42' },
-                { schluessel: 'beschreibung', titel: 'Beschreibung',         beispiel: 'Air Max 90 White' },
-                { schluessel: 'verkaufspreis', titel: 'Verkaufspreis (€)',   beispiel: '150' },
-                { schluessel: 'versandkaeufer', titel: 'Versand-Käufer (€)', beispiel: '0' },
-                { schluessel: 'plattformgebuehr', titel: 'Plattformgebühr (%)', beispiel: '5' },
-                { schluessel: 'versandverkaeufer', titel: 'Versand-Verkäufer (€)', beispiel: '4.99' },
-                { schluessel: 'verkaufsplattform', titel: 'Verkaufsplattform', beispiel: 'Vinted' },
-                { schluessel: 'kaeufer',      titel: 'Käufer',               beispiel: 'Max Muster' },
-                { schluessel: 'notizen',      titel: 'Notizen',              beispiel: '' }
-            ],
-            ausgaben: [
-                { schluessel: 'datum',        titel: 'Datum (JJJJ-MM-TT)',    beispiel: '2026-01-10' },
-                { schluessel: 'kategorie',    titel: 'Kategorie',             beispiel: 'Versandmaterial' },
-                { schluessel: 'beschreibung', titel: 'Beschreibung',          beispiel: 'Bubble-Wrap Rolle' },
-                { schluessel: 'betrag',       titel: 'Betrag (€)',            beispiel: '12.99' },
-                // Schluessel = der normalisierte Titel, sonst greift die Pruefung nicht
-                // ("Plattform / Lieferant" wird zu "plattformlieferant", nicht zu "lieferant").
-                { schluessel: 'plattformlieferant', titel: 'Plattform / Lieferant', beispiel: 'Amazon' },
-                { schluessel: 'notizen',      titel: 'Notizen',               beispiel: '' }
-            ]
-        };
+        // Spaltenaufbau der Vorlage (Download und Import-Pruefung): ExcelVorlageImport.SPALTEN
 
         // ---- Excel Template Download ----
         document.getElementById('xlsxTemplateBtn').addEventListener('click', () => {
@@ -2725,10 +2613,10 @@ const App = {
         this._buildXlsxTemplate = () => {
             const wb = XLSX.utils.book_new();
 
-            // Die drei Blaetter entstehen jetzt AUS IMPORT_SPALTEN — dieselbe Liste, gegen die
+            // Die drei Blaetter entstehen jetzt AUS ExcelVorlageImport.SPALTEN — dieselbe Liste, gegen die
             // der Import prueft. Kopfzeile und Pruefung koennen damit nicht auseinanderlaufen.
             [['Einkäufe', 'einkauf'], ['Verkäufe', 'verkauf'], ['Ausgaben', 'ausgaben']].forEach(([blatt, art]) => {
-                const spalten = IMPORT_SPALTEN[art];
+                const spalten = ExcelVorlageImport.SPALTEN[art];
                 const header = spalten.map(s => s.titel);
                 const beispiel = spalten.map(s => s.beispiel);
                 const ws = XLSX.utils.aoa_to_sheet([header, beispiel]);
@@ -2781,300 +2669,88 @@ const App = {
             reader.onload = (ev) => {
                 try {
                     const wb = XLSX.read(ev.target.result, { type: 'array', cellDates: true });
-                    let importedEinkauf = 0, importedVerkauf = 0, importedAusgaben = 0, skipped = 0;
+                    // Zeilenpruefung, Periodensperre, Dubletten und Anlage: js/import-excel-vorlage.js
+                    // (wie die CSV-Importe). Hier nur Datei lesen, Vorschau zeigen, Ergebnis melden.
+                    const X = ExcelVorlageImport;
+                    const blattZeilen = ws => XLSX.utils.sheet_to_json(ws, { header: 1, defval: '', blankrows: true });
+                    const opt = ws => ({
+                        heute: Utils.todayISO(),
+                        gesperrt: d => Store.isPeriodLocked(d),
+                        purchases: Store.getAllPurchasesRaw(),
+                        sales: Store.getAllSalesRaw(),
+                        // Dateizeile der ersten gelesenen Zeile, damit der Bericht die Excel-Zeilennummer nennt
+                        startZeile: XLSX.utils.decode_range(ws['!ref'] || 'A1').s.r + 1
+                    });
 
-                    const parseNum = v => {
-                        if (v === null || v === undefined || v === '') return 0;
-                        // Bis 2026-09-03 stand hier `.replace(',', '.')`. Ein String-Argument ersetzt
-                        // nur das ERSTE Vorkommen, deshalb wurde "1.234,56" zu "1.234.56" und davon
-                        // las parseFloat nur "1.234" — Faktor 1000 nach unten, ohne jede Meldung.
-                        // Regel: ist ein Komma da, ist es das Dezimalzeichen und Punkte sind
-                        // Tausendertrenner; ohne Komma bleibt der Punkt das Dezimalzeichen ("80.50").
-                        const roh = String(v).trim();
-                        const n = parseFloat(roh.includes(',') ? roh.replace(/\./g, '').replace(',', '.') : roh);
-                        // Negative Beträge/Prozente/Mengen sind bei Import-Zeilen nicht plausibel
-                        // und würden Summen (Dashboard, EÜR) unbemerkt verfälschen — auf 0 clampen.
-                        // `|| 0` allein fing nur NaN ab, ein negativer Wert lief durch.
-                        if (!Number.isFinite(n) || n < 0) return 0;
-                        return n;
-                    };
-                    const parseQty = v => {
-                        const n = parseInt(v, 10);
-                        // Negative/0/Infinity sind bei einer Stückzahl nicht plausibel — auf 1 clampen.
-                        return (Number.isFinite(n) && n > 0) ? n : 1;
-                    };
-                    const parseDate = v => {
-                        if (!v) return Utils.todayISO();
-                        if (v instanceof Date) return v.toLocaleDateString('sv-SE');
-                        const s = String(v).trim();
-                        // JJJJ-MM-TT oder TT.MM.JJJJ
-                        if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
-                        const parts = s.split('.');
-                        if (parts.length === 3) return `${parts[2]}-${parts[1].padStart(2,'0')}-${parts[0].padStart(2,'0')}`;
-                        return Utils.todayISO();
-                    };
+                    // Blaetter, die es gab, deren Kopfzeile aber nicht passte — sie duerfen nicht stumm
+                    // verschwinden, sonst ist der Fehler wieder unsichtbar.
+                    // 'Verkaeufe' stand bis 2026-09-03 als 'Verkauefe' da: Verkaeufe fielen still weg.
+                    const abgelehnt = [], teile = [];
+                    [
+                        ['Einkäufe', 'einkauf', X.einkaeufe, ['Einkäufe', 'Einkaeufe', 'einkauf', 'Einkauf']],
+                        ['Verkäufe', 'verkauf', X.verkaeufe, ['Verkäufe', 'Verkaeufe', 'verkauf', 'Verkauf']],
+                        ['Ausgaben', 'ausgaben', X.ausgaben, ['Ausgaben', 'ausgaben', 'Ausgabe']]
+                    ].forEach(([blatt, art, pruefe, namen]) => {
+                        const ws = namen.map(n => wb.Sheets[n]).find(Boolean);
+                        if (!ws) return;
+                        const rows = blattZeilen(ws);
+                        const kopf = X.pruefeKopfzeile(rows, art);
+                        if (!kopf.ok) { abgelehnt.push(Object.assign({ blatt }, kopf)); return; }
+                        teile.push({ blatt, art, erg: pruefe(rows, opt(ws)) });
+                    });
 
-                    // Kopfzeilen-Pruefung (Fund 3 aus Live-Test 1). Der Import liest nach
-                    // Spaltenindex; passt die Reihenfolge nicht, entsteht ohne diese Pruefung
-                    // stiller Unsinn mit Erfolgsmeldung. Geprueft wird gegen IMPORT_SPALTEN,
-                    // also gegen genau das, was die Vorlage schreibt.
-                    //
-                    // Absichtlich TOLERANT: Umlaute, Gross-/Kleinschreibung, Klammerzusaetze
-                    // ("Datum (JJJJ-MM-TT)" -> "datum") und Sonderzeichen werden weggeraeumt.
-                    // Wer die Vorlage benutzt und eine Spalte umbenennt oder eine eigene hinten
-                    // anhaengt, soll nicht abgewiesen werden — abgewiesen werden soll die Datei,
-                    // die mit der Vorlage NICHTS zu tun hat.
-                    const normSpalte = h => String(h || '')
-                        .replace(/\(.*?\)/g, '')          // Klammerzusatz raus
-                        .toLowerCase()
-                        .replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss')
-                        .replace(/[^a-z0-9]/g, '');
-                    const pruefeKopfzeile = (rows, art) => {
-                        const erwartet = IMPORT_SPALTEN[art];
-                        const kopf = (rows[0] || []).map(normSpalte);
-                        let treffer = 0;
-                        erwartet.forEach((s, i) => {
-                            const ist = kopf[i] || '';
-                            if (ist && (ist === s.schluessel || ist.startsWith(s.schluessel) || s.schluessel.startsWith(ist))) treffer++;
-                        });
-                        // Mindestens die Haelfte der Spalten muss an ihrer Position sitzen. Eine
-                        // einzelne Zufallsuebereinstimmung reicht nicht: die gemessene Vinted-Datei
-                        // traf 1 von 9 ("Datum" stand dort auf Position 2 statt 1).
-                        const noetig = Math.max(3, Math.ceil(erwartet.length / 2));
-                        return {
-                            ok: treffer >= noetig,
-                            treffer,
-                            gesamt: erwartet.length,
-                            erwartetText: erwartet.slice(0, 4).map(s => s.titel).join(', ') + ', …'
-                        };
-                    };
-                    // Blaetter, die es zwar gab, deren Kopfzeile aber nicht passte — sie duerfen
-                    // nicht stumm verschwinden, sonst ist der Fehler wieder unsichtbar.
-                    const abgelehnt = [];
-
-                    // -- Einkäufe --
-                    const wsE = wb.Sheets['Einkäufe'] || wb.Sheets['Einkaeufe'] || wb.Sheets['einkauf'] || wb.Sheets['Einkauf'];
-                    if (wsE) {
-                        const rows = XLSX.utils.sheet_to_json(wsE, { header: 1, defval: '' });
-                        const kopf = pruefeKopfzeile(rows, 'einkauf');
-                        if (!kopf.ok) abgelehnt.push(Object.assign({ blatt: 'Einkäufe' }, kopf));
-                        else rows.slice(1).forEach(r => {
-                            const datum = parseDate(r[0]);
-                            const marke = String(r[1] || '').trim();
-                            const beschreibung = String(r[4] || '').trim();
-                            if (!marke && !beschreibung) { skipped++; return; }
-                            const purchase = {
-                                datum,
-                                marke,
-                                artikeltyp: String(r[2] || 'Sonstiges').trim(),
-                                groesse: String(r[3] || '').trim(),
-                                beschreibung,
-                                einkaufspreis: parseNum(r[5]),
-                                anzahl: parseQty(r[6]),
-                                einkaufsquelle: String(r[7] || 'Sonstiges').trim() || 'Sonstiges',
-                                notizen: String(r[8] || '').trim(),
-                                status: 'verfuegbar'
-                            };
-                            if (purchase.marke) Store.addBrand(purchase.marke);
-                            if (purchase.einkaufsquelle) Store.addEinkaufsquelle(purchase.einkaufsquelle);
-                            Store.savePurchase(purchase);
-                            importedEinkauf++;
+                    // Fallback: einzelne Tabelle mit Kaufdatum/Einkauf/Verkauf-Spalten (private Reselling-
+                    // Listen). Greift auch, wenn die Blaetter da waren, ihre Kopfzeile aber abgelehnt wurde —
+                    // ein abgelehntes Blatt hat nichts beigetragen, doppelt importiert wird also nichts.
+                    const flachGenutzt = !teile.length;
+                    if (flachGenutzt) {
+                        wb.SheetNames.forEach(name => {
+                            const ws = wb.Sheets[name];
+                            const erg = X.flach(blattZeilen(ws), opt(ws));
+                            if (erg) teile.push({ blatt: name, art: 'flach', erg });
                         });
                     }
 
-                    // -- Verkäufe --
-                    // 'Verkaeufe' stand hier bis 2026-09-03 als 'Verkauefe' (u und e vertauscht) und
-                    // konnte deshalb nie greifen — waehrend die Einkaufszeile darueber richtig
-                    // transliteriert. Folge war kein glatter Fehlschlag, sondern eine halbe
-                    // Uebernahme: Einkaeufe kamen an, Verkaeufe fielen still weg. An einer echten
-                    // Datei gemessen (338 Verkaufszeilen), s. plan/live-tests-checkliste.md Punkt 1.
-                    const wsV = wb.Sheets['Verkäufe'] || wb.Sheets['Verkaeufe'] || wb.Sheets['verkauf'] || wb.Sheets['Verkauf'];
-                    if (wsV) {
-                        const rows = XLSX.utils.sheet_to_json(wsV, { header: 1, defval: '' });
-                        const kopf = pruefeKopfzeile(rows, 'verkauf');
-                        if (!kopf.ok) abgelehnt.push(Object.assign({ blatt: 'Verkäufe' }, kopf));
-                        else rows.slice(1).forEach(r => {
-                            const marke = String(r[1] || '').trim();
-                            const beschreibung = String(r[4] || '').trim();
-                            if (!marke && !beschreibung) { skipped++; return; }
-                            const sale = {
-                                datum: parseDate(r[0]),
-                                marke,
-                                artikeltyp: String(r[2] || '').trim(),
-                                groesse: String(r[3] || '').trim(),
-                                beschreibung,
-                                verkaufspreis: parseNum(r[5]),
-                                versandkostenKaeufer: parseNum(r[6]),
-                                plattformgebuehrProzent: parseNum(r[7]),
-                                versandkostenVerkaufer: parseNum(r[8]),
-                                verkaufsplattform: String(r[9] || '').trim(),
-                                kaeufer: String(r[10] || '').trim(),
-                                notizen: String(r[11] || '').trim()
-                            };
-                            if (sale.verkaufsplattform) Store.addPlatform(sale.verkaufsplattform);
-                            Store.saveSale(sale);
-                            importedVerkauf++;
-                        });
-                    }
-
-                    // -- Ausgaben --
-                    const wsA = wb.Sheets['Ausgaben'] || wb.Sheets['ausgaben'] || wb.Sheets['Ausgabe'];
-                    if (wsA) {
-                        const rows = XLSX.utils.sheet_to_json(wsA, { header: 1, defval: '' });
-                        const kopf = pruefeKopfzeile(rows, 'ausgaben');
-                        if (!kopf.ok) abgelehnt.push(Object.assign({ blatt: 'Ausgaben' }, kopf));
-                        else rows.slice(1).forEach(r => {
-                            const beschreibung = String(r[2] || '').trim();
-                            const betrag = parseNum(r[3]);
-                            if (!beschreibung && !betrag) { skipped++; return; }
-                            const expense = {
-                                datum: parseDate(r[0]),
-                                kategorie: String(r[1] || 'Sonstiges').trim(),
-                                beschreibung,
-                                betrag,
-                                plattform: String(r[4] || '').trim(),
-                                notizen: String(r[5] || '').trim()
-                            };
-                            Store.saveExpense(expense);
-                            importedAusgaben++;
-                        });
-                    }
-
-                    // -- Fallback: einzelne Tabelle mit Kaufdatum/Einkauf/Verkauf/Verkaufsdatum-Spalten --
-                    // (z.B. private Reselling-Listen mit einer Zeile pro Artikel statt den 3 Vorlagen-Sheets)
-                    // Der Fallback greift jetzt auch, wenn es die Blaetter zwar GAB, ihre
-                    // Kopfzeile aber abgelehnt wurde. Sonst waere die neue Pruefung eine
-                    // Sackgasse: vorher lief wenigstens ein Versuch, danach gar keiner mehr.
-                    // Ein abgelehntes Blatt hat nichts beigetragen, doppelt importiert wird also
-                    // nichts.
-                    const blattGenutzt = [['Einkäufe', wsE], ['Verkäufe', wsV], ['Ausgaben', wsA]]
-                        .some(([name, ws]) => ws && !abgelehnt.some(a => a.blatt === name));
-                    let flachGenutzt = false;
-                    if (!blattGenutzt) {
-                        flachGenutzt = true;
-                        const normHeader = h => String(h || '').toLowerCase().replace(/[^a-z0-9]/g, '');
-                        wb.SheetNames.forEach(sheetName => {
-                            const rows = XLSX.utils.sheet_to_json(wb.Sheets[sheetName], { header: 1, defval: '' });
-
-                            let col = null;
-                            for (let i = 0; i < Math.min(rows.length, 30); i++) {
-                                const cand = {};
-                                let woSeen = 0;
-                                rows[i].forEach((h, ci) => {
-                                    const n = normHeader(h);
-                                    if (n === 'kaufdatum') cand.kaufdatum = ci;
-                                    else if (n === 'verkaufsdatum') cand.verkaufsdatum = ci;
-                                    else if (n === 'was' || n.includes('artikel') || n.includes('produkt')) cand.beschreibung = ci;
-                                    else if (n === 'einkauf') cand.einkauf = ci;
-                                    else if (n === 'verkauf') cand.verkauf = ci;
-                                    else if (/^wo\d*$/.test(n)) { woSeen++; if (woSeen === 1) cand.quelle = ci; else cand.plattform = ci; }
-                                });
-                                if (cand.kaufdatum !== undefined && cand.einkauf !== undefined && cand.verkauf !== undefined) { col = cand; rows.splice(0, i + 1); break; }
-                            }
-                            if (!col) return;
-
-                            rows.forEach(r => {
-                                const kaufdatumRaw = r[col.kaufdatum];
-                                if (!kaufdatumRaw) return; // Summen-/Leerzeilen überspringen
-                                const beschreibung = col.beschreibung !== undefined ? String(r[col.beschreibung] || '').trim() : '';
-                                const quelle = col.quelle !== undefined ? String(r[col.quelle] || '').trim() : '';
-                                const einkaufspreis = parseNum(r[col.einkauf]);
-                                if (!beschreibung && !einkaufspreis) { skipped++; return; }
-
-                                const purchase = {
-                                    datum: parseDate(kaufdatumRaw),
-                                    marke: '',
-                                    artikeltyp: 'Sonstiges',
-                                    groesse: '',
-                                    beschreibung,
-                                    einkaufspreis,
-                                    anzahl: 1,
-                                    einkaufsquelle: quelle || 'Sonstiges',
-                                    notizen: '',
-                                    status: 'verfuegbar'
-                                };
-                                if (purchase.einkaufsquelle) Store.addEinkaufsquelle(purchase.einkaufsquelle);
-                                const saved = Store.savePurchase(purchase);
-                                importedEinkauf++;
-
-                                const verkaufsdatumRaw = col.verkaufsdatum !== undefined ? r[col.verkaufsdatum] : null;
-                                const verkaufRaw = col.verkauf !== undefined ? r[col.verkauf] : '';
-                                const hatVerkauf = !!verkaufsdatumRaw || (verkaufRaw !== '' && verkaufRaw !== null && verkaufRaw !== undefined);
-                                if (hatVerkauf) {
-                                    const plattform = col.plattform !== undefined ? String(r[col.plattform] || '').trim() : '';
-                                    const datumFallback = !verkaufsdatumRaw;
-                                    const sale = {
-                                        datum: datumFallback ? parseDate(kaufdatumRaw) : parseDate(verkaufsdatumRaw),
-                                        marke: '',
-                                        artikeltyp: 'Sonstiges',
-                                        groesse: '',
-                                        beschreibung,
-                                        verkaufspreis: parseNum(verkaufRaw),
-                                        versandkostenKaeufer: 0,
-                                        plattformgebuehrProzent: 0,
-                                        versandkostenVerkaufer: 0,
-                                        verkaufsplattform: plattform,
-                                        kaeufer: '',
-                                        notizen: datumFallback ? 'Verkaufsdatum unbekannt – Kaufdatum übernommen' : '',
-                                        purchaseId: saved.id
-                                    };
-                                    if (sale.verkaufsplattform) Store.addPlatform(sale.verkaufsplattform);
-                                    Store.saveSale(sale);
-                                    importedVerkauf++;
-                                }
-                            });
-                        });
-                    }
-
-                    // Eine Null wird gemeldet, wenn das Blatt DA WAR und trotzdem nichts ergab —
-                    // vorher filterte `.filter(Boolean)` jede Null heraus, und ein Blatt mit 0
-                    // uebernommenen Zeilen kam im Text ueberhaupt nicht mehr vor. Der Nutzer las
-                    // dann "29 Einkaeufe" und erfuhr nie, dass daneben 338 Verkaeufe weggefallen
-                    // waren. Ein FEHLENDES Blatt bleibt weiterhin stumm: laut Anleitung darf man
-                    // einzelne Blaetter leer lassen, dort waere "0 Verkaeufe" nur Rauschen.
-                    // `flachGenutzt` muss mit hinein: der Fallback-Zweig fuellt dieselben Zaehler,
-                    // hat aber per Definition keines der drei Blaetter — ohne ihn faende die
-                    // Meldung dort keine einzige Quelle und fiele auf "0 Datensaetze" zurueck.
-                    // Ein abgelehntes Blatt wird NICHT als "0 Einkäufe" gezaehlt — es bekommt
-                    // seine eigene Zeile weiter unten, sonst laese es sich als "war halt leer".
-                    // `ausFallback` sagt, ob der Flach-Zweig diese Art ueberhaupt erzeugen kann.
-                    // Er legt nur Einkaeufe und Verkaeufe an — ohne die Unterscheidung stuende
-                    // dort "0 Ausgaben", obwohl es nie eine Ausgabenquelle gab (vom Harness
-                    // gefangen, nicht beim Lesen bemerkt).
-                    const genutzt = (ws, name, ausFallback) =>
-                        (ws && !abgelehnt.some(a => a.blatt === name)) || (ausFallback && flachGenutzt);
-                    const msg = [
-                        genutzt(wsE, 'Einkäufe', true) ? `${importedEinkauf} Einkäufe` : '',
-                        genutzt(wsV, 'Verkäufe', true) ? `${importedVerkauf} Verkäufe` : '',
-                        genutzt(wsA, 'Ausgaben', false) ? `${importedAusgaben} Ausgaben` : '',
-                    ].filter(Boolean).join(', ') || '0 Datensätze';
-
-                    // "leere Zeilen" war nachweislich falsch: uebersprungen wird, wenn die beiden
-                    // Pruefspalten leer sind — die Zeile selbst kann voll sein. An der Messdatei
-                    // waren 160 der 972 "leeren" Zeilen echte Einkaeufe.
-                    const skipText = skipped > 0 ? ` (${skipped} Zeilen übersprungen)` : '';
-
-                    if (abgelehnt.length) {
-                        // Die Ablehnung muss laut sein. Eine still abgewiesene Datei waere derselbe
-                        // Fehler wie vorher, nur mit umgekehrtem Vorzeichen.
-                        const details = abgelehnt.map(a =>
-                            `„${a.blatt}“ (nur ${a.treffer} von ${a.gesamt} Spalten erkannt, erwartet: ${a.erwartetText})`
-                        ).join(' und ');
-                        const nichts = importedEinkauf + importedVerkauf + importedAusgaben === 0;
-                        const text = `Spaltenüberschriften passen nicht zur Vorlage: ${details}. `
-                                   + `Lade dir die Excel-Vorlage herunter und übertrage deine Daten dort hinein.`;
-                        if (statusEl) statusEl.innerHTML = `<span style="color:var(--${nichts ? 'danger' : 'warning'});">`
-                            + `${Utils.escapeHtml(text)}</span>`
-                            + (nichts ? '' : `<br><span style="color:var(--success);">Importiert: ${msg}${skipText}</span>`);
-                        Utils.showToast(text, nichts ? 'error' : 'warning');
-                        if (nichts) { e.target.value = ''; return; }
-                    } else {
-                        if (statusEl) statusEl.innerHTML = `<span style="color:var(--success);">Importiert: ${msg}${skipText}</span>`;
-                    }
-                    Utils.showToast(`Import abgeschlossen: ${msg}`, 'success');
+                    // Die Ablehnung muss laut sein: eine still abgewiesene Datei waere derselbe Fehler wie
+                    // vorher, nur mit umgekehrtem Vorzeichen.
+                    const ablehnText = abgelehnt.length
+                        ? 'Spaltenüberschriften passen nicht zur Vorlage: ' + abgelehnt.map(a =>
+                            `„${a.blatt}“ (nur ${a.treffer} von ${a.gesamt} Spalten erkannt, erwartet: ${a.erwartetText})`).join(' und ')
+                          + '. Lade dir die Excel-Vorlage herunter und übertrage deine Daten dort hinein.'
+                        : '';
                     e.target.value = '';
-                    // Kurze Verzögerung dann View aktualisieren
-                    setTimeout(() => this.navigate(this.currentPage), 1200);
+                    if (!teile.length) {
+                        const text = ablehnText || 'Keine importierbaren Daten gefunden. Lade dir die Excel-Vorlage herunter und übertrage deine Daten dort hinein.';
+                        if (statusEl) statusEl.innerHTML = `<span style="color:var(--danger);">${Utils.escapeHtml(text)}</span>`;
+                        Utils.showToast(text, 'error');
+                        return;
+                    }
+                    if (statusEl) statusEl.textContent = 'Vorschau prüfen und Import bestätigen…';
+
+                    // Vorschau je Blatt (eigener Container: Zeilennummern wiederholen sich zwischen Blaettern)
+                    App.showModal('Excel-Import – Vorschau', '<div class="section">'
+                        + (ablehnText ? `<div style="color:var(--warning);font-size:13px;margin-bottom:8px;">${Utils.escapeHtml(ablehnText)}</div>` : '')
+                        + teile.map((t, i) => `<div style="margin-bottom:10px;"><div style="font-weight:600;margin-bottom:4px;">${Utils.escapeHtml(t.blatt)}</div>`
+                            + `<div id="xlsxImpTeil${i}">${LagerImport.vorschauHtml(t.erg)}</div></div>`).join('')
+                        + '<div style="font-size:12px;color:var(--text-secondary);">Ausgaben werden nicht auf Dubletten geprüft.</div></div>'
+                        + '<div class="form-actions"><button class="btn btn-primary" id="xlsxImpGo">Importieren</button></div>', '');
+                    teile.forEach((t, i) => LagerImport.verdrahte(document.getElementById('xlsxImpTeil' + i), t.erg));
+
+                    document.getElementById('xlsxImpGo').addEventListener('click', (klick) => {
+                        klick.currentTarget.disabled = true;
+                        const n = X.anlegen(teile, Store);
+                        const msg = X.meldung(n, teile, flachGenutzt);
+                        const bericht = X.bericht(teile);
+                        const nicht = LagerImport.nichtImportiert(bericht).length;
+                        const nichtText = nicht ? ` (${nicht} Zeilen nicht importiert)` : '';
+                        if (statusEl) statusEl.innerHTML = (ablehnText ? `<span style="color:var(--warning);">${Utils.escapeHtml(ablehnText)}</span><br>` : '')
+                            + `<span style="color:var(--success);">Importiert: ${msg}${nichtText}</span>`;
+                        if (nicht || LagerImport.hinweise(bericht).length) LagerImport.zeigeBericht('Excel-Import – Ergebnis', bericht, `Importiert: ${msg}`);
+                        else this.closeModal();
+                        Utils.showToast(`Import abgeschlossen: ${msg}`, ablehnText ? 'warning' : 'success');
+                        // Kurze Verzögerung dann View aktualisieren
+                        setTimeout(() => this.navigate(this.currentPage), 1200);
+                    });
 
                 } catch(err) {
                     if (statusEl) statusEl.innerHTML = `<span style="color:var(--danger);">Fehler: ${Utils.escapeHtml(Utils.errorText(err, 'Bitte erneut versuchen.'))}</span>`;
@@ -3085,6 +2761,32 @@ const App = {
             }).catch(err => {
                 if (statusEl) statusEl.innerHTML = `<span style="color:var(--danger);">${Utils.escapeHtml(Utils.errorText(err, 'Import fehlgeschlagen. Bitte erneut versuchen.'))}</span>`;
                 Utils.showToast(Utils.errorText(err, 'Import fehlgeschlagen. Bitte erneut versuchen.'), 'error');
+            });
+        });
+
+        document.getElementById('jsonAutoTemplateBtn')?.addEventListener('click', () => {
+            if (typeof JsonAutomationImport !== 'undefined') JsonAutomationImport.beispielHerunterladen();
+        });
+        document.getElementById('jsonAutoExportBtn')?.addEventListener('click', () => {
+            if (typeof JsonAutomationImport === 'undefined') return;
+            JsonAutomationImport.exportHerunterladen({
+                firma: this._importTargetLabel(),
+                purchases: Store.getAllPurchasesRaw(),
+                sales: Store.getAllSalesRaw(),
+                expenses: Store.getAllExpensesRaw()
+            });
+        });
+        document.getElementById('jsonAutoImportOpenBtn')?.addEventListener('click', () => {
+            if (typeof JsonAutomationImport === 'undefined') return;
+            JsonAutomationImport.oeffneDialog({
+                firma: this._importTargetLabel(),
+                heute: Utils.todayISO(),
+                gesperrt: d => Store.isPeriodLocked(d),
+                ustPflicht: d => EinkaufUst.pflicht(d),
+                kategorien: Ausgaben._kategorien,
+                normUstSatz: v => Ausgaben._normUstSatz(v),
+                store: Store,
+                nachImport: () => { this.refreshCurrentPage(); this.updateNavBadges(); }
             });
         });
 
@@ -3132,7 +2834,7 @@ const App = {
                         if (r.source === 'AutoBackup-IDB') {
                             Store.restoreFromIDBSnapshot(r.id)
                                 .then(doRestore)
-                                .catch(err => Utils.showToast('Fehler: ' + err, 'error'));
+                                .catch(err => { console.error('[Backup] Wiederherstellen fehlgeschlagen:', err); Utils.showToast('Wiederherstellen fehlgeschlagen: ' + Utils.errorText(err, 'Bitte einen anderen Sicherungsstand wählen oder ein Backup importieren.'), 'error'); });
                         } else if (r.source === 'localStorage-Raw') {
                             const n = Store.restoreFromLocalStorageRaw();
                             Utils.showToast(`${n} Schlüssel aus localStorage wiederhergestellt`, 'success');

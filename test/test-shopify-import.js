@@ -26,7 +26,7 @@ function welt(settings) {
         getMonthName: () => 'M', formatDate: x => x, formatCurrency: n => String(n), escapeHtml: s => String(s == null ? '' : s),
         showToast() {}
     };
-    const ctx = ladeModule(['js/steuerstatus.js', 'js/rechnung-summen.js', 'js/store.js', 'js/steuer-berechnung.js', 'js/euer.js',
+    const ctx = ladeModule(['js/einkauf-ust.js', 'js/steuerstatus.js', 'js/rechnung-summen.js', 'js/store.js', 'js/steuer-berechnung.js', 'js/euer.js',
         'js/ustvoranmeldung.js', 'js/retouren.js', 'js/shopify-buchung.js', 'js/shopify-import.js'],
         { localStorage, Utils, document: { getElementById: () => null, querySelectorAll: () => [] }, navigator: {} });
     // Wechsel auf Regelbesteuerung vor alle Testdaten legen (sonst gilt er erst ab heute)

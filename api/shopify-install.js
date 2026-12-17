@@ -18,6 +18,7 @@ var db      = require('./_db.js');
 var S       = require('./_shopify.js');
 var alertOps = require('./_alert.js').alertOps;
 var setzeCorsOrigin = require('./_cors.js');
+var gesperrt = require('./_gesperrt.js');
 
 // ── Auth: identisch zu api/sync.js (Endpunkte sind eigenständige Funktionen ohne gemeinsames
 // Modul, siehe api/whop-access.js) ──
@@ -81,6 +82,7 @@ async function whopHasAccess(userToken, userId) {
     var e = new Error('access_undeterminable'); e.httpStatus = 502; throw e;
 }
 
+var BODY_MAX    = 1024;                    // { shop, companyId } — Vercel-Default waeren ~4,5 MB
 var IP_RATE_MAX = 20;                      // Install-Versuche je IP und Minute
 var COMPANY_RE  = /^co_[a-z0-9]{1,40}$/;   // js/companies.js: 'co_' + base36
 
@@ -98,6 +100,7 @@ module.exports = async function handler(req, res) {
     res.setHeader('Cache-Control', 'no-store');
     if (req.method === 'OPTIONS') return res.status(200).end();
     if (req.method !== 'POST')    return res.status(405).json({ error: 'method_not_allowed' });
+    if (parseInt(req.headers['content-length'], 10) > BODY_MAX) return res.status(413).json({ error: 'too_large' });
 
     var clientId = process.env.SHOPIFY_CLIENT_ID || '', secret = process.env.SHOPIFY_CLIENT_SECRET || '';
     if (!clientId || !secret || !process.env.SHOPIFY_TOKEN_KEY || !db.isConfigured()) {
@@ -140,6 +143,9 @@ module.exports = async function handler(req, res) {
         return res.status(502).json({ error: 'whop_unreachable' });
     }
 
+    // Sperre aus dem Admin-Panel, wie api/blob-upload.js und api/sync.js (s. api/_gesperrt.js)
+    if (await gesperrt.istGesperrt(userId)) return res.status(403).json({ error: 'account_suspended' });
+
     if (!isOwnerIdentity(userId, prefUsername)) {
         try {
             if (!(await whopHasAccess(token, userId))) return res.status(403).json({ error: 'pro_required' });
@@ -149,9 +155,15 @@ module.exports = async function handler(req, res) {
         }
     }
 
-    // TODO R5: Owner-Prüfung per firma_rolle(p_user, p_company) = 'owner' hier wieder einbauen
-    // (Code und Test in db7cf92). Bis R5 liegen keine Firmen auf dem Server, die Prüfung
-    // würde jede Installation abweisen und den Shopify-Livetest verhindern.
+    // R9: Firma muss dem Nutzer gehören (plan/server-umbau-2026-10-22.md, Abschnitt 1, Shopify
+    // Punkt 2). Callback / sync_shopify_integration_speichern prüft dasselbe beim Speichern noch einmal.
+    try {
+        if ((await db.rpc('firma_rolle', { p_user: userId, p_company: companyId })) !== 'owner')
+            return res.status(403).json({ error: 'not_company_owner' });
+    } catch (e) {
+        _log.logError('shopify-install', 'FIRMA_ROLLE_FAILED', e);
+        return res.status(502).json({ error: 'db_unreachable' });
+    }
 
     var st = S.erzeugeState(secret, shop, Date.now(), { u: userId, c: companyId });
     var basis = S.appBasis(req.headers['host']);

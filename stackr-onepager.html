@@ -3,6 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex, nofollow">
 <title>Stackr — One-Pager</title>
 <style>
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
@@ -28,9 +29,9 @@
     --surface:   #101312;
     --card:      #161a18;
     --border:    rgba(255,255,255,.07);
-    --border-hi: rgba(16,185,129,.28);
-    --accent:    #10b981;
-    --accent2:   #0da271;
+    --border-hi: rgba(0,119,130,.28);
+    --accent:    #007782;
+    --accent2:   #00646d;
     --text:      #eef2f0;
     --muted:     #71807a;
     --subtle:    #9ba8a1;
@@ -55,7 +56,7 @@ body {
     width: 100%;
     max-width: 800px;
     background:
-        radial-gradient(ellipse 680px 340px at 50% -8%, rgba(16,185,129,.13), transparent 70%),
+        radial-gradient(ellipse 680px 340px at 50% -8%, rgba(0,119,130,.13), transparent 70%),
         var(--bg);
     border: 1px solid var(--border);
     border-radius: 22px;
@@ -70,8 +71,8 @@ body {
 .brand-tag {
     margin-left: auto;
     font-size: 11px;
-    color: #34d399;
-    background: rgba(16,185,129,.1);
+    color: #3fc1cb;
+    background: rgba(0,119,130,.1);
     border: 1px solid var(--border-hi);
     padding: 4px 12px;
     border-radius: 999px;
@@ -87,7 +88,7 @@ body {
     margin-bottom: 14px;
 }
 .hero-h1 .grad {
-    background: linear-gradient(135deg, #34d399, #10b981, #059669);
+    background: linear-gradient(135deg, #007782, #007782, #00646d);
     -webkit-background-clip: text;
     -webkit-text-fill-color: transparent;
     background-clip: text;
@@ -111,7 +112,7 @@ body {
     font-weight: 700;
     letter-spacing: 1px;
     text-transform: uppercase;
-    color: #34d399;
+    color: #3fc1cb;
     margin-bottom: 14px;
 }
 
@@ -133,8 +134,8 @@ body {
     height: 19px;
     margin-top: 2px;
     border-radius: 6px;
-    background: rgba(16,185,129,.12);
-    border: 1px solid rgba(16,185,129,.28);
+    background: rgba(0,119,130,.12);
+    border: 1px solid rgba(0,119,130,.28);
     color: var(--accent);
     display: flex;
     align-items: center;
@@ -168,7 +169,7 @@ body {
     border: 1px solid var(--border-hi);
     border-radius: 18px;
     overflow: hidden;
-    background: linear-gradient(135deg, rgba(16,185,129,.07), rgba(5,150,105,.03));
+    background: linear-gradient(135deg, rgba(0,119,130,.07), rgba(0,119,130,.03));
 }
 .offer-price {
     padding: 26px 28px;
@@ -247,6 +248,7 @@ body {
     .offer { grid-template-columns: 1fr; }
     .offer-price { border-right: none; border-bottom: 1px solid var(--border); }
 }
+.brand-icon{background:linear-gradient(#007782 50%,#fff 50%);-webkit-background-clip:text;background-clip:text;color:transparent}
 </style>
 </head>
 <body>

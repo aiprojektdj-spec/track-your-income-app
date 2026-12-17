@@ -157,11 +157,17 @@ const Steuertermine = {
         ].concat(this._ustTermine(year)).concat(this._lohnsteuerTermine(year));
     },
 
+    _parseLocal(datum) {
+        if (typeof Utils !== 'undefined' && Utils.parseLocalDate) return Utils.parseLocalDate(datum);
+        const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(datum || '').trim());
+        return m ? new Date(+m[1], +m[2] - 1, +m[3]) : new Date(datum);
+    },
+
     _ampelColor(datum) {
         const today = new Date();
         today.setHours(0, 0, 0, 0);
-        const termin = new Date(datum);
-        const diffDays = Math.ceil((termin - today) / 86400000);
+        const termin = this._parseLocal(datum);
+        const diffDays = Math.round((termin - today) / 86400000);
         if (diffDays < 0) return 'danger';
         if (diffDays <= 14) return 'warning';
         return 'success';
@@ -170,12 +176,28 @@ const Steuertermine = {
     _diffLabel(datum) {
         const today = new Date();
         today.setHours(0, 0, 0, 0);
-        const termin = new Date(datum);
-        const diffDays = Math.ceil((termin - today) / 86400000);
+        const termin = this._parseLocal(datum);
+        const diffDays = Math.round((termin - today) / 86400000);
         if (diffDays < 0) return `${Math.abs(diffDays)} Tage überfällig`;
         if (diffDays === 0) return 'Heute!';
         if (diffDays === 1) return 'Morgen!';
         return `in ${diffDays} Tagen`;
+    },
+
+    // Plattformen, die im Jahr voraussichtlich nach PStTG melden: [[plattform, {count, umsatz}], ...].
+    // Umsatz mit Käufer-Versand über Statistiken._pstTgUmsatz (Entscheidung User 2026-11-28),
+    // Schwellen aus der Jahresfunktion Statistiken._getPstTgSchwellen (CLAUDE.md Regel 7) —
+    // Statistiken lädt in js/app-loader.js vor diesem Modul.
+    _pstTgPflicht(sales, year) {
+        const platStats = {};
+        (sales || []).filter(s => s.datum && s.datum.startsWith(String(year))).forEach(s => {
+            const p = s.verkaufsplattform || 'Unbekannt';
+            if (!platStats[p]) platStats[p] = { count: 0, umsatz: 0 };
+            platStats[p].count++;
+            platStats[p].umsatz += Statistiken._pstTgUmsatz(s);
+        });
+        const pst = Statistiken._getPstTgSchwellen(year);
+        return Object.entries(platStats).filter(([, v]) => v.count >= pst.verkaeufe || v.umsatz >= pst.verguetung);
     },
 
     render() {
@@ -188,16 +210,7 @@ const Steuertermine = {
         const upcoming = all.filter(t => t.datum >= today).slice(0, 3);
 
         // PStTG check
-        const sales = Store.getSales();
-        const yearSales = sales.filter(s => s.datum && s.datum.startsWith(String(year)));
-        const platStats = {};
-        yearSales.forEach(s => {
-            const p = s.verkaufsplattform || 'Unbekannt';
-            if (!platStats[p]) platStats[p] = { count: 0, umsatz: 0 };
-            platStats[p].count++;
-            platStats[p].umsatz += parseFloat(s.verkaufspreis) || 0;
-        });
-        const pstpgPflicht = Object.entries(platStats).filter(([, v]) => v.count >= 30 || v.umsatz >= 2000);
+        const pstpgPflicht = this._pstTgPflicht(Store.getSales(), year);
 
         const colorVars = { danger: 'var(--danger)', warning: 'var(--warning)', success: 'var(--success)' };
         const typColors = { steuer: 'badge-info', ust: 'badge-warning', gewerbe: 'badge-neutral', pstg: 'badge-info', svs: 'badge-warning', lohn: 'badge-info', custom: 'badge-success' };
@@ -240,7 +253,7 @@ const Steuertermine = {
                </div>` : '';
 
         const pstpgRows = Object.entries(platStats).map(([plat, v]) => {
-            const pflicht = v.count >= 30 || v.umsatz >= 2000;
+            const pflicht = v.count >= pst.verkaeufe || v.umsatz >= pst.verguetung;
             return `<tr>
                 <td>${Utils.escapeHtml(plat)}</td>
                 <td style="text-align:right">${v.count}</td>
@@ -334,7 +347,7 @@ const Steuertermine = {
 
         document.getElementById('terminForm').addEventListener('submit', e => {
             e.preventDefault();
-            const datum = document.getElementById('st_datum').value;
+            const datum = Utils.getDateInputValue('st_datum');
             const beschreibung = document.getElementById('st_beschreibung').value.trim();
             if (!datum || !beschreibung) {
                 Utils.showToast('Datum und Beschreibung sind Pflichtfelder', 'warning');

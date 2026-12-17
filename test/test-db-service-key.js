@@ -72,5 +72,23 @@ async function meldung(fn) {
     assert.ok(roh.indexOf('GEHEIM') !== -1, 'fetch wiederholt einen ungültigen Header-Wert — sonst prüft dieser Test nichts');
     ok('Gegenprobe: fetch selbst gibt den ungültigen Wert in der Meldung aus');
 
-    console.log('\n' + pass + '/4 Service-Key-Tests bestanden ✅');
+    // 5. Neue Keys nur in apikey, Legacy-JWT zusätzlich als Bearer (API, Admin-Panel, Storage)
+    const echt = global.fetch;
+    for (const [key, bearer] of [[GEHEIM, undefined], ['eyJ.eyJ.sig', 'Bearer eyJ.eyJ.sig']]) {
+        m = lade({ SUPABASE_URL: URL_, SUPABASE_SERVICE_ROLE_KEY: key, BLOB_BACKEND: 'supabase' });
+        const koepfe = [];
+        global.fetch = async (u, o) => { koepfe.push(o.headers); return new Response('[]'); };
+        await m.db.rpc('x');
+        await require('../admin/lib/db.js').rpc('x');
+        await m.storage.put('stackr/attachments/u/__account/f', Buffer.from('x'));
+        global.fetch = echt;
+        assert.strictEqual(koepfe.length, 3);
+        for (const h of koepfe) {
+            assert.strictEqual(h.apikey, key);
+            assert.strictEqual(h.Authorization, bearer);
+        }
+    }
+    ok('sb_secret_ ohne Bearer, Legacy-JWT mit Bearer');
+
+    console.log('\n' + pass + '/5 Service-Key-Tests bestanden ✅');
 })().catch(e => { console.error('✗ FAIL', e); process.exit(1); });

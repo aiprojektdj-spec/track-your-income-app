@@ -197,7 +197,7 @@ const UstVoranmeldung = {
             // ausgestellte Rechnung bleibt in ihrem Leistungszeitraum, die Stornorechnung mindert im
             // Zeitraum ihres Datums (§17 UStG). Ältere Stornos (ohne Modell) verschwinden wie bisher.
             const _warAusgestellt = st => st === 'versendet' || st === 'bezahlt';
-            const sollInvoices = Store.getRechInvoices()
+            const sollInvoices = Store.getRechInvoices().filter(i => !i.ausVerkaufIds)
                 .filter(i => ((i.typ === 'rechnung' || i.typ === 'gutschrift')
                         && (_warAusgestellt(i.status) || (i.status === 'storniert' && i.stornoModell === 2 && _warAusgestellt(i.statusVorStorno))))
                     || (i.typ === 'stornorechnung' && i.stornoModell === 2 && _warAusgestellt(i.originalStatus)));
@@ -351,7 +351,7 @@ const UstVoranmeldung = {
         if (!this._isSoll() && typeof Store.getRechInvoices === 'function') {
             const customers = (typeof Store.getRechCustomers === 'function') ? Store.getRechCustomers() : [];
             const euLaender = (typeof Vorsteuer !== 'undefined') ? Vorsteuer.EU_LAENDER : [];
-            Store.getRechInvoices()
+            Store.getRechInvoices().filter(i => !i.ausVerkaufIds)
                 .filter(i => (i.typ === 'rechnung' || i.typ === 'gutschrift') && (i.status === 'versendet' || i.status === 'bezahlt') && Utils.isInPeriod(i.datum, startDate, endDate))
                 .forEach(i => {
                     const kunde = customers.find(c => c.id === i.kundeId);
@@ -378,7 +378,7 @@ const UstVoranmeldung = {
         // Soll: Ist die Rechnung per Stornorechnung (Modell 2) storniert, berichtigt das Dokument die
         // Steuer zu seinem Datum — die Rückzahlung dazu ist nur noch Geldfluss (EÜR, Ist-UVA). Vorher
         // zog die Soll-UVA beides ab: −38 € statt −19 € (Logikreview 2026-10-14, R-L1a).
-        const _stornoDocInvIds = new Set(this._isSoll() ? Store.getRechInvoices()
+        const _stornoDocInvIds = new Set(this._isSoll() ? Store.getRechInvoices().filter(i => !i.ausVerkaufIds)
             .filter(i => i.stornoModell === 2 && i.stornoRechnungId && i.status === 'storniert').map(i => i.id) : []);
         retouren.forEach(r => {
             const linked = r.saleId ? salesById[r.saleId] : null;
@@ -440,8 +440,9 @@ const UstVoranmeldung = {
             // der sie gehört — sonst senkt die Retoure eines >750€-Artikels die Gesamtdifferenz, in
             // der er gar nicht steckt, während er selbst seine volle Marge behält: zwei Fehler auf
             // einmal. Der Rest (kein passender >750er in der Periode) bleibt bei der Gesamtdifferenz.
+            const ekGrenze = SteuerBerechnung.gesamtdifferenzGrenze(this._year);   // 750 €, Regel 7
             const ueber750Refs = new Set(
-                diff25aPositionenRoh.filter(p => p.einkaufspreis > 750 && p.ref).map(p => p.ref)
+                diff25aPositionenRoh.filter(p => p.einkaufspreis > ekGrenze && p.ref).map(p => p.ref)
             );
             // Pauschalmarge-Positionen gehoeren ebenfalls NICHT in die Gesamtdifferenz. §25a Abs. 4
             // laesst sie nur fuer Gegenstaende zu, deren Einkaufspreis 750 EUR "nicht uebersteigt" —
@@ -451,7 +452,7 @@ const UstVoranmeldung = {
             // Gesamtdifferenz gegen Verluste anderer Gegenstaende aufgerechnet werden koennte —
             // das waere die Richtung, die Geld kostet. Faellt sonst still in den falschen Topf,
             // weil `undefined > 750` false ergibt.
-            const _istUeber750 = p => p.einkaufspreis > 750 || p.pauschalmarge === true ||
+            const _istUeber750 = p => p.einkaufspreis > ekGrenze || p.pauschalmarge === true ||
                 (p.margeKorrektur != null && p.ref && ueber750Refs.has(p.ref));
             const ueber750 = diff25aPositionenRoh.filter(_istUeber750);
             diff25a = SteuerBerechnung.margeGesamtdifferenz(
@@ -518,9 +519,9 @@ const UstVoranmeldung = {
         } else {
             // Fallback ohne Vorsteuer-Modul: nur Einkäufe + Ausgaben (kein §13b/IG-Erwerb erfassbar)
             purchases.forEach(p => {
-                const rateRaw = (p.ustSatz != null && p.ustSatz !== '') ? parseFloat(p.ustSatz) : 19;
-                const rate = isNaN(rateRaw) ? 19 : rateRaw;
-                if (rate === 0) return;
+                // ohne Satz keine Vorsteuer, wie Vorsteuer._calcFromPurchases (Entscheidung User 2026-11-28)
+                const rate = EinkaufUst.satz(p);
+                if (rate === 'unklar' || rate === 0) return;
                 const brutto = (parseFloat(p.einkaufspreis) || 0) * (parseInt(p.anzahl) || 1);
                 vorsteuerEinkaufAusgaben += brutto - (brutto / (1 + rate / 100));
             });

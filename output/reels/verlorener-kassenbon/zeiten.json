@@ -1,0 +1,98 @@
+[
+  {
+    "szene": 1,
+    "text": "Welcher **Kassenbon** kostet dich am Ende am meisten Geld?",
+    "tts": "Welcher Kassenbon kostet dich am Ende am meisten Geld?",
+    "start": 0.0,
+    "ende": 4.21,
+    "dauer": 4.21
+  },
+  {
+    "szene": 2,
+    "text": "Nicht der hohe Einkauf. Sondern der Bon, den du **verlierst**.",
+    "tts": "Nicht der hohe Einkauf. Sondern der Bon, den du verlierst.",
+    "start": 4.29,
+    "ende": 8.94,
+    "dauer": 4.65
+  },
+  {
+    "szene": 3,
+    "text": "Ein **Beispiel**: Du kaufst für 200 Euro Ware oder Material ein.",
+    "tts": "Ein Beispiel: Du kaufst für 200 Euro Ware oder Material ein.",
+    "start": 9.02,
+    "ende": 14.11,
+    "dauer": 5.09
+  },
+  {
+    "szene": 4,
+    "text": "Der Zettel wandert lose in die **Jackentasche** – und bleibt dort.",
+    "tts": "Der Zettel wandert lose in die Jackentasche – und bleibt dort.",
+    "start": 14.19,
+    "ende": 19.28,
+    "dauer": 5.09
+  },
+  {
+    "szene": 5,
+    "text": "Ohne Beleg fehlt dir der **Nachweis** für deine Betriebsausgabe.",
+    "tts": "Ohne Beleg fehlt dir der Nachweis für deine Betriebsausgabe.",
+    "start": 19.36,
+    "ende": 23.57,
+    "dauer": 4.21
+  },
+  {
+    "szene": 6,
+    "text": "Und bei Thermopapier ist die Schrift oft schon nach **Monaten** unleserlich.",
+    "tts": "Und bei Thermopapier ist die Schrift oft schon nach Monaten unleserlich.",
+    "start": 23.65,
+    "ende": 28.74,
+    "dauer": 5.09
+  },
+  {
+    "szene": 7,
+    "text": "Jetzt denkst du: Ich habe doch die **Kartenabbuchung** auf dem Konto.",
+    "tts": "Jetzt denkst du: Ich habe doch die Kartenabbuchung auf dem Konto.",
+    "start": 28.82,
+    "ende": 33.91,
+    "dauer": 5.09
+  },
+  {
+    "szene": 8,
+    "text": "Aber ein Kontoauszug zeigt nur den **Betrag** – nicht, was du gekauft hast.",
+    "tts": "Aber ein Kontoauszug zeigt nur den Betrag – nicht, was du gekauft hast.",
+    "start": 33.99,
+    "ende": 39.96,
+    "dauer": 5.97
+  },
+  {
+    "szene": 9,
+    "text": "Nach den Grundsätzen der **Abgabenordnung** muss jeder Vorgang nachvollziehbar bleiben.",
+    "tts": "Nach den Grundsätzen der Abgabenordnung muss jeder Vorgang nachvollziehbar bleiben.",
+    "start": 40.04,
+    "ende": 44.69,
+    "dauer": 4.65
+  },
+  {
+    "szene": 10,
+    "text": "Fotografiere jeden Bon **sofort** nach dem Kauf, solange er noch lesbar ist.",
+    "tts": "Fotografiere jeden Bon sofort nach dem Kauf, solange er noch lesbar ist.",
+    "start": 44.77,
+    "ende": 50.3,
+    "dauer": 5.53
+  },
+  {
+    "szene": 11,
+    "text": "stackr speichert deine Belege mit Rechnungen und EÜR an **einem Ort** – 7 Tage gratis.",
+    "tts": "Stäcker speichert deine Belege mit Rechnungen und E-Ü-Er an einem Ort – 7 Tage gratis.",
+    "start": 50.38,
+    "ende": 57.23,
+    "dauer": 6.85
+  },
+  {
+    "szene": 12,
+    "text": "Ein verlorener Bon spart dir zehn Sekunden. Und **kostet** dich am Jahresende bares Geld.",
+    "tts": "Ein verlorener Bon spart dir zehn Sekunden. Und kostet dich am Jahresende bares Geld.",
+    "start": 57.31,
+    "ende": 63.72,
+    "dauer": 6.41
+  }
+]

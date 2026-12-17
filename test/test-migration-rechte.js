@@ -18,6 +18,9 @@
 //   SECURITY DEFINER sein und braucht kein sync_-Präfix; ihr grant darf an stackr_app statt
 //   an service_role gehen. Die Einzelheiten (set_config, search_path, wer was ausführen darf)
 //   prüft test/test-server-datenmodell.js.
+//   Namentliche Ausnahme (INTERN): zwei rekursionsfreie Helfer fuer company_members-Policies
+//   gehoeren postgres (BYPASSRLS) und sind SECURITY DEFINER. Bedingung: revoke auch von
+//   service_role, execute nur fuer stackr_app.
 // Ein `create or replace` einer schon früher angelegten Funktion (gleiche Signatur) behält
 // ihre Rechte in Postgres und braucht kein erneutes revoke.
 // =============================================================================
@@ -29,6 +32,7 @@ const path   = require('path');
 const DIR = path.join(__dirname, '..', 'supabase', 'migrations');
 const SEARCH_PATH_AB = '20261009000001';
 const ROLLEN = /from\s+public\s*,\s*anon\s*,\s*authenticated/i;
+const INTERN = new Set(['ist_firma_owner_intern(text)', 'hat_stb_einladung_intern(text)']);
 
 function ohneKommentare(sql) { return sql.replace(/--[^\n]*/g, ''); }
 
@@ -77,6 +81,15 @@ function pruefe(files) {
         for (const m of sql.matchAll(/create\s+(?:or\s+replace\s+)?function\s+(\w+)\s*\(([^)]*)\)([\s\S]*?)\bas\s+\$/gi)) {
             const name = m[1].toLowerCase(), sig = name + '(' + argTypen(m[2]) + ')', kopf = m[3];
             const app = appEigen.has(sig);
+            if (INTERN.has(sig)) {
+                const esc = name + String.raw`\(text\)`;
+                if (!new RegExp(String.raw`revoke\s+all\s+on\s+function\s+` + esc + String.raw`\s+from\s+public,\s*anon,\s*authenticated,\s*service_role\s*;`, 'i').test(sql))
+                    fehler.push(f.name + ': ' + sig + ' ohne revoke (auch service_role)');
+                const ziele = [...sql.matchAll(new RegExp(String.raw`grant\s+execute\s+on\s+function\s+` + esc + String.raw`\s+to\s+([^;]+);`, 'gi'))].map(g => g[1].trim());
+                if (ziele.join() !== 'stackr_app') fehler.push(f.name + ': ' + sig + ' execute nicht nur fuer stackr_app');
+                if (!/set\s+search_path/i.test(kopf)) fehler.push(f.name + ': ' + sig + ' ohne feste search_path');
+                continue;
+            }
             if (/security\s+definer/i.test(kopf) && !app) fehler.push(f.name + ': ' + sig + ' ist SECURITY DEFINER');
             if (f.name >= SEARCH_PATH_AB && !/set\s+search_path/i.test(kopf))
                 fehler.push(f.name + ': ' + sig + ' ohne feste search_path');

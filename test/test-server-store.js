@@ -26,6 +26,12 @@ function pushServer(ops) {
     return ops.map((op) => {
         if (srv.erzwinge && srv.erzwinge(op)) return Object.assign({ t: op.t }, srv.erzwinge(op));
         const map = op.t === 's' ? srv.sets : srv.recs, k = op.t === 's' ? op.key : op.art + '/' + op.id, alt = map.get(k);
+        if (op.t === 's' && op.geloescht) {
+            if (!alt) return { status: 'fehlt' };
+            if (alt && op.version !== alt.version) return { status: 'konflikt', version: alt.version, data: alt.data, geloescht: !!alt.geloescht };
+            map.set(k, Object.assign({}, alt, { geloescht: true, version: alt.version + 1 }));
+            return { status: 'ok', version: map.get(k).version };
+        }
         if (op.geloescht && !op.data && !alt) return { status: 'fehlt' };
         if ((alt && op.version !== alt.version) || (!alt && op.version)) return { status: 'konflikt', version: alt ? alt.version : null };
         const data = op.geloescht && !op.data ? alt.data : op.data;
@@ -33,10 +39,15 @@ function pushServer(ops) {
         return { status: 'ok', version: map.get(k).version };
     });
 }
+const toasts = [];
 async function fetch(url, opts) {
     const b = JSON.parse(opts.body);
     srv.calls.push(b);
     if (srv.netzWeg) throw new Error('offline');
+    if (srv.erzwingeHttp) {
+        const resHttp = srv.erzwingeHttp(b);
+        if (resHttp) return { status: resHttp.status, json: async () => (resHttp.json || {}) };
+    }
     let json = {}, status = 200;
     if (b.action === 'firma_anlegen') json = { status: 'angelegt' };
     else if (b.action === 'push') { json = { results: pushServer(b.ops) }; if (json.results.some((r) => r.status === 'konflikt')) status = 409; }
@@ -47,10 +58,11 @@ async function fetch(url, opts) {
     return { status, json: async () => json };
 }
 
-const ctx = ladeModule(['js/store.js', 'js/server-abbild.js', 'js/server-store.js'], {
+const ctx = ladeModule(['js/store.js', 'js/server-meldungen.js', 'js/server-abbild.js', 'js/server-store.js'], {
     localStorage, fetch, setTimeout: () => 0, clearTimeout: () => {}, crypto: crypto.webcrypto, TextEncoder,
     navigator: { onLine: true }, document: { addEventListener() {}, readyState: 'complete' },
-    Companies: { getAll: () => [{ id: 'co_t', name: 'Testfirma', land: 'DE' }] }
+    CompanyManager: { getAll: () => [{ id: 'co_t', name: 'Testfirma', land: 'DE' }, { id: 'co_e1', name: 'GbR-Firma', land: 'DE' }] },
+    Utils: { showToast: (m, t) => toasts.push({ m, t }) }
 });
 const { Store, ServerStore } = ctx;
 
@@ -185,5 +197,57 @@ async function lokalGleichServer() {
     await lokalGleichServer();
     ok('Abgleich holt Fremdschreibungen nach; nicht eingeschaltete Firma wird nie gesendet');
 
-    console.log('\n' + pass + '/7 Prüfungen bestanden ✅');
+    // 8. E2: gelöschte Einstellung + komplett geleerter Listenschlüssel
+    srv.calls = [];
+    delete Store._cache['co_t__reselling_settings'];
+    delete Store._cache['co_t__eigenbelege_belege'];
+    ServerStore.notiere('co_t__reselling_settings');
+    ServerStore.notiere('co_t__eigenbelege_belege');
+    await ServerStore.verarbeite();
+    const opsDel = pushes().flatMap((p) => p.ops);
+    assert.ok(opsDel.some((o) => o.t === 's' && o.key === 'settings' && o.geloescht === true), 'geloeschtes setting gesendet');
+    assert.ok(opsDel.some((o) => o.t === 's' && o.key === 'ord__eb_belege' && Array.isArray(o.data) && o.data.length === 0), 'ord__ auf []');
+    assert.ok(srv.sets.get('settings').geloescht === true);
+    await lokalGleichServer();
+    // Neu anlegen danach funktioniert mit aktueller Server-Version
+    setze('co_t__reselling_settings', { ku: true });
+    ServerStore.notiere('co_t__reselling_settings');
+    await ServerStore.verarbeite();
+    assert.strictEqual(srv.sets.get('settings').geloescht, false);
+    await lokalGleichServer();
+    ok('E2: gelöschte Einstellung & entfernter Listenschlüssel → Server-Stand & Prüfsumme stimmen');
+
+    // 9. E3: 413 teilt gemischtes Paket (Halbierung), nur der zu große Einzel-Op fällt mit Toast raus
+    toasts.length = 0;
+    srv.calls = [];
+    srv.erzwingeHttp = (b) => {
+        if (b.action !== 'push') return null;
+        if (b.ops.length > 1 || b.ops.some((o) => o.id === 's_riesig')) return { status: 413, json: { error: 'too_large' } };
+        return null;
+    };
+    setze('co_t__reselling_sales', [
+        { id: 's1', datum: '2026-01-05', preis: 14 },
+        { id: 's_riesig', datum: '2026-01-06', preis: 99 },
+        { id: 's11', datum: '2026-01-07', preis: 15 }
+    ]);
+    ServerStore.notiere('co_t__reselling_sales');
+    await ServerStore.verarbeite();
+    srv.erzwingeHttp = null;
+    assert.strictEqual(srv.recs.get('sales/s1').data.preis, 14, 'gueltiger Teil trotz 413 gerettet');
+    assert.strictEqual(srv.recs.get('sales/s11').data.preis, 15, 'zweiter Teil trotz 413 gerettet');
+    assert.ok(!srv.recs.has('sales/s_riesig'), 'zu grosser Satz nicht uebernommen');
+    assert.strictEqual(Object.keys(mem.out).length, 0, 'Outbox nicht blockiert');
+    assert.ok(toasts.some((t) => t.t === 'error' && /4,5 MB/.test(t.m)), 'sichtbarer Fehler-Toast bei 413');
+    ok('E3: 413 teilt Paket per Halbierung und meldet Einzel-Fehler per Toast');
+
+    // 10. E1: rechtsform aus __gbr_einstellungen wird bei firma_anlegen mitgesendet
+    srv.calls = [];
+    setze('co_e1__gbr_einstellungen', { firmenform: 'GbR' });
+    setze('co_e1__reselling_settings', { ku: false });
+    await ServerStore.spiegelEin('co_e1');
+    const faE1 = srv.calls.find((c) => c.action === 'firma_anlegen' && c.company === 'co_e1');
+    assert.strictEqual(faE1.rechtsform, 'GbR');
+    ok('E1: spiegelEin übergibt rechtsform an firma_anlegen');
+
+    console.log('\n' + pass + '/10 Prüfungen bestanden ✅');
 })().catch((e) => { console.error(e); process.exit(1); });

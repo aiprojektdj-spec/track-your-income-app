@@ -46,7 +46,7 @@ const Bilanz = {
         // updateSummen()) — NICHT nochmal /1.19 teilen (Fix: war vorher ein Doppel-Netting-Fehler,
         // Netto-Umsatz aus Rechnungen wurde zu niedrig ausgewiesen).
         const syncedInvoiceIds = new Set((Store.getSales ? Store.getSales(true) : []).filter(s => s._invoiceId).map(s => s._invoiceId));
-        const unsyncedInvoices = (Store.getRechInvoices ? Store.getRechInvoices() : []).filter(inv => {
+        const unsyncedInvoices = (Store.getRechInvoices ? Store.getRechInvoices() : []).filter(i => !i.ausVerkaufIds).filter(inv => {
             if (inv.status !== 'bezahlt' || inv._storniert) return false;
             if (inv.typ !== 'rechnung' && inv.typ !== 'gutschrift') return false;
             if (syncedInvoiceIds.has(inv.id)) return false;

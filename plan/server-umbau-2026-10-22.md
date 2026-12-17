@@ -209,7 +209,7 @@ dauerhafter Local-only-Modus (doppelte Pflege).
 - **Aufbewahrung:** Belege 8 Jahre (seit BEG IV, ab 2025), Bücher/Abschlüsse 10 Jahre
   (§147 AO, §257 HGB). Pflicht trifft den Kunden; Stackr muss Export in maschinell
   auswertbarer Form liefern (Datenzugriff Z3). **Nach Kündigung — entschieden (User,
-  2026-10-22):** 90 Tage Lesen + Export, dann Löschung mit Vorwarnung (E-Mail vor Ablauf).
+  2026-10-22, **ersetzt 2026-10-26: 30 Tage**):** 30 Tage Lesen + Export, dann Löschung mit Vorwarnung (E-Mail vor Ablauf).
   In AGB §7 und Verfahrensdokumentation aufnehmen; der Kunde bleibt für die Aufbewahrung
   selbst verantwortlich.
 - **Datensicherung — entschieden (User, 2026-10-22): kein PITR**, die täglichen Pro-Backups
@@ -278,6 +278,36 @@ R5  Umzugsdialog + migrate (Abschnitt 3), Prüfsummen-Vergleich          ← R4 
 R6  P2 Server liest mit, je Firma umschaltbar; 2-Geräte-Test            ← R5  — gebaut 2026-10-30
 R7  P3 Regeln je Modul (Rechnungen → Eigenbelege → Verkauf/Lager →     ← R6
     Retouren → Rest); StB-Rolle
+    Rechnungen gebaut 2026-12-01 (Branch claude/r7-rechnungen-73527f, User: N1 a, S1 ja,
+    S2 ja): Migration 20261201000001_r7_rechnungen.sql — nummer_vergeben (Server zieht
+    RE/AN/GU/SR je Jahr vor dem Speichern, for update, Audit 'nummer_vergeben'; Start nach
+    Umzug = max(Zähler, höchste Nummer)+1), perioden aus closed_years/ust_perioden
+    gespiegelt, §14-Sperre für rech_dokumente (storniert/versendet/bezahlt/Periode: nur
+    Ablauf-Felder änderbar, kein Löschen). api/data.js action 'nummer', p_nummer, 'gesperrt'
+    mit Server-Stand; js/server-store.js übernimmt ihn; Store-Haken in
+    nextRechInvoiceNumber/nextStornoNumber; rechnungen/index.html lädt den Spiegel.
+    Audit je Schreibung lag schon seit R2 vor. Test: test/test-server-r7-rechnungen.js.
+    Preview-Branch r7-rechnungen 2026-12-01 getestet und gelöscht (Basis: Shopify-Tabellen +
+    Datenmodell ohne Lese-/Umzugsfunktionen + R7): Nummern 7 Fälle grün (Start nach Umzug
+    max(Zähler, Nummer)+1, belegte übersprungen, SR aus Zähler, fremder Nutzer 42501,
+    5 Audit-Einträge), Sperre/Perioden 14 Fälle grün (versendet/bezahlt/storniert/Jahr/
+    Quartal/Monat, Wiederöffnen, sales alte Regel), Audit-Kette 0 Brüche.
+    Offen für Rechnungen: Prod-Migration beim Livegang (User).
+    Eigenbelege gebaut 2026-12-01 (Branch claude/r7-eigenbelege, User: E1–E4 ja): Migration
+    20261201000002_r7_eigenbelege.sql — eb_nummern_vergeben (Server zieht <Präfix>-JJJJ-NNN,
+    Präfix/jahresReset aus eb_einstellungen, Kreis eb_<Jahr> bzw. 'eb', Start nach Umzug =
+    max(num aus eb_naechste_nummer, höchste Nummer+1), 1–500 je Aufruf für den CSV-Import,
+    Audit je Nummer). Sperre ohne neue Regel: server-abbild.js setzt datum aus belegDatum,
+    der allgemeine GoBD-Trigger sperrt storniert und festgeschriebene Perioden ganz.
+    api/data.js typ 'eigenbeleg', p_nummer = id; EB.neueIds (Formular, CSV-Import);
+    EB.saveBelege lehnt bei Nur-Lesen ab (offline, StB); eigenbelege/index.html lädt den
+    Spiegel. Test: test/test-server-r7-eigenbelege.js.
+    Preview-Branch r7-eigenbelege 2026-12-02 getestet und gelöscht (Basis: Shopify-Tabellen,
+    Datenmodell nur mit Tabellen/Regeln/Schreibfunktionen, R7-Rechnungen, R7-Eigenbelege):
+    Nummern 8 Fälle (Start höchste+1, belegte übersprungen, Präfix, ohne/mit Jahresreset,
+    500 auf einmal, Anzahl 0/501 → 22023, fremder Nutzer 42501), Sperre/Perioden 12 Fälle,
+    Audit 3 Fälle, Rechte 1 Fall grün; Audit-Kette 0 Brüche.
+    Offen für Eigenbelege: Prod-Migration beim Livegang (User).
 R8  Rechtstexte + Landing final, Anwalt-Freigabe                        ← R1, vor R9
 R9  Livegang: prod-Migration, Ankündigung, Stichtag setzen              ← R7 (mind. Verkauf/
                                                                           Lager/Retoure/Rechnung), R8
@@ -296,7 +326,7 @@ mit dem User abstimmen. Prod-Migrationen führt der User aus, nie eine Session.
 | F1 | RLS-Weg | **Annahme E-A** (eigene Rolle + `set_config`, Browser nur über `api/`) — nicht vom User gefragt, technische Empfehlung übernommen |
 | F2 | Offline | **User:** nur lesen |
 | F3 | Nicht umgezogene Kunden | **User:** Stichtag 6 Monate, danach altes Chiffrat löschen, mit Vorwarnung |
-| F4 | Nach Kündigung | **User:** 90 Tage Lesen + Export, dann Löschung mit Vorwarnung |
+| F4 | Nach Kündigung | **User:** ~~90 Tage~~ **30 Tage** (entschieden 2026-10-26) Lesen + Export, dann Löschung mit Vorwarnung |
 | F5 | PITR | **User:** nein; tägliche Pro-Backups, bis zu 1 Tag Datenverlust bewusst akzeptiert (→ Verfahrensdokumentation) |
 | F6 | Datenmodell | **Annahme:** jsonb-Datensatztabelle `records` statt Fachtabellen — nicht vom User gefragt, technische Empfehlung übernommen |
 
@@ -309,3 +339,12 @@ mit dem User abstimmen. Prod-Migrationen führt der User aus, nie eine Session.
 - `stackr_app` ohne BYPASSRLS ist in Supabase anlegbar und als Funktionseigentümer
   RLS-gebunden — erst in stackr-preview bestätigen.
 - Aufbewahrungsfristen 8/10 Jahre nach Stand BEG IV; Anwalt/StB bestätigen.
+
+## Deploy-Reihenfolge Löschautomatik (Stand 2026-12-03)
+
+Erst die Migrationen in Supabase, dann `api/` deployen:
+`20261022000002` bis `20261202000001` (Serverdatenmodell bis StB-Rolle), danach
+`20261203000001_loeschung_server.sql`. Admin-Migrationen (`20261102*`) müssen ebenfalls da sein.
+
+Fehlt die letzte Migration, bricht der ganze tägliche Löschlauf ab (auch für Cloud-Sync-Daten):
+Alarm `lauf-fehler`, nichts wird gelöscht. `SYNC_LOESCHUNG=aktiv` erst nach einem Probelauf setzen.

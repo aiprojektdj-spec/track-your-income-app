@@ -21,6 +21,15 @@
         'js/vendor/flatpickr-de.js',
 
         'js/dashboard.js',
+        'js/eigenbeleg-status.js',
+        'js/import-kern.js',
+        'js/einkauf-ust.js',
+        'js/import-lager.js',
+        'js/import-buchungen.js',
+        'js/import-ausgaben.js',
+        'js/import-excel-vorlage.js',
+        'js/import-eigenbelege.js',
+        'js/import-json-automation.js',
         'js/buchungen.js',
         'js/lager.js',
         'js/datev.js',
@@ -57,6 +66,8 @@
         'rechnungen/js/erechnung-import.js',
         'rechnungen/js/rech-dashboard.js',
         'js/fachfehler.js',
+        'js/rechnung-hinweise.js',
+        'rechnungen/js/rechnung-pruefung.js',
         'rechnungen/js/rechnung.js',
         'js/storno-vorgang.js',
         'js/bestandscheck.js',
@@ -67,6 +78,21 @@
         'rechnungen/js/protokoll.js',
         'rechnungen/js/unternehmensdaten.js',
         'rechnungen/js/wiederkehrend.js',
+        // Neues Rechnungsformular (Layout, Vorschau, PDF). pdf-lader laedt '../js/vendor/...': von /app aus kappt der Browser
+        // das '..' an der Wurzel, der Pfad stimmt also in beiden Einstiegen.
+        'rechnungen/js/rechnung-layout.js',
+        'rechnungen/js/rechnung-nummer.js',
+        'rechnungen/js/pdf-lader.js',
+        'rechnungen/js/rech-erechnung.js',
+        'rechnungen/js/rechnung-pdf.js',
+        'rechnungen/js/rech-zugferd.js',
+        'rechnungen/js/rechnung-formular.js',
+        'rechnungen/js/rechnung-formular-ui.js',
+        'rechnungen/js/rechnung-teilen.js',
+        'rechnungen/js/rechnung-aus-verkauf.js',
+        'rechnungen/js/rech-auto-entwurf.js',
+        'rechnungen/js/rechnung-liste.js',
+        'rechnungen/js/rechnung-einstellungen.js',
         'rechnungen/js/app.js',
 
         // Belegerkennung (Heuristik + Unterbau; tesseract kommt erst beim Klick) und ZIP-Schreiber
@@ -80,14 +106,17 @@
         'js/blob-attachments.js',
         'js/cloud-sync.js',
         'js/stb-share.js',
+        'js/server-meldungen.js',
         'js/server-abbild.js',
         'js/server-store.js',
         'js/server-umzug.js',
         'js/domain-umzug.js',
         'js/safari-speicher-hinweis.js',
+        'js/passwort-dialog.js',
 
         // Einstieg zuletzt: startet sofort beim Ausfuehren (DOMContentLoaded ist vorbei),
         // frueher lief der Start erst nach allen Skripten — so bleibt die Reihenfolge gleich.
+        'js/app-willkommen.js',
         'js/app.js?v=2',
 
         // Redesign: braucht das App-Objekt, muss also nach js/app.js laufen. js/app.js startet

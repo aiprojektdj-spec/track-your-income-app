@@ -16,7 +16,7 @@ function welt(settings) {
     const Utils = { todayISO: () => '2026-10-19', formatDate: x => x || '', escapeHtml: s => String(s == null ? '' : s),
         formatNumber: n => String(n), formatCurrency: n => (parseFloat(n) || 0).toFixed(2) + ' €',
         showToast() {}, isInPeriod: (x, s, e) => !!x && x >= s && x <= e };
-    const c = ladeModule(['js/steuerstatus.js', 'js/rechnung-summen.js', 'js/store.js',
+    const c = ladeModule(['js/steuerstatus.js', 'js/rechnung-summen.js', 'js/rechnung-hinweise.js', 'js/store.js',
         'rechnungen/js/xrechnung.js', 'rechnungen/js/rechnung.js'],
         { localStorage, Utils, document: { getElementById: () => null } });
     c.Store.saveSettings(Object.assign({}, settings));
@@ -52,8 +52,9 @@ let n = 0; const ok = t => { n++; console.log('✓ ' + t); };
     assert.ok(!c.XRechnung.validatePflichtfelder(inv, SELLER, kFR).some(m => /USt-IdNr\. des Ausstellers/.test(m)), 'mit USt-IdNr. darf nichts fehlen');
     assert.ok(!c.XRechnung.validatePflichtfelder(rechnung(), nurStNr, kunde('k1')).some(m => /USt-IdNr\. des Ausstellers/.test(m)), 'Inlandskunde: Steuernummer genügt');
     ok('B2: XRechnung an EU-Unternehmer verlangt die eigene USt-IdNr.');
-    const src = require('fs').readFileSync(require('path').join(__dirname, '../rechnungen/js/rechnung.js'), 'utf8');
-    assert.ok(/isEuB2B13b && \(typ === 'rechnung' \|\| typ === 'gutschrift'\) && !settings13b\.ustId/.test(src), 'Speicher-Sperre fehlt');
+    // Die Speicher-Pruefungen liegen seit Task 5b in rechnung-pruefung.js (RechPruefung); rechnung.js ruft sie auf
+    const src = require('fs').readFileSync(require('path').join(__dirname, '../rechnungen/js/rechnung-pruefung.js'), 'utf8');
+    assert.ok(/euB2B && istBeleg && !ctx\.ustId/.test(src), 'Speicher-Sperre fehlt');
     ok('B2: Speichern blockiert ohne eigene USt-IdNr.');
 }
 
@@ -98,7 +99,7 @@ console.log('\n' + n + '/5 Pflichtangaben-Tests bestanden');
     c.Store.saveRechCustomer(kunde('k1'));
     const html2 = c.Rechnung.generatePreviewHtml(rechnung({ steuerbefreiung: 'Steuerfrei nach § 4 Nr. 14 UStG', positionen: [{ beschreibung: 'Behandlung', menge: 1, einzelpreis: 80, mwstSatz: 0 }] }));
     assert.ok(/Steuerfrei nach § 4 Nr\. 14 UStG/.test(html2), 'PDF ohne Befreiungsgrund');
-    const src = require('fs').readFileSync(require('path').join(__dirname, '../rechnungen/js/rechnung.js'), 'utf8');
+    const src = require('fs').readFileSync(require('path').join(__dirname, '../rechnungen/js/rechnung-pruefung.js'), 'utf8');
     assert.ok(/Grund der Steuerbefreiung angeben/.test(src) && /Deine Anschrift ist unvollst/.test(src) && /braucht eine Beschreibung der Leistung/.test(src), 'Speicher-Prüfungen fehlen');
     console.log('✓ B3a/B4: Befreiungshinweise im PDF, Speichern prüft Grund, Anschrift und Beschreibung');
 

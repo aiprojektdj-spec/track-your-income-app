@@ -274,13 +274,16 @@ var AuthUI = (function () {
 
     // ── Einstieg ──────────────────────────────────────────────
     async function boot() {
-        _injectStyles();
         _injectWidget();
         _showLoader('Verbinde mit Stackr...');
 
         var urlParams = new URLSearchParams(location.search);
         var code      = urlParams.get('code');
         var error     = urlParams.get('error');
+        // ?login=1 kommt vom „Anmelden“-Link der Landingpage: ohne gueltige Sitzung direkt zu
+        // Whop, statt erst den eigenen Login-Screen mit nochmaligem Klick zu zeigen.
+        var directLogin = urlParams.get('login') === '1';
+        if (directLogin) history.replaceState({}, '', location.pathname);
 
         if (error) {
             history.replaceState({}, '', location.pathname);
@@ -312,6 +315,9 @@ var AuthUI = (function () {
             if (ok) return;
         }
 
+        // Nur ohne jedes Token: wer eins hat, aber kein Abo oder eine abgelaufene Sitzung,
+        // bekommt wie bisher den eigenen Screen mit Erklaerung.
+        if (directLogin && !token) { await _loginWithWhop(); return; }
         _hideLoader();
         _showLoginScreen();
     }
@@ -584,7 +590,7 @@ var AuthUI = (function () {
         try {
             // Alle bekannten App-Datenbanken + sämtlichen localStorage dieses Ursprungs löschen —
             // NICHT vorher exportieren: die Daten gehören dem vorherigen Konto, nicht dem neuen.
-            var dbNames = ['oyi_maindata', 'oyi_autobackup', 'oyi_fs_handles'];
+            var dbNames = ['oyi_maindata', 'oyi_autobackup', 'oyi_fs_handles', 'stackr_server_store'];
             await Promise.all(dbNames.map(function (name) {
                 return new Promise(function (resolve) {
                     try {
@@ -694,6 +700,11 @@ var AuthUI = (function () {
 
     // ── Login-Screen ──────────────────────────────────────────
     function _showLoginScreen(errorMsg) {
+        // Steht schon der Kaufbildschirm (angemeldet, aber kein Abo), kein Login darueber legen:
+        // _validateAndContinue zeigt ihn und meldet false, boot und der OAuth-Callback zeigten
+        // danach noch den Login. Dessen Fokusfalle setzte den Kaufbildschirm inert, er lag aber
+        // obenauf: nicht scrollbar, nicht klickbar (2026-12-07).
+        if (document.getElementById('whopNoMemberOverlay')) return;
         _removeGate('whopLoginOverlay');
         var revokeOffen = false;
         try { revokeOffen = !!localStorage.getItem(LS_REVOKE_PENDING); } catch (e) {}
@@ -705,7 +716,7 @@ var AuthUI = (function () {
         overlay.style.cssText = 'position:fixed;inset:0;background:var(--bg,#08080f);display:flex;align-items:center;justify-content:center;z-index:9999;padding:20px;';
         overlay.innerHTML = [
             '<div style="text-align:center;max-width:380px;width:100%;">',
-            '<div style="font-size:52px;color:var(--accent,#10b981);margin-bottom:16px;line-height:1;">◆</div>',
+            '<div style="font-size:52px;background:linear-gradient(#007782 50%,var(--text,#eee) 50%);-webkit-background-clip:text;background-clip:text;color:transparent;margin-bottom:16px;line-height:1;">◆</div>',
             '<h1 style="color:var(--text-primary,#fff);font-size:26px;font-weight:800;margin:0 0 8px;letter-spacing:-.5px;">Stackr</h1>',
             '<p style="color:var(--text-muted,#888);font-size:14px;margin:0 0 32px;line-height:1.6;">Dein Buchhaltungs-Tool für Selbstständige</p>',
             errorMsg ? '<div style="background:rgba(239,68,68,.1);border:1px solid rgba(239,68,68,.3);border-radius:8px;padding:10px 14px;margin-bottom:20px;font-size:13px;color:#f87171;text-align:left;">' + _esc(errorMsg) + '</div>' : '',
@@ -741,10 +752,10 @@ var AuthUI = (function () {
 
         var overlay = document.createElement('div');
         overlay.id = 'whopNoMemberOverlay';
-        overlay.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.92);display:flex;align-items:center;justify-content:center;z-index:99999;padding:20px;';
+        overlay.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.92);display:flex;z-index:99999;padding:20px;overflow-y:auto;overscroll-behavior:contain;';
         overlay.innerHTML = [
             '<div style="background:var(--surface,#1e1e2e);border:1px solid var(--border,#2e2e42);border-radius:16px;padding:32px 28px;max-width:440px;width:100%;text-align:center;box-shadow:0 32px 80px rgba(0,0,0,.8);">',
-            '<div style="font-size:40px;color:var(--accent,#10b981);margin-bottom:12px;line-height:1;">◆</div>',
+            '<div style="font-size:40px;background:linear-gradient(#007782 50%,var(--text,#eee) 50%);-webkit-background-clip:text;background-clip:text;color:transparent;margin-bottom:12px;line-height:1;">◆</div>',
             '<h2 id="waNoMemberTitle" style="color:var(--text-primary,#fff);font-size:21px;margin:0 0 8px;font-weight:800;">Stackr Pro aktivieren</h2>',
             '<p style="color:var(--text-muted,#888);font-size:13.5px;margin:0 0 6px;line-height:1.6;">',
             // "du hast kein aktives Abo" las sich fuer Interessenten wie eine Rechnung statt wie
@@ -789,10 +800,24 @@ var AuthUI = (function () {
             '<div style="flex:1;min-width:0;font-family:monospace;font-size:11px;word-break:break-all;background:var(--surface-2,rgba(255,255,255,.04));border:1px solid var(--border,#2e2e42);border-radius:8px;padding:8px 10px;color:var(--text-secondary,#ccc);text-align:left;">' + _esc(user && (user.id || user.sub) || '') + '</div>',
             '<button data-action="stb-copy-code" data-args="' + _esc(JSON.stringify([(user && (user.id || user.sub)) || ''])).replace(/"/g, '&quot;') + '" style="background:var(--surface-2,rgba(255,255,255,.04));border:1px solid var(--border,#2e2e42);color:var(--text-primary,#fff);font-size:12px;padding:0 12px;border-radius:8px;cursor:pointer;white-space:nowrap;">Kopieren</button>',
             '</div>',
+            // Einladungscode des Mandanten (R7): ohne Abo ist die App zu, deshalb hier einloesen.
+            // Ob der Code gilt, entscheidet allein der Server.
+            '<p style="color:var(--text-muted,#666);font-size:11.5px;margin:10px 0 8px;line-height:1.6;text-align:left;">Oder löse den Einladungscode deines Mandanten ein:</p>',
+            '<div style="display:flex;gap:8px;">',
+            '<input type="text" id="stbRedeemCode" aria-label="Einladungscode" placeholder="STB-XXXXXXXXXXXXXXXX" autocomplete="off" style="flex:1;min-width:0;font-family:monospace;font-size:12px;background:var(--surface-2,rgba(255,255,255,.04));border:1px solid var(--border,#2e2e42);border-radius:8px;padding:8px 10px;color:var(--text-primary,#fff);">',
+            '<button data-action="stb-redeem" style="background:var(--surface-2,rgba(255,255,255,.04));border:1px solid var(--border,#2e2e42);color:var(--text-primary,#fff);font-size:12px;padding:0 12px;border-radius:8px;cursor:pointer;white-space:nowrap;">Einlösen</button>',
+            '</div>',
+            '<div id="stbRedeemStatus" role="status" style="color:var(--text-secondary,#ccc);font-size:12px;margin-top:6px;text-align:left;"></div>',
             '</div>'
         ].join('');
         document.body.appendChild(overlay);
+        // Die ganze Flaeche scrollt, nicht nur die Karte: sonst reagiert das Mausrad neben der
+        // Karte nicht (2026-12-06). margin:auto zentriert, solange alles passt, und laesst den
+        // Kopf sonst oben stehen statt ihn wie align-items:center abzuschneiden.
+        overlay.firstElementChild.style.margin = 'auto';
         _trapFocus(overlay, { closable: false, labelledBy: 'waNoMemberTitle' });
+        // Gekündigt, aber noch in der Löschfrist: Export anbieten, wenn der Server ihn erlaubt
+        if (typeof ExportNachlauf !== 'undefined') ExportNachlauf.anbieten(overlay.firstElementChild);
 
         if (!_focusRecheckBound) {
             _focusRecheckBound = true;
@@ -817,10 +842,11 @@ var AuthUI = (function () {
         if (!w) return;
         if (user) {
             var name = user.username || (user.email || '').split('@')[0] || 'Whop';
+            // Konto als runder Initial-Button (2026-11-30); Name steht im Menue und im aria-label.
             w.innerHTML =
                 '<span id="cloudSyncDot" style="font-size:14px;color:var(--accent,#10b981);" title="Whop Pro aktiv">◆</span>' +
-                '<button class="auth-user-btn" data-action="wa-user-menu" aria-haspopup="true" aria-expanded="false" title="' + _esc(user.email || user.username || '') + '">' +
-                '<i class="ti ti-user" style="font-size:13px;"></i> ' + _esc(name.substring(0, 14)) +
+                '<button class="auth-user-btn" data-action="wa-user-menu" aria-haspopup="true" aria-expanded="false" aria-label="Konto: ' + _esc(name) + '" title="' + _esc(user.email || user.username || '') + '">' +
+                '<span class="auth-avatar" aria-hidden="true">' + _esc(name.charAt(0).toUpperCase()) + '</span>' +
                 '</button>';
         } else {
             w.innerHTML = '<button class="auth-login-btn" data-action="wa-login">Anmelden</button>';
@@ -847,24 +873,34 @@ var AuthUI = (function () {
         menu.id = 'authUserMenu';
         menu.setAttribute('role', 'menu');
         menu.setAttribute('aria-label', 'Konto-Menü');
-        menu.style.cssText = 'position:fixed;top:' + (rect.bottom + 6) + 'px;right:' + (window.innerWidth - rect.right) + 'px;background:var(--surface,#1e1e2e);border:1px solid var(--border,#2e2e42);border-radius:8px;padding:4px;min-width:210px;z-index:9999;box-shadow:0 8px 28px rgba(0,0,0,.45);';
+        // Optik in css/topnav-menus.css (.sr-menu), gemeinsam mit dem Firmen-Dropdown.
+        menu.className = 'sr-menu';
+        menu.style.cssText = 'top:' + (rect.bottom + 6) + 'px;right:' + (window.innerWidth - rect.right) + 'px;';
 
         var user = {};
         try { user = JSON.parse(localStorage.getItem(LS_USER) || '{}'); } catch (e) {}
 
+        function item(action, icon, label, cls) {
+            return '<button type="button" role="menuitem" class="sr-menu-item' + (cls ? ' ' + cls : '') + '" data-action="' + action + '">' +
+                '<i class="ti ti-' + icon + '" aria-hidden="true"></i>' + label + '</button>';
+        }
+
         menu.innerHTML =
-            '<div style="padding:8px 12px 6px;font-size:11px;color:var(--text-muted,#888);word-break:break-all;">' +
-            _esc(user.email || user.username || 'Whop User') + '</div>' +
-            '<div style="font-size:10px;color:var(--accent,#10b981);padding:0 12px 8px;">◆ Stackr Pro aktiv</div>' +
-            '<hr style="border:none;border-top:1px solid var(--border,#2e2e42);margin:2px 0;">' +
-            '<button role="menuitem" style="display:block;width:100%;padding:8px 12px;background:none;border:none;color:var(--text-primary,#fff);cursor:pointer;text-align:left;font-size:13px;border-radius:5px;" data-action="wa-referral">Stackr empfehlen</button>' +
-            '<button role="menuitem" style="display:block;width:100%;padding:8px 12px;background:none;border:none;color:var(--text-primary,#fff);cursor:pointer;text-align:left;font-size:13px;border-radius:5px;" data-action="stb-invite">Steuerberater einladen</button>' +
-            '<button role="menuitem" style="display:block;width:100%;padding:8px 12px;background:none;border:none;color:var(--text-primary,#fff);cursor:pointer;text-align:left;font-size:13px;border-radius:5px;" data-action="stb-clients">Mandanten (als Steuerberater)</button>' +
-            '<button role="menuitem" style="display:block;width:100%;padding:8px 12px;background:none;border:none;color:var(--text-muted,#888);cursor:pointer;text-align:left;font-size:12px;border-radius:5px;" data-action="stb-my-code">Mein Freigabe-Code</button>' +
-            '<button role="menuitem" style="display:block;width:100%;padding:8px 12px;background:none;border:none;color:var(--text-muted,#888);cursor:pointer;text-align:left;font-size:12px;border-radius:5px;" data-action="stb-manage">Freigaben verwalten</button>' +
-            '<hr style="border:none;border-top:1px solid var(--border,#2e2e42);margin:2px 0;">' +
-            '<button role="menuitem" style="display:block;width:100%;padding:8px 12px;background:none;border:none;color:var(--text-primary,#fff);cursor:pointer;text-align:left;font-size:13px;border-radius:5px;" data-action="wa-manage-membership">Verträge hier kündigen</button>' +
-            '<button role="menuitem" style="display:block;width:100%;padding:8px 12px;background:none;border:none;color:#ef4444;cursor:pointer;text-align:left;font-size:13px;border-radius:5px;" data-action="wa-logout">Abmelden</button>';
+            '<div class="sr-menu-account">' +
+                '<span class="sr-menu-account-name">' + _esc(user.email || user.username || 'Whop User') + '</span>' +
+                '<span class="sr-menu-badge">Pro</span>' +
+            '</div>' +
+            '<div class="sr-menu-sep"></div>' +
+            item('wa-referral', 'link', 'Stackr empfehlen') +
+            '<div class="sr-menu-sep"></div>' +
+            '<div class="sr-menu-label">Steuerberater</div>' +
+            item('stb-invite', 'users', 'Steuerberater einladen') +
+            item('stb-manage', 'shield-lock', 'Freigaben verwalten') +
+            item('stb-clients', 'briefcase', 'Mandanten (als Steuerberater)') +
+            item('stb-my-code', 'lock', 'Mein Freigabe-Code') +
+            '<div class="sr-menu-sep"></div>' +
+            item('wa-manage-membership', 'credit-card', 'Verträge hier kündigen') +
+            item('wa-logout', 'arrow-right', 'Abmelden', 'is-danger');
 
         document.body.appendChild(menu);
         btn.setAttribute('aria-expanded', 'true');
@@ -921,7 +957,7 @@ var AuthUI = (function () {
         overlay.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.85);display:flex;align-items:center;justify-content:center;z-index:99999;padding:20px;';
         overlay.innerHTML = [
             '<div style="background:var(--surface,#1e1e2e);border:1px solid var(--border,#2e2e42);border-radius:16px;padding:28px 26px;max-width:420px;width:100%;box-shadow:0 32px 80px rgba(0,0,0,.8);position:relative;">',
-            '<button data-action="wa-close-referral" style="position:absolute;top:12px;right:14px;background:none;border:none;color:var(--text-muted,#888);font-size:20px;cursor:pointer;line-height:1;">×</button>',
+            '<button data-action="wa-close-referral" aria-label="Schließen" style="position:absolute;top:12px;right:14px;background:none;border:none;color:var(--text-muted,#888);font-size:20px;cursor:pointer;line-height:1;">×</button>',
             '<h2 style="color:var(--text-primary,#fff);font-size:19px;margin:0 0 8px;font-weight:800;">Stackr empfehlen</h2>',
             '<p style="color:var(--text-muted,#888);font-size:13px;margin:0 0 18px;line-height:1.6;">Teile Stackr mit anderen Selbstständigen. Für jede erfolgreiche Empfehlung erhältst du eine Prämie über Whop.</p>',
 
@@ -945,15 +981,18 @@ var AuthUI = (function () {
     // ── Lade-Overlay ──────────────────────────────────────────
     function _showLoader(msg) {
         if (document.getElementById('authLoadingOverlay')) { _updateLoader(msg); return; }
+        // Kein Spinner mehr (2026-11-30): Auf app.html bleibt das Overlay durchsichtig, man sieht
+        // das App-Skelett (#appLoadingSkeleton) darunter; es sperrt nur Klicks bis zur Freigabe.
+        // Seiten ohne Skelett (Lager, Rechnungen, Eigenbelege) zeigen eine ruhige leere Flaeche.
+        // Der Statustext bleibt fuer Screenreader (role=status), sichtbar ist er nicht.
+        var skel = !!document.getElementById('appLoadingSkeleton');
         var overlay = document.createElement('div');
         overlay.id = 'authLoadingOverlay';
-        overlay.style.cssText = 'position:fixed;inset:0;background:var(--bg,#08080f);display:flex;align-items:center;justify-content:center;z-index:9998;flex-direction:column;gap:16px;';
+        if (skel) overlay.className = 'auth-loading--skel';
+        overlay.setAttribute('role', 'status');
+        overlay.style.cssText = 'position:fixed;inset:0;z-index:9998;background:' + (skel ? 'transparent' : 'var(--bg,#08080f)') + ';';
         overlay.innerHTML =
-            '<div style="font-size:36px;color:var(--accent,#10b981);animation:whop-spin 1.2s linear infinite;">◆</div>' +
-            // @keyframes whop-spin liegt in css/style.css. Frueher stand hier ein
-            // <style>-Block — style-src-elem 'self' hat ihn geblockt, der Spinner
-            // stand still. Gilt fuer jede Seite, die whop-auth.js einbindet.
-            '<div id="authLoadingMsg" style="color:var(--text-muted,#888);font-size:13px;">' + _esc(msg || 'Lade...') + '</div>';
+            '<span id="authLoadingMsg" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;">' + _esc(msg || 'Lade...') + '</span>';
         document.body.appendChild(overlay);
     }
 
@@ -965,13 +1004,6 @@ var AuthUI = (function () {
     function _hideLoader() {
         var el = document.getElementById('authLoadingOverlay');
         if (el) el.remove();
-    }
-
-    // ── Styles ────────────────────────────────────────────────
-    function _injectStyles() {
-        if (document.getElementById('authUiStyles')) return;
-        // Styles liegen in css/style.css (Abschnitt "Auth-Widget") — ein hier injizierter
-        // <style>-Block wuerde von der CSP blockiert (style-src-elem 'self').
     }
 
     function _esc(s) {

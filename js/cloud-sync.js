@@ -268,14 +268,17 @@ var CloudSync = (function () {
     // (foreignLoad) explizit der Mandanten-Owner — deshalb NIE hart _userId() annehmen.
     var AAD_VERSION = 'sync-v1';
     // Ablaufdatum des AAD-Migrations-Fallbacks (Fund R7, s. _decryptCt). AAD wurde am 2026-08-09
-    // eingeführt; jeder Push eines Scopes schreibt das Chiffrat mit AAD neu. Vier Monate sind
-    // reichlich für ein Gerät, das lange nicht synchronisiert hat — danach ist ein Blob ohne AAD
-    // kein Migrationsfall mehr, sondern ein Verdachtsfall.
+    // eingeführt; jeder Push eines Scopes schreibt das Chiffrat mit AAD neu. Danach ist ein Blob
+    // ohne AAD kein Migrationsfall mehr, sondern ein Verdachtsfall.
+    // Am 2026-12-01 von 2026-12-01 auf 2027-03-01 verschoben: Ein Scope ohne lokale Änderung
+    // wurde nie gepusht, sein Alt-Chiffrat also nie neu geschrieben — am Stichtag stand der
+    // ganze Sync mit "key_mismatch" (Firma seit Juni unverändert). Seitdem pusht _syncScope
+    // einen Scope, der nur über den Fallback lesbar war, sofort neu (remote._ohneAad).
     // NACH diesem Datum ersatzlos entfernen: diesen Block, die Variable allowNoAad in
     // _decryptCt UND den catch-Zweig darunter. allowNoAad wird an den Krypto-Worker
     // durchgereicht (js/crypto-worker.js) — faellt sie weg, entfaellt dort automatisch
     // auch der Umweg, der Worker selbst kennt kein Datum.
-    var AAD_FALLBACK_UNTIL = Date.parse('2026-12-01T00:00:00Z');
+    var AAD_FALLBACK_UNTIL = Date.parse('2027-03-01T00:00:00Z');
     // Sync-Klartext wird vor dem Verschluesseln gzip-komprimiert (~80-90 % kleiner). LESEN
     // koennen beide Formate sofort (Erkennung an den Magic-Bytes 1f 8b, s. _gunzipIfNeeded),
     // SCHREIBEN erst ab diesem Stichtag: ein Geraet mit altem Code (Tab seit Tagen offen)
@@ -426,16 +429,17 @@ var CloudSync = (function () {
         // Ob der Migrations-Fallback ueberhaupt erlaubt ist, entscheidet AUSSCHLIESSLICH
         // der Aufrufer. Der Worker kennt kein Datum und soll keines kennen (Fund R7).
         var allowNoAad = Date.now() <= AAD_FALLBACK_UNTIL;
-        var json = null;
+        var json = null, ohneAad = false;
         try {
             // Der Worker liefert den Klartext-STRING zurueck; JSON.parse bleibt hier.
             // Ein grosser Objektgraph durch den strukturierten Klon kostet ungefaehr so
             // viel wie das Parsen selbst — der Gewinn waere sonst wieder weg.
-            json = (await _cwCall({ op: 'decrypt', ct: ct, iv: ivB64, key: key, aad: aad, allowNoAad: allowNoAad })).json;
+            var cw = await _cwCall({ op: 'decrypt', ct: ct, iv: ivB64, key: key, aad: aad, allowNoAad: allowNoAad });
+            json = cw.json; ohneAad = !!cw.ohneAad;
         } catch (e) {
             if (!_cwUnavailable(e)) throw e;
         }
-        if (json !== null) return JSON.parse(json);
+        if (json !== null) return _markiereOhneAad(JSON.parse(json), ohneAad, scope);
 
         // Fallback ohne Worker — unveraenderter Pfad von vor F6.
         var iv  = _unb64(ivB64);
@@ -455,8 +459,28 @@ var CloudSync = (function () {
             // (jeder Push erneuert es), und der Umweg fällt weg statt jahrelang offen zu stehen.
             if (!allowNoAad) throw e;
             pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: iv }, key, ct);
+            ohneAad = true;
         }
-        return JSON.parse(new TextDecoder().decode(await _gunzipIfNeeded(pt)));
+        return _markiereOhneAad(JSON.parse(new TextDecoder().decode(await _gunzipIfNeeded(pt))), ohneAad, scope);
+    }
+    // Nur ueber den Fallback lesbar → _syncScope schreibt den Scope sofort mit AAD neu.
+    // Ohne AAD fehlt die Bindung an den Scope (Fund R7). Ersatz: jeder Schluessel im Klartext
+    // muss zum Scope gehoeren. Sonst schriebe der Push ein vertauschtes Chiffrat mit gueltigem
+    // AAD fest, und die fremden Schluessel wuerden bei jedem Sync lokal ueberschrieben.
+    function _markiereOhneAad(obj, ohneAad, scope) {
+        if (!ohneAad || !obj || typeof obj !== 'object') return obj;
+        var fremd = Object.keys(obj.keys || {}).some(function (k) {
+            return scope === '__account' ? ['oyi_companies', LS_CO_TOMBS].indexOf(k) === -1
+                                         : k.indexOf(scope + '__') !== 0;
+        });
+        if (fremd) {
+            var e = new Error('scope_mismatch');
+            e.userMessage = 'Cloud-Sync gestoppt: Ein gespeicherter Cloud-Stand gehört nicht zu dieser Firma und wurde nicht übernommen. ' +
+                            'Dein Schlüssel ist in Ordnung. Bitte setze die Cloud-Daten nicht zurück und melde dich beim Support.';
+            throw e;
+        }
+        obj._ohneAad = true;
+        return obj;
     }
     async function _decrypt(blob, scope, ownerId, overrideBytes) {
         return _decryptCt(await _fetchCipher(blob, ownerId), blob.iv, scope, ownerId, overrideBytes);
@@ -696,6 +720,15 @@ var CloudSync = (function () {
     }
 
     function _mergeRecords(localArr, remoteArr, base, entityType, tombs) {
+        // Rechnungen/Angebote: ein fertiggestelltes Dokument (Nummer, Status != 'entwurf') faellt nie auf einen
+        // Entwurfs-Stand zurueck, egal welches updatedAt — sonst wuerde der Merge die Nummer wieder wegwerfen.
+        // 'a'/'b' = die beiden Staende; Rueckgabe: der fertige Stand oder null (dann gilt LWW wie bisher).
+        function _fertigGewinnt(a, b) {
+            var fertig = function (x) { return x && x.status && x.status !== 'entwurf' && x.nummer; };
+            if (a && b && a.status === 'entwurf' && fertig(b)) return b;
+            if (a && b && b.status === 'entwurf' && fertig(a)) return a;
+            return null;
+        }
         var byId = {}, localDirty = false, remoteDirty = false, remoteIds = {}, conflicts = [], loeschKonflikte = [];
         var istTot = function (id) {
             if (!entityType) return false;
@@ -724,6 +757,9 @@ var CloudSync = (function () {
             }
             remoteIds[r.id] = 1;
             if (!ex) { byId[r.id] = r; localDirty = true; }
+            else if (_fertigGewinnt(ex, r)) {
+                if (_fertigGewinnt(ex, r) === r) { byId[r.id] = r; localDirty = true; } else remoteDirty = true;
+            }
             else {
                 var ru = r.updatedAt || 0, lu = ex.updatedAt || 0;
                 if (base && ru !== lu) {
@@ -828,6 +864,15 @@ var CloudSync = (function () {
                 else if (lv === undefined)  { mergedKeys[k] = rv; mergedMeta[k] = ru; localDirty = true; }
                 else if (ru > lu)           { mergedKeys[k] = rv; mergedMeta[k] = ru; localDirty = true; }
                 else                        { mergedKeys[k] = lv; mergedMeta[k] = lu; if (JSON.stringify(lv) !== JSON.stringify(rv)) remoteDirty = true; }
+                // Nummernformat (einmalig aenderbar) nie zuruecksetzen; uebrige Felder bleiben LWW
+                if (Store._nummernformatNachziehen) {
+                    var nfm = Store._nummernformatNachziehen(k, mergedKeys[k], lv, rv);
+                    if (nfm !== mergedKeys[k]) {
+                        mergedKeys[k] = nfm;
+                        if (JSON.stringify(nfm) !== JSON.stringify(lv)) localDirty = true;
+                        if (JSON.stringify(nfm) !== JSON.stringify(rv)) remoteDirty = true;
+                    }
+                }
             }
         });
         if (loeschKonflikte.length) console.warn('[CloudSync] Löschung gewinnt gegen spätere Änderung:', loeschKonflikte);
@@ -873,6 +918,7 @@ var CloudSync = (function () {
             try {
                 remote = await _decrypt(pull.json.blob, scope);   // { keys, meta }
             } catch (de) {
+                if (de && de.message === 'scope_mismatch') throw de;   // Schluessel passt, Inhalt nicht
                 // NIE als "keine Remote-Daten" weiterlaufen: remote === null würde unten einen
                 // Push auslösen und damit fremde/ältere Cloud-Daten mit diesem Schlüssel
                 // überschreiben. Stattdessen sauber abbrechen und den Zustand benennen.
@@ -904,8 +950,10 @@ var CloudSync = (function () {
             if (scope === _activeScope()) { if (isStartup) _needReload = true; else _changedActive = true; }
         }
 
-        // fehlend: die Cloud enthaelt tote Anhang-Referenzen — pushen, auch ohne Datenaenderung
-        if (remote === null || merged.remoteDirty || fehlend.length) {
+        // fehlend: die Cloud enthaelt tote Anhang-Referenzen — pushen, auch ohne Datenaenderung.
+        // remote._ohneAad: Alt-Chiffrat ohne AAD — pushen, sonst bleibt es liegen und der Scope
+        // ist nach AAD_FALLBACK_UNTIL unlesbar (so geschehen am 2026-12-01).
+        if (remote === null || merged.remoteDirty || fehlend.length || remote._ohneAad) {
             // Große Felder vor dem Verschlüsseln auslagern — hält das Ledger-Chiffrat
             // unabhängig von Anzahl/Größe der Anhänge klein (siehe blob-attachments.js).
             // Cache verhindert Doppel-Upload unveränderter Anhänge bei jedem Scope-Sync.
@@ -934,6 +982,7 @@ var CloudSync = (function () {
             // am Ende nur "push_409".
             if (push.status === 409 && push.json && push.json.error === 'scope_limit')
                 throw new Error('scope_limit');
+            if (push.status === 409 && push.json && push.json.error === 'umgezogen') return;   // Server führt die Firma
             if (push.status === 409 && attempt < 3) return _syncScope(scope, isStartup, attempt + 1);
             if (push.status === 403) throw new Error('pro_required');
             if (push.status !== 200) throw new Error('push_' + push.status);
@@ -1358,8 +1407,9 @@ var CloudSync = (function () {
         if (probe.status !== 200) {
             // Bewusst KEIN Schlüssel "auf Verdacht": liegen serverseitig schon Daten, wäre der
             // neue Schlüssel für immer der falsche. Lieber abbrechen als eine Sackgasse bauen.
-            Utils.showToast('Cloud-Sync konnte nicht geprüft werden (Server nicht erreichbar' +
-                (probe.status ? ', HTTP ' + probe.status : '') + '). Bitte mit Internetverbindung erneut versuchen.', 'warning', 9000);
+            console.error('[CloudSync] Prüfung fehlgeschlagen, HTTP', probe.status);
+            Utils.showToast('Cloud-Sync konnte nicht geprüft werden (Server nicht erreichbar). ' +
+                'Bitte mit Internetverbindung erneut versuchen.', 'warning', 9000);
             return;
         }
         if (probe.json.blob) { _showExistingData(probe.json.blob); return; }
@@ -1479,7 +1529,8 @@ var CloudSync = (function () {
         catch (e) { return 'unreachable'; }
         if (!ct || !ct.length) return 'unreachable';
         try { await _decryptCt(ct, blob.iv, '__account', _userId(), bytes); return 'ok'; }
-        catch (e) { return 'mismatch'; }
+        // scope_mismatch: entschluesselt wurde, der Code stimmt also.
+        catch (e) { return (e && e.message === 'scope_mismatch') ? 'ok' : 'mismatch'; }
     }
 
     // Code passt nicht: statt eines wegfliegenden Toasts ein Dialog, der den Zustand erklärt
@@ -1526,7 +1577,11 @@ var CloudSync = (function () {
             // Test-Entschlüsselung gegen die Account-Registry des anderen Geräts
             var pull = await _api({ action: 'pull', scope: '__account' });
             if (pull.status === 403) { Utils.showToast('Cloud-Sync ist ein Pro-Feature.', 'warning'); throw 0; }
-            if (pull.status !== 200) { Utils.showToast('Server nicht erreichbar (' + pull.status + ').', 'error'); throw 0; }
+            if (pull.status !== 200) {
+                console.error('[CloudSync] Code-Prüfung, HTTP', pull.status);
+                Utils.showToast('Server nicht erreichbar. Bitte die Internetverbindung prüfen und erneut versuchen.', 'error');
+                throw 0;
+            }
             if (pull.json.blob) {
                 var probe = await _probeKey(pull.json.blob, bytes);
                 if (probe === 'unreachable') {
@@ -1644,7 +1699,8 @@ var CloudSync = (function () {
         try {
             var res = await _api({ action: 'reset_all' });
             if (res.status !== 200) {
-                Utils.showToast('Cloud-Daten konnten nicht verworfen werden (HTTP ' + res.status + '). Bitte später erneut versuchen.', 'error', 9000);
+                console.error('[CloudSync] reset_all, HTTP', res.status);
+                Utils.showToast('Cloud-Daten konnten nicht verworfen werden. Bitte später erneut versuchen.', 'error', 9000);
                 if (btn) { btn.disabled = false; btn.textContent = 'Cloud-Daten verwerfen & neu aufsetzen'; }
                 return;
             }

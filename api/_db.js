@@ -35,6 +35,12 @@ function serviceKey() {
     return /^[\x21-\x7e]+$/.test(k) ? k : '';
 }
 
+// Neue Keys (sb_secret_…) gehören nur in `apikey`; als Bearer lehnt Supabase sie ab.
+// Der Legacy-service_role (JWT) braucht weiterhin beide Header.
+function authHeaders(k) {
+    return k.startsWith('sb_') ? { 'apikey': k } : { 'apikey': k, 'Authorization': 'Bearer ' + k };
+}
+
 function isConfigured() {
     var c = config();
     return !!(c.url && c.key);
@@ -47,8 +53,7 @@ async function rpc(name, args, timeoutMs) {
     var r = await fetch(c.url + '/rest/v1/rpc/' + name, {
         method:  'POST',
         headers: {
-            'apikey':        c.key,
-            'Authorization': 'Bearer ' + c.key,
+            ...authHeaders(c.key),
             'Content-Type':  'application/json',
             'Accept':        'application/json'
         },
@@ -61,4 +66,4 @@ async function rpc(name, args, timeoutMs) {
     return text ? JSON.parse(text) : null;
 }
 
-module.exports = { rpc: rpc, isConfigured: isConfigured, serviceKey: serviceKey };
+module.exports = { rpc: rpc, isConfigured: isConfigured, serviceKey: serviceKey, authHeaders: authHeaders };

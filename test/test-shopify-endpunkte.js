@@ -23,7 +23,9 @@ const TOKEN = 'shpat_test_token';
 const integrations = new Map();   // shop → Zeile
 const eingang = new Map();        // shop|order → Zeile
 const aufrufe = [];
+const gesperrteNutzer = new Set();
 const RPC = {
+    sync_admin_gesperrt: a => gesperrteNutzer.has(a.p_user),
     sync_shopify_integration_speichern: a => {
         integrations.set(a.p_shop, { shop: a.p_shop, user_id: a.p_user, company_id: a.p_company, token_chiffrat: a.p_token, scopes: a.p_scopes, status: 'aktiv', import_cursor: null });
     },
@@ -40,6 +42,8 @@ const RPC = {
         a.p_eintraege.forEach(e => eingang.set(a.p_shop + '|' + e.order_id, { payload: e.payload, status: 'geladen' }));
         return a.p_eintraege.length;
     },
+    // 20261022000002_server_datenmodell.sql: nur user_pro ist Owner von co_abc
+    firma_rolle: a => (a.p_user === 'user_pro' && a.p_company === 'co_abc' ? 'owner' : null),
     sync_shopify_import_cursor: a => { const i = integrations.get(a.p_shop); if (i && i.status === 'aktiv') i.import_cursor = a.p_cursor; }
 };
 let dbKaputt = false;
@@ -163,6 +167,19 @@ async function check(name, fn) {
         assert.strictEqual(res.statusCode, 405);
     });
 
+    await check('Install: Body ueber 1 KB 413, gesperrter Nutzer 403 account_suspended (B3)', async () => {
+        let res = mockRes();
+        await install({ method: 'POST', headers: { host: 'getstackr.de', authorization: 'Bearer tok_pro', 'content-length': '1025' }, body: { shop: SHOP, companyId: 'co_abc' } }, res);
+        assert.strictEqual(res.statusCode, 413);
+        gesperrteNutzer.add('user_pro');
+        try {
+            res = mockRes();
+            await install({ method: 'POST', headers: { host: 'getstackr.de', authorization: 'Bearer tok_pro' }, body: { shop: SHOP, companyId: 'co_abc' } }, res);
+            assert.strictEqual(res.statusCode, 403);
+            assert.strictEqual(res.body.error, 'account_suspended');
+        } finally { gesperrteNutzer.delete('user_pro'); }
+    });
+
     await check('Install: Pro-Nutzer bekommt Install-URL + HttpOnly-Nonce-Cookie; Kurzname wird ergänzt', async () => {
         const res = mockRes();
         await install({ method: 'POST', headers: { host: 'getstackr.de', authorization: 'Bearer tok_pro' }, body: { shop: 'Beispiel-Shop', companyId: 'co_abc' } }, res);
@@ -175,6 +192,18 @@ async function check(name, fn) {
         assert.ok(/HttpOnly/.test(c) && /Secure/.test(c) && /SameSite=Lax/.test(c) && /Path=\/api\/shopify-callback/.test(c), c);
         nonce = S.leseCookie(c.split(';')[0], S.NONCE_COOKIE);
         assert.deepStrictEqual(S.pruefeState(state, nonce, SHOP, SECRET, Date.now()), { u: 'user_pro', c: 'co_abc' });
+    });
+
+    await check('Install: Firma, die dem Nutzer nicht gehört → 403, DB-Ausfall → 502 (R9)', async () => {
+        let res = mockRes();
+        await install({ method: 'POST', headers: { host: 'getstackr.de', authorization: 'Bearer tok_pro' }, body: { shop: SHOP, companyId: 'co_fremd' } }, res);
+        assert.strictEqual(res.statusCode, 403);
+        assert.strictEqual(res.body.error, 'not_company_owner');
+        dbKaputt = true;
+        res = mockRes();
+        await install({ method: 'POST', headers: { host: 'getstackr.de', authorization: 'Bearer tok_pro' }, body: { shop: SHOP, companyId: 'co_abc' } }, res);
+        dbKaputt = false;
+        assert.strictEqual(res.statusCode, 502);
     });
 
     await check('Install: fremder Host bekommt die Hauptdomain als Redirect-Ziel', async () => {
@@ -301,6 +330,19 @@ async function check(name, fn) {
         assert.strictEqual(res.statusCode, 200);
         assert.ok(!integrations.has(SHOP));
         assert.ok(![...eingang.keys()].some(k => k.startsWith(SHOP)));
+    });
+
+    await check('Webhook: IP-Rate-Limit 429 vor HMAC/DB (B3)', async () => {
+        const store = require('../api/_sync-store.js');
+        const alt = { configProblem: store.configProblem, rateHit: store.rateHit };
+        store.configProblem = () => null;
+        store.rateHit = async () => 601;
+        const vorher = aufrufe.length;
+        const res = mockRes();
+        await webhook(webhookReq('orders/paid', { id: 999 }, { hmac: 'egal' }), res);
+        Object.assign(store, alt);
+        assert.strictEqual(res.statusCode, 429);
+        assert.strictEqual(aufrufe.length, vorher);
     });
 
     console.log(`\n${pass} bestanden, ${fail} fehlgeschlagen`);

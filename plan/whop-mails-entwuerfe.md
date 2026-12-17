@@ -126,9 +126,14 @@ erscheint in der App einmal als Fenster bei allen, die den Cloud-Sync aktiv habe
 **Hinweis:** Der Satz zur Login-Sitzung gilt für alle Nutzer (`whop_sessions` wird unabhängig vom
 Cloud-Sync gespiegelt), deshalb geht die Mail an alle aktiven Mitglieder, nicht nur an Sync-Nutzer.
 
+> **Hinweis zu Mails 1 & 2 ab R9 (Server-Umzug):** Sobald R9 aktiv ist, liegen Daten umgezogener Firmen
+> in Supabase und nicht mehr nur „in deinem Browser“, und gekündigte Konten behalten **30 Tage**
+> einen Lese-/Exportzugang (`js/export-nachlauf.js`). In Mail 1 & 2 dann *„in dem Browser“* auf
+> *„30 Tage nach Vertragsende zum Export bereit, danach Löschung nach Vorwarnung“* umstellen.
+
 ---
 
-## 4. Einmalig am Livegangstag: Umzug in die Stackr-Cloud (Stand 2026-11-16)
+## 4. Einmalig am Livegangstag: Umzug in die Stackr-Cloud (Stand 2026-11-16, ergänzt 2026-12-08)
 
 Ablauf und Termine: [`runbook-livegang-supabase.md`](runbook-livegang-supabase.md). **Einmalige
 Nachricht an alle aktiven Mitglieder** (Whop → Marketing → Broadcast), erst senden, wenn die
@@ -137,9 +142,10 @@ Prüfpunkte am Tag L grün sind. Pflichtinformation zur wesentlichen Änderung d
 Werbung: kein Angebot, kein Rabatt, kein Upgrade-Link. Platzhalter `[STICHTAG]` = Livegang + 6
 Monate, ausgeschrieben (z. B. „1. Juni 2027“).
 
-**Vor dem Versand gegen den Code prüfen:** Steht „30 Tage lesen und exportieren nach Kündigung“
-(Runbook B5) bis dahin nicht im Code, den Absatz „Wenn du kündigst“ streichen. Steht der
-Steuerberater-Lesezugang auf dem Server (R7) nicht, den Halbsatz zum Steuerberater streichen.
+> **Stand 2026-12-08:** Sowohl **30 Tage Lesen & Export nach Kündigung** (`js/export-nachlauf.js`,
+> `api/_loeschung.js`, `20261203000001`) als auch die **serverseitige StB-Rolle** (R7,
+> `20261202000001`) sind gebaut — beide Absätze bleiben im Text, sobald die R9-Branches deployt
+> und die Migrationen in Prod eingespielt sind.
 
 **Betreff:** Stackr: deine Buchhaltung zieht in die Stackr-Cloud – bitte einmal bestätigen
 
@@ -191,11 +197,11 @@ Steuerberater-Lesezugang auf dem Server (R7) nicht, den Halbsatz zum Steuerberat
 
 ---
 
-## 5. Einmalig 4 Wochen vor dem Stichtag: Erinnerung (Stand 2026-11-16)
+## 5. Einmalig 4 Wochen vor dem Stichtag: Erinnerung (Stand 2026-11-16, ergänzt 2026-12-08)
 
 Versand am Tag V = Stichtag − 28 Tage (Runbook §5). **An alle aktiven Mitglieder**, weil Whop
-nicht nach Umzugsstatus filtern kann und Kunden ohne Cloud-Sync serverseitig nicht erkennbar sind
-(gezielte Liste: SQL im Runbook §5). Pflichtinformation, keine Werbung.
+nicht nach Umzugsstatus filtern kann und Kunden ohne Cloud-Sync serverseitig nicht erkennbar sind.
+Pflichtinformation, keine Werbung.
 
 **Betreff:** Erinnerung: Umzug deiner Stackr-Daten bis [STICHTAG]
 
@@ -228,5 +234,5 @@ nicht nach Umzugsstatus filtern kann und Kunden ohne Cloud-Sync serverseitig nic
 > Viele Grüße
 > Jonathan von Stackr
 
-**Hinweis:** Der Satz „nur noch Export und Umzug, keine neuen Buchungen“ beschreibt Plan §3 und ist
-noch nicht gebaut (Runbook §5) — vor dem Versand gegen den Code prüfen.
+**Hinweis vor Versand:** Prüfen, ob für nicht umgezogene Firmen nach dem Stichtag weiterhin nur Export
++ Umzug angeboten wird (wie oben beschrieben) bzw. Wortlaut ggf. an den ausgelieferten Stand anpassen.

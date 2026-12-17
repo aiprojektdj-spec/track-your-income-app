@@ -23,7 +23,9 @@ var RechDashboard = (function() {
         var ud = Store.getRechUnternehmen();
         var hasUd = !!(ud.firmenname);
 
-        var offeneRechnungen = invoices.filter(function(i) { return i.typ === 'rechnung' && i.status === 'offen'; });
+        // Ueberfaellig nach Datum wie in der Liste (RechListe.statusVon), gespeicherte Status bleiben
+        var heute = Utils.todayISO();
+        var offeneRechnungen = invoices.filter(function(i) { return i.typ === 'rechnung' && RechListe.statusVon(i, heute) === 'offen'; });
         var offeneSum = offeneRechnungen.reduce(function(s, i) { return s + restbetrag(i); }, 0);
 
         var today = Utils.todayISO();
@@ -33,7 +35,7 @@ var RechDashboard = (function() {
         });
         var bezahlteSum = bezahlteRechnungen.reduce(function(s, i) { return s + calcBrutto(i); }, 0);
 
-        var ueberfaellige = invoices.filter(function(i) { return i.typ === 'rechnung' && i.status === 'ueberfaellig'; });
+        var ueberfaellige = invoices.filter(function(i) { return RechListe.ueberfaellig(i, heute); });
         var ueberfaelligeSum = ueberfaellige.reduce(function(s, i) { return s + restbetrag(i); }, 0);
 
         var offeneAngebote = invoices.filter(function(i) { return i.typ === 'angebot' && i.status === 'offen'; });
@@ -57,14 +59,9 @@ var RechDashboard = (function() {
 
         // Eingebettet und mit neuer Oberfläche führt der Bereich direkt zur vorhandenen Dokumentenliste.
         // Kennzahlen bleiben zugänglich; Beträge und Zahlungslogik stammen unverändert von oben.
-        if ((document.getElementById('rechSubnav') || document.querySelector('link[href$="redesign.css"]')) && typeof Dokumente !== 'undefined') {
-            var list = Dokumente.render()
-                .replace('<h2>Dokumente</h2>', '<h2>Rechnungen</h2>')
-                .replace('class="btn btn-primary btn-small" data-rech-page="rechnung-neu"', 'class="btn btn-outline btn-small" data-rech-page="rechnung-neu"');
+        if ((document.getElementById('rechSubnav') || document.querySelector('link[href$="redesign.css"]')) && typeof RechListe !== 'undefined') {
+            var list = RechListe.render();
             var notice = '';
-            if (!hasUd) {
-                notice += '<div class="redesign-notice"><h3>Rechnungsangaben ergänzen</h3><p>Firmenname, Adresse und Bankverbindung werden für deine Rechnungen benötigt.</p><button class="btn btn-outline" id="dashGoUd">Firmenangaben öffnen</button></div>';
-            }
             if (ueberfaellige.length) {
                 notice += '<p class="redesign-notice">Prüfen: ' + ueberfaellige.length + (ueberfaellige.length === 1 ? ' überfällige Rechnung · ' : ' überfällige Rechnungen · ') + Utils.formatCurrency(ueberfaelligeSum) + ' ausstehend.</p>';
             }
@@ -211,7 +208,7 @@ var RechDashboard = (function() {
                     offen:       { label: 'Offen',      bg: 'rgba(59,130,246,.10)', color: 'var(--info,#3b82f6)'    },
                     versendet:   { label: 'Versendet',  bg: 'rgba(245,158,11,.12)', color: 'var(--warning,#d97706)' },
                 };
-                var st = statusMap[inv.status] || statusMap['offen'];
+                var st = statusMap[RechListe.statusVon(inv, heute)] || statusMap['offen'];
 
                 html += '<tr style="border-top:1px solid var(--border);">';
                 html += '<td style="padding:10px 14px;font-weight:700;font-size:13px;">' + Utils.escapeHtml(inv.nummer || '—') + '</td>';
@@ -243,7 +240,7 @@ var RechDashboard = (function() {
     }
 
     function init() {
-        if (document.getElementById('redesignInvoiceList') && typeof Dokumente !== 'undefined') Dokumente.init();
+        if (document.getElementById('redesignInvoiceList') && typeof RechListe !== 'undefined') RechListe.init();
         var btn1 = document.getElementById('dashNewInvoice');
         if (btn1) btn1.addEventListener('click', function() { RechApp.navigate('rechnung-neu'); });
 

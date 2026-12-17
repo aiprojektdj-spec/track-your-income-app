@@ -19,6 +19,28 @@ werden. Alles hier ist **geprüft und bewusst so entschieden**. Wer einen dieser
 
 ---
 
+> **BACKUP-MERKER UND LÖSCHUNG IN SUPABASE — entschieden vom User am 2026-12-02.**
+> Stand 2026-12-03: a), b), d) gebaut auf `claude/loeschung-supabase` (nur Node-Tests, nicht gegen
+> echte DB). c) entschieden als Variante A und gebaut: Personendaten, Notizen, Tags weg; Zahlungen
+> behalten ID, Betraege, Datum, Waehrung (Frist rechtlich ungeprueft). Export fuer Gekuendigte (2026-12-03, "A: JSON plus CSV"):
+> `js/export-nachlauf.js`. C4/C6 **nicht gebaut**.
+>
+> - **C4/C6:** `Store.exportAll()` bleibt bei der aktiven Firma und wird so beschriftet.
+>   `last_backup_date`, `_fs_backup_last`, `_fs_backup_last_file` werden **pro Firma** geführt,
+>   `cookies.html` wird mitgezogen.
+> - **a)** `audit_log` bei Kontolöschung: `alt`, `neu`, `details` leeren, Hash-Kette behalten
+>   (braucht eine eng begrenzte Trigger-Ausnahme; `user_id` bleibt).
+> - **b)** Gesperrte `records`: nach 30 Tagen hart löschen, Trigger-Ausnahme nur für den Cron.
+>   Die Vorwarnmail fordert zum Export auf.
+> - **c)** `admin_members`: Personendaten mit der 30-Tage-Löschung entfernen. Zahlungsdaten nur
+>   behalten, soweit der Betreiber sie selbst steuerlich aufbewahren muss — **rechtlich prüfen**.
+>   Nachtrag 2026-12-03: Für Mitglieder ohne Cloud- und Serverdaten (nur Admin-Spiegel) gilt keine
+>   Massen-Schwelle, sie hätte die Vormerkung dauerhaft blockiert. Es bleiben die 30 Tage Frist,
+>   der Abbruch bei Whop-Fehlern und die Schwelle für Nutzer mit Daten.
+> - **d)** Gekündigte Nutzer dürfen in der 30-Tage-Frist `pull`/`changes` **nur lesend** nutzen.
+
+---
+
 > **LÖSCHFRIST NACH VERTRAGSENDE: 30 TAGE — entschieden vom User am 2026-10-26.**
 >
 > Serverseitig gespeicherte Daten eines Nutzers werden 30 Tage nach Ende des Abos gelöscht

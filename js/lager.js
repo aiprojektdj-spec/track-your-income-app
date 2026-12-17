@@ -265,7 +265,7 @@ const Lager = {
         // Kompakte Artikel-Info-Zeilen
         const artikelInfo = selected.map(p =>
             `<div style="display:flex;align-items:center;gap:8px;padding:5px 0;border-bottom:1px solid var(--border);">
-                ${p.foto ? `<img src="${p.foto}" style="width:28px;height:28px;object-fit:cover;border-radius:4px;flex-shrink:0;">` : `<i class="ti ti-package" aria-hidden="true" style="font-size:18px;color:var(--text-muted);"></i>`}
+                ${p.foto ? `<img src="${p.foto}" alt="" style="width:28px;height:28px;object-fit:cover;border-radius:4px;flex-shrink:0;">` : `<i class="ti ti-package" aria-hidden="true" style="font-size:18px;color:var(--text-muted);"></i>`}
                 <div style="flex:1;min-width:0;">
                     <div style="font-size:12px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${Utils.escapeHtml((p.marke||'') + ' ' + (p.artikeltyp||''))}</div>
                     <div style="font-size:10px;color:var(--text-muted);">${Utils.escapeHtml(p.artikelNr||'')}${p.groesse ? ' · Gr. '+Utils.escapeHtml(p.groesse) : ''}</div>
@@ -330,9 +330,12 @@ const Lager = {
                                    value="0" style="padding:6px 10px;font-size:13px;" data-action-input="lg-calc-vk">
                         </div>
                         <div>
-                            <label class="form-label" style="font-size:11px;">Gebühr (%)</label>
-                            <input type="number" step="0.1" min="0" max="100" class="form-input" id="vk_gebuehr"
-                                   value="0" style="padding:6px 10px;font-size:13px;" data-action-input="lg-calc-vk">
+                            <label class="form-label" style="font-size:11px;">Gebühr (% oder €)</label>
+                            <div style="display:flex;gap:4px;">
+                                <input type="number" step="0.01" min="0" class="form-input" id="vk_gebuehr"
+                                       value="0" style="padding:6px 10px;font-size:13px;flex:1;min-width:0;" data-action-input="lg-calc-vk">
+                                ${LagerImport.gebuehrEinheitHtml('vk_gebuehr', 'lg-calc-vk', 'padding:6px 4px;font-size:13px;')}
+                            </div>
                         </div>
                     </div>
 
@@ -434,7 +437,7 @@ const Lager = {
                 ausfuhrnachweis,
                 verkaufspreis:     preis,
                 versandkostenKaeufer:   parseFloat(document.getElementById('vk_versandKaeufer').value) || 0,
-                plattformgebuehrProzent: parseFloat(document.getElementById('vk_gebuehr').value)      || 0,
+                plattformgebuehrProzent: LagerImport.gebuehrAusFeld('vk_gebuehr', preis, parseFloat(document.getElementById('vk_versandKaeufer').value) || 0),
                 versandkostenVerkaufer:  parseFloat(document.getElementById('vk_versandVk').value)    || 0,
                 kaeufer:  (document.getElementById('vk_kaeufer') || {}).value?.trim() || '',
                 notizen:  document.getElementById('vk_notizen').value.trim()
@@ -474,7 +477,7 @@ const Lager = {
         try {
             const preis  = parseFloat(document.getElementById('vk_preis')?.value)         || 0;
             const vsk    = parseFloat(document.getElementById('vk_versandKaeufer')?.value) || 0;
-            const geb    = parseFloat(document.getElementById('vk_gebuehr')?.value)        || 0;
+            const geb    = LagerImport.gebuehrAusFeld('vk_gebuehr', preis, vsk);
             const vskVk  = parseFloat(document.getElementById('vk_versandVk')?.value)      || 0;
             const ek     = Lager._vkTotalEK || 0;
 
@@ -537,7 +540,7 @@ const Lager = {
         if (err) { Utils.showToast(err, 'warning'); return; }
 
         const reader = new FileReader();
-        reader.onerror = () => Utils.showToast('Datei konnte nicht gelesen werden', 'error');
+        reader.onerror = () => Utils.showToast('Datei konnte nicht gelesen werden. Bitte das Bild erneut auswählen.', 'error');
         reader.onload = e => {
             const img = new Image();
             img.onerror = () => Utils.showToast('Bild konnte nicht decodiert werden — andere Datei wählen', 'error');
@@ -552,7 +555,8 @@ const Lager = {
                     canvas.getContext('2d').drawImage(img, 0, 0, w, h);
                     Lager._setPhoto(id, canvas.toDataURL('image/jpeg', 0.78));
                 } catch (ex) {
-                    Utils.showToast('Bild-Verarbeitung fehlgeschlagen: ' + ex.message, 'error');
+                    console.error('[Lager] Bild-Verarbeitung fehlgeschlagen:', ex);
+                    Utils.showToast('Bild konnte nicht verarbeitet werden. Bitte ein anderes Foto wählen.', 'error');
                 }
             };
             img.src = e.target.result;
@@ -571,6 +575,9 @@ const Lager = {
         }
         if (saleId) {
             b += `<button class="action-btn action-btn-accent" data-edit-sale="${saleId}" aria-label="Verkauf bearbeiten / stornieren" title="Verkauf bearbeiten / stornieren"><i class="ti ti-receipt"></i></button>`;
+        }
+        if (saleId || p.status === 'verfuegbar') {
+            b += `<button class="action-btn" data-rechnung-aus="lager" data-id="${p.id}" aria-label="Rechnung erstellen" title="Rechnung erstellen"><i class="ti ti-file-invoice" aria-hidden="true"></i></button>`;
         }
         if (locked) {
             b += `<span title="${Utils.escapeHtml(Store.lockReason(p) || 'Festgeschrieben')} — nicht mehr bearbeitbar" style="font-size:12px;opacity:.7;"><i class="ti ti-lock" aria-hidden="true"></i></span>`;
@@ -631,7 +638,8 @@ const Lager = {
         if (stornoBtn) stornoBtn.addEventListener('click', () => {
             const grund = prompt('Stornogrund angeben (Pflicht für Revisionssicherheit):');
             if (!grund) return;
-            Store.stornoSale(s.id, grund);
+            const res = Store.stornoSale(s.id, grund);
+            if (res && res.blocked) { Utils.showToast(res.text || 'Dieser Verkauf stammt aus einer Rechnung — bitte über die Rechnung stornieren.', 'error'); return; }
             App.closeModal();
             Utils.showToast('Verkauf storniert', 'success');
             refresh();
@@ -641,7 +649,7 @@ const Lager = {
         if (saveBtn) saveBtn.addEventListener('click', () => {
             let plat = (document.getElementById('se_plattform') || {}).value || s.verkaufsplattform;
             if (plat && plat !== 'Sonstiges') Store.addPlatform(plat);
-            Store.saveSale({
+            const res = Store.saveSale({
                 ...s,
                 datum: Utils.getDateInputValue('se_datum'),
                 verkaufsplattform: plat,
@@ -653,6 +661,7 @@ const Lager = {
                 kaeufer: document.getElementById('se_kaeufer').value.trim(),
                 notizen: document.getElementById('se_notizen').value.trim()
             });
+            if (res && res.blocked) { Utils.showToast(res.text, 'error'); return; }
             App.closeModal();
             Utils.showToast('Verkauf aktualisiert', 'success');
             refresh();
@@ -890,6 +899,7 @@ const Lager = {
                     <span style="font-weight:600;">${selectedCount} Artikel ausgewählt</span>
                     <button class="btn btn-small" style="background:rgba(255,255,255,.2);color:#fff;border:1px solid rgba(255,255,255,.4);" id="lagerBulkStatus"><i class="ti ti-bolt"></i> Status ändern</button>
                     <button class="btn btn-small" style="background:rgba(255,255,255,.2);color:#fff;border:1px solid rgba(255,255,255,.4);" id="lagerBulkVerkauf"><i class="ti ti-shopping-cart"></i> Paketverkauf</button>
+                    <button class="btn btn-small" type="button" data-rechnung-aus="lager-auswahl"><i class="ti ti-file-invoice" aria-hidden="true"></i> Rechnung erstellen</button>
                     <button class="btn btn-small" style="background:rgba(255,255,255,.15);color:#fff;border:1px solid rgba(255,255,255,.3);" id="lagerBulkDeselect"><i class="ti ti-x"></i> Abbrechen</button>
                 </div>
             ` : '';
@@ -926,7 +936,7 @@ const Lager = {
                             <button class="btn btn-small lager-page-btn" data-page-action="next"  ${this._currentPage === totalPages ? 'disabled' : ''} title="Weiter">›</button>
                             <button class="btn btn-small lager-page-btn" data-page-action="last"  ${this._currentPage === totalPages ? 'disabled' : ''} title="Letzte Seite">»</button>
                         `}
-                        <select class="form-select lager-page-size" style="font-size:12px;padding:3px 6px;margin-left:10px;">
+                        <select class="form-select lager-page-size" aria-label="Einträge pro Seite" style="font-size:12px;padding:3px 6px;margin-left:10px;">
                             <option value="25"    ${this._pageSize===25?'selected':''}>25 / Seite</option>
                             <option value="50"    ${this._pageSize===50?'selected':''}>50 / Seite</option>
                             <option value="100"   ${this._pageSize===100?'selected':''}>100 / Seite</option>
@@ -1063,7 +1073,7 @@ const Lager = {
                 }
 
                 const photoCell = p.foto
-                    ? `<img src="${p.foto}" style="width:34px;height:34px;object-fit:cover;border-radius:4px;cursor:pointer;vertical-align:middle;" data-photo-preview="${p.id}" title="Foto">`
+                    ? `<img src="${p.foto}" alt="Artikelfoto anzeigen" style="width:34px;height:34px;object-fit:cover;border-radius:4px;cursor:pointer;vertical-align:middle;" data-photo-preview="${p.id}" title="Foto">`
                     : `<button class="btn btn-small" style="font-size:11px;padding:2px 5px;opacity:.6;" data-upload-photo="${p.id}" title="Foto hinzufügen" aria-label="Foto hinzufügen"><i class="ti ti-camera" aria-hidden="true"></i></button>`;
 
                 const isSelected = this._selected.has(p.id);
@@ -1071,7 +1081,7 @@ const Lager = {
 
                 return `
                 <tr${p.storniert ? ' class="row-storniert"' : ''}${isSelected ? ' style="background:rgba(99,102,241,.07);"' : ''}>
-                    <td style="width:26px;text-align:center;padding:4px 2px;"><input type="checkbox" class="lager-select-cb" data-id="${p.id}" ${p.storniert ? 'disabled' : ''} ${isSelected ? 'checked' : ''}></td>
+                    <td style="width:26px;text-align:center;padding:4px 2px;"><input type="checkbox" class="lager-select-cb" aria-label="Artikel auswählen" data-id="${p.id}" ${p.storniert ? 'disabled' : ''} ${isSelected ? 'checked' : ''}></td>
                     <td style="width:42px;text-align:center;padding:3px;">${photoCell}</td>
                     <td style="padding:3px 6px;line-height:1.25;white-space:nowrap;">
                         <div style="font-family:monospace;font-size:11px;">${Utils.escapeHtml(p.artikelNr || '—')}</div>
@@ -1117,7 +1127,7 @@ const Lager = {
                 <table style="font-size:12px;">
                     <thead>
                         <tr>
-                            <th style="width:26px;padding:5px 2px;"><input type="checkbox" id="lagerSelectAll" title="Alle"></th>
+                            <th style="width:26px;padding:5px 2px;"><input type="checkbox" id="lagerSelectAll" title="Alle" aria-label="Alle Artikel auswählen"></th>
                             <th style="width:42px;padding:5px;"><i class="ti ti-camera" style="font-size:13px;"></i></th>
                             <th class="${si('artikelNr')}" data-sort="artikelNr" style="padding:5px 6px;text-align:left;" title="Nach Artikelnummer sortieren">Art.-Nr. / Datum</th>
                             <th class="${si('artikel')}" data-sort="artikel" style="padding:5px 6px;text-align:left;" title="Nach Artikel sortieren">Artikel / Beschreibung</th>
@@ -1129,7 +1139,7 @@ const Lager = {
                         </tr>
                         <tr class="lager-filter-row">
                             <th colspan="2" style="padding:3px 4px;text-align:center;">
-                                <button class="btn btn-small" id="lagerHfReset" title="Spaltenfilter zurücksetzen"
+                                <button class="btn btn-small" id="lagerHfReset" title="Spaltenfilter zurücksetzen" aria-label="Spaltenfilter zurücksetzen"
                                         style="font-size:10px;padding:2px 6px;min-height:0;opacity:.7;">✕</button>
                             </th>
                             <th style="padding:3px 5px;min-width:130px;">
@@ -1146,7 +1156,7 @@ const Lager = {
                             <th style="padding:3px 5px;"></th>
                             <th style="padding:3px 5px;min-width:90px;">${inp('lagerHfLagerort', f.lagerort, 'Ort / Regal')}</th>
                             <th style="padding:3px 5px;min-width:90px;">
-                                <select class="form-select" id="lagerHfStatus" style="width:100%;font-size:11px;padding:3px 6px;min-height:0;">
+                                <select class="form-select" id="lagerHfStatus" aria-label="Nach Status filtern" style="width:100%;font-size:11px;padding:3px 6px;min-height:0;">
                                     <option value="">Alle</option>${statusOpts}
                                 </select>
                             </th>
@@ -1175,11 +1185,11 @@ const Lager = {
             <div class="card" style="padding:0;overflow:hidden;border:2px solid ${isSelected ? 'var(--accent)' : 'transparent'};transition:border-color .15s;cursor:default;">
                 <div style="position:relative;background:var(--bg-secondary);">
                     ${p.foto
-                        ? `<img src="${p.foto}" style="width:100%;height:130px;object-fit:cover;display:block;">`
+                        ? `<img src="${p.foto}" alt="" style="width:100%;height:130px;object-fit:cover;display:block;">`
                         : `<div style="width:100%;height:70px;display:flex;align-items:center;justify-content:center;font-size:32px;color:var(--text-muted);"><i class="ti ti-package" aria-hidden="true"></i></div>`
                     }
                     ${p.storniert ? '' : `<div style="position:absolute;top:6px;left:6px;">
-                        <input type="checkbox" class="lager-select-cb" data-id="${p.id}" ${isSelected ? 'checked' : ''} style="width:17px;height:17px;cursor:pointer;accent-color:var(--accent);">
+                        <input type="checkbox" class="lager-select-cb" aria-label="Artikel auswählen" data-id="${p.id}" ${isSelected ? 'checked' : ''} style="width:17px;height:17px;cursor:pointer;accent-color:var(--accent);">
                     </div>`}
                     <div style="position:absolute;top:6px;right:6px;">
                         ${this._statusBadge(p.status, p.storniert)}
@@ -1294,6 +1304,13 @@ const Lager = {
                 <div style="text-align:left;">
                     <div style="font-weight:700;">CSV exportieren (.csv)</div>
                     <div style="font-size:12px;font-weight:400;opacity:.8;">Universalformat, Semikolon-getrennt, UTF-8</div>
+                </div>
+            </button>
+            <button class="btn btn-outline" style="padding:12px 20px;font-size:14px;justify-content:flex-start;gap:12px;"
+                    data-action="lg-export-einzeilen">
+                <div style="text-align:left;">
+                    <div style="font-weight:700;">Einzeilen-Format (.csv)</div>
+                    <div style="font-size:12px;font-weight:400;opacity:.8;">Einkauf und Verkauf je Artikel in einer Zeile, wieder importierbar (Excel-Import)</div>
                 </div>
             </button>
         </div>`;
@@ -1800,7 +1817,7 @@ const Lager = {
 
         const rows = unassigned.map(p => `
             <tr>
-                <td style="padding:5px 8px;text-align:center;"><input type="checkbox" class="zone-assign-cb" data-pid="${p.id}" style="width:15px;height:15px;accent-color:${zone.color};"></td>
+                <td style="padding:5px 8px;text-align:center;"><input type="checkbox" class="zone-assign-cb" aria-label="Artikel der Zone zuordnen" data-pid="${p.id}" style="width:15px;height:15px;accent-color:${zone.color};"></td>
                 <td style="padding:5px 8px;font-family:monospace;font-size:11px;">${Utils.escapeHtml(p.artikelNr||'—')}</td>
                 <td style="padding:5px 8px;font-size:12px;font-weight:600;">${Utils.escapeHtml(p.marke||'—')} ${Utils.escapeHtml(p.artikeltyp||'')}</td>
                 <td style="padding:5px 8px;font-size:12px;">${Utils.escapeHtml(p.groesse||'—')}</td>
@@ -2320,7 +2337,7 @@ const Lager = {
                     if (!p || !p.foto) return;
                     const body = `
                         <div style="text-align:center;">
-                            <img src="${p.foto}" style="max-width:100%;max-height:60vh;border-radius:8px;object-fit:contain;">
+                            <img src="${p.foto}" alt="Artikelfoto" style="max-width:100%;max-height:60vh;border-radius:8px;object-fit:contain;">
                         </div>
                         <div style="margin-top:12px;display:flex;gap:8px;justify-content:center;flex-wrap:wrap;">
                             <button class="btn btn-small" id="changePhoto_${id}">Foto ändern</button>
@@ -2462,7 +2479,7 @@ const Lager = {
                                 </div>
                                 ${!p.storniert ? `
                                 <div style="flex:1;min-width:140px;max-width:200px;">
-                                    <select class="form-select" id="le_status" style="font-size:13px;">
+                                    <select class="form-select" id="le_status" aria-label="Status ändern" style="font-size:13px;">
                                         ${statusOptions}
                                     </select>
                                 </div>` : '<div style="font-size:12px;color:var(--danger,#ef4444);">Storniert — Status kann nicht geändert werden</div>'}
@@ -2473,7 +2490,7 @@ const Lager = {
                             <label class="form-label">Foto</label>
                             <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
                                 ${p.foto
-                                    ? `<img id="lagerPhotoPreview_${id}" src="${p.foto}" style="width:64px;height:64px;object-fit:cover;border-radius:6px;">`
+                                    ? `<img id="lagerPhotoPreview_${id}" src="${p.foto}" alt="Fotovorschau" style="width:64px;height:64px;object-fit:cover;border-radius:6px;">`
                                     : `<div style="width:64px;height:64px;background:var(--bg-secondary);border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:26px;color:var(--text-muted);"><i class="ti ti-package" aria-hidden="true"></i></div>`
                                 }
                                 <button class="btn btn-small" id="lagerPhotoUploadBtn_${id}" type="button">${p.foto ? 'Ändern' : 'Hinzufügen'}</button>
@@ -2522,7 +2539,7 @@ const Lager = {
                                     ${quellenOptions}
                                 </select>
                                 <div id="le_customQuelleGroup" style="display:none;margin-top:6px;">
-                                    <input type="text" class="form-input" id="le_customQuelle" placeholder="Eigene Quelle eingeben...">
+                                    <input type="text" class="form-input" id="le_customQuelle" aria-label="Eigene Quelle" placeholder="Eigene Quelle eingeben...">
                                 </div>
                             </div>
                         </div>
@@ -2548,7 +2565,7 @@ const Lager = {
                                     ${haendlerOptions}
                                 </select>
                                 <div id="le_customHaendlerGroup" style="display:${p.haendler && !haendlerListe.includes(p.haendler) ? '' : 'none'};margin-top:6px;">
-                                    <input type="text" class="form-input" id="le_customHaendler" placeholder="Name eingeben..." value="${p.haendler && !haendlerListe.includes(p.haendler) ? Utils.escapeHtml(p.haendler) : ''}">
+                                    <input type="text" class="form-input" id="le_customHaendler" aria-label="Eigener Händler" placeholder="Name eingeben..." value="${p.haendler && !haendlerListe.includes(p.haendler) ? Utils.escapeHtml(p.haendler) : ''}">
                                 </div>
                             </div>
                         </div>
@@ -2808,6 +2825,10 @@ if (window.Actions) Actions.register({
     'lg-calc-vk':      function () { Lager._calcVkNetto(); },
     'lg-export-xlsx':  function () { App.closeModal(); Lager.exportXLSX(); },
     'lg-export-csv':   function () { App.closeModal(); Lager.exportCSV(); },
+    'lg-export-einzeilen': function () {
+        App.closeModal();
+        LagerImport.exportiereEinzeilen(Lager._lastAllFiltered.length ? Lager._lastAllFiltered : Store.getPurchases(), Store.getAllSalesRaw());
+    },
     'lg-pick-swatch':  function (e, el) {
         document.querySelectorAll('[data-swatch]').forEach(function (s) { s.style.outline = 'none'; });
         el.style.outline = '3px solid ' + el.dataset.swatch;

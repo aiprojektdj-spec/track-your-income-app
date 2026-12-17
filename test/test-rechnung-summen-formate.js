@@ -31,7 +31,7 @@ function welt() {
         formatCurrency: n => (parseFloat(n) || 0).toLocaleString('de-DE', { style: 'currency', currency: 'EUR' }),
         showToast() {}, isInPeriod: (x, s, e) => !!x && x >= s && x <= e
     };
-    const ctx = ladeModule(['js/steuerstatus.js', 'js/rechnung-summen.js', 'js/store.js',
+    const ctx = ladeModule(['js/steuerstatus.js', 'js/rechnung-summen.js', 'js/rechnung-hinweise.js', 'js/store.js',
         'rechnungen/js/xrechnung.js', 'rechnungen/js/rechnung.js'], { localStorage, Utils, document: { getElementById: () => null } });
     ctx.Store.saveSettings(SETTINGS);
     ctx.Store.saveRechCustomer && ctx.Store.saveRechCustomer(KUNDE);

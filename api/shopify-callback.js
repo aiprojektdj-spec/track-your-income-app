@@ -10,11 +10,14 @@
 // Zeitbudget passen; der Rest steht als import_cursor in `integrations` und wird von der
 // Buchungsstufe (Stufe 2) fortgesetzt.
 // =============================================================================
-var _log = require('./_log.js');
-var db   = require('./_db.js');
-var S    = require('./_shopify.js');
+var _log     = require('./_log.js');
+var db       = require('./_db.js');
+var S        = require('./_shopify.js');
+var store    = require('./_sync-store.js');
+var alertOps = require('./_alert.js').alertOps;
 
 var IMPORT_BUDGET_MS = 4000;
+var IP_RATE_MAX      = 20;
 
 function zurueck(res, basis, ergebnis, grund) {
     res.setHeader('Set-Cookie', S.nonceCookie('', 0));
@@ -32,6 +35,15 @@ module.exports = async function handler(req, res) {
     if (!clientId || !secret || !key || !db.isConfigured()) {
         _log.logError('shopify-callback', 'SHOPIFY_ENV_MISSING');
         return zurueck(res, basis, 'fehler', 'konfiguration');
+    }
+
+    if (!store.configProblem()) {
+        try {
+            var ip = req.headers['x-vercel-forwarded-for'] || (req.headers['x-forwarded-for'] || '').split(',')[0].trim() || (req.socket && req.socket.remoteAddress) || 'unknown';
+            if (await store.rateHit('shopify:cb:iprl:' + ip, 60) > IP_RATE_MAX) return res.status(429).end();
+        } catch (e) {
+            await alertOps('shopify-callback', 'ip-rate-limit-open', e && e.message);
+        }
     }
 
     var q = req.query || {};

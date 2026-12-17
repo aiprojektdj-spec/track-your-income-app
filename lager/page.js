@@ -3,36 +3,67 @@
 // ── Minimaler App-Shim ────────────────────────────────────────────────────
 const App = {
     currentPage: 'lager',
+    _modalTrigger: null,
 
     navigate(page) {
+        // 'lager' = an Ort und Stelle neu zeichnen (ServerStore nach Änderungen eines anderen Geräts)
+        if (page === 'lager') {
+            renderPage();
+            if (LagerPage._currentTab === 'buchungen') LagerPage.renderBuchungen();
+            return;
+        }
         window.location.href = '../app.html?page=' + encodeURIComponent(page);
     },
 
+    _modalFocusables(modal) {
+        return Array.from(modal.querySelectorAll('button:not(:disabled), input:not([type="hidden"]):not(:disabled), select:not(:disabled), textarea:not(:disabled), [href], [tabindex]:not([tabindex="-1"])'))
+            .filter(el => el.offsetParent !== null || el === document.activeElement);
+    },
+
     showModal(title, bodyHtml, footerHtml) {
+        if (!document.getElementById('modalOverlay').classList.contains('active')) {
+            this._modalTrigger = document.activeElement;
+        }
         const modal = document.getElementById('modal');
         modal.innerHTML = `
             <div class="modal-header">
-                <h3>${title}</h3>
-                <button class="modal-close" data-action="close-modal">&times;</button>
+                <h3 id="modalTitle">${title}</h3>
+                <button class="modal-close" data-action="close-modal" aria-label="Schließen">&times;</button>
             </div>
             <div class="modal-body">${bodyHtml}</div>
             ${footerHtml ? `<div class="modal-footer">${footerHtml}</div>` : ''}
         `;
         document.getElementById('modalOverlay').classList.add('active');
+        const focusables = this._modalFocusables(modal);
+        if (focusables.length) focusables[0].focus();
     },
 
     closeModal() {
         document.getElementById('modalOverlay').classList.remove('active');
         document.getElementById('modal').innerHTML = '';
+        if (this._modalTrigger && typeof this._modalTrigger.focus === 'function') {
+            this._modalTrigger.focus();
+        }
+        this._modalTrigger = null;
     }
 };
 
-// Modal schließen bei Klick auf Overlay / Escape
+// Modal schließen bei Klick auf Overlay / Escape + Focus-Trap (WCAG 2.4.3 / 2.1.2)
 document.getElementById('modalOverlay').addEventListener('click', e => {
     if (e.target === e.currentTarget) App.closeModal();
 });
 document.addEventListener('keydown', e => {
-    if (e.key === 'Escape') App.closeModal();
+    const overlay = document.getElementById('modalOverlay');
+    if (!overlay || !overlay.classList.contains('active')) return;
+    if (e.key === 'Tab') {
+        const focusables = App._modalFocusables(document.getElementById('modal'));
+        if (!focusables.length) return;
+        const first = focusables[0], last = focusables[focusables.length - 1];
+        if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+        else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+    } else if (e.key === 'Escape') {
+        App.closeModal();
+    }
 });
 
 // ── Sidebar-Collapse (Legacy — Button ist hidden, kein Effekt nötig) ──────
@@ -138,7 +169,7 @@ const LagerPage = {
                            style="width:16px;height:16px;cursor:pointer;accent-color:var(--accent);"
                            data-action="stop">
                 </td>
-                ${p.foto ? `<td style="width:40px;padding:4px;"><img src="${p.foto}" style="width:34px;height:34px;object-fit:cover;border-radius:4px;vertical-align:middle;"></td>`
+                ${p.foto ? `<td style="width:40px;padding:4px;"><img src="${p.foto}" alt="" style="width:34px;height:34px;object-fit:cover;border-radius:4px;vertical-align:middle;"></td>`
                           : `<td style="width:40px;text-align:center;color:var(--text-muted);font-size:18px;"><i class="ti ti-package" aria-hidden="true"></i></td>`}
                 <td style="padding:6px 8px;font-family:monospace;font-size:11px;white-space:nowrap;color:var(--text-muted);">${Utils.escapeHtml(p.artikelNr||'—')}</td>
                 <td style="padding:6px 8px;font-size:13px;font-weight:600;">${Utils.escapeHtml((p.marke||'—')+' '+(p.artikeltyp||''))}</td>
@@ -175,7 +206,7 @@ const LagerPage = {
                         <span style="color:var(--text-secondary);">Gewinn: <strong id="buchSelGewinn" style="color:var(--success);">—</strong></span>
                     </div>
 
-                    <div style="max-height:420px;overflow-y:auto;" id="buchArtikelList">
+                    <div style="max-height:420px;overflow:auto;" id="buchArtikelList">
                         ${filteredCount === 0
                             ? `<div style="padding:40px;text-align:center;color:var(--text-secondary);">Keine verfügbaren Artikel</div>`
                             : `<table style="width:100%;border-collapse:collapse;">
@@ -267,9 +298,12 @@ const LagerPage = {
                                        value="0" style="padding:5px 8px;font-size:12px;" data-action-input="lgp-calc-netto">
                             </div>
                             <div>
-                                <label class="form-label" style="font-size:11px;">Gebühr (%)</label>
-                                <input type="number" step="0.1" min="0" max="100" class="form-input" id="buch_gebuehr"
-                                       value="0" style="padding:5px 8px;font-size:12px;" data-action-input="lgp-calc-netto">
+                                <label class="form-label" style="font-size:11px;">Gebühr (% oder €)</label>
+                                <div style="display:flex;gap:4px;">
+                                    <input type="number" step="0.01" min="0" class="form-input" id="buch_gebuehr"
+                                           value="0" style="padding:5px 8px;font-size:12px;flex:1;min-width:0;" data-action-input="lgp-calc-netto">
+                                    ${LagerImport.gebuehrEinheitHtml('buch_gebuehr', 'lgp-calc-netto', 'padding:5px 4px;font-size:12px;')}
+                                </div>
                             </div>
                         </div>
 
@@ -470,7 +504,7 @@ const LagerPage = {
         try {
             const preis   = parseFloat(document.getElementById('buch_preis')?.value)         || 0;
             const vsk     = parseFloat(document.getElementById('buch_versandKaeufer')?.value) || 0;
-            const geb     = parseFloat(document.getElementById('buch_gebuehr')?.value)        || 0;
+            const geb     = LagerImport.gebuehrAusFeld('buch_gebuehr', preis, vsk);
             const vskVk   = parseFloat(document.getElementById('buch_versandVk')?.value)      || 0;
             const ek      = this._buchTotalEK || 0;
             const brutto  = preis + vsk;
@@ -532,7 +566,7 @@ const LagerPage = {
             ausfuhrnachweis,
             verkaufspreis:          preis,
             versandkostenKaeufer:   parseFloat(document.getElementById('buch_versandKaeufer').value) || 0,
-            plattformgebuehrProzent: parseFloat(document.getElementById('buch_gebuehr').value)       || 0,
+            plattformgebuehrProzent: LagerImport.gebuehrAusFeld('buch_gebuehr', preis, parseFloat(document.getElementById('buch_versandKaeufer').value) || 0),
             versandkostenVerkaufer:  parseFloat(document.getElementById('buch_versandVk').value)     || 0,
             kaeufer:  (document.getElementById('buch_kaeufer') || {}).value?.trim() || '',
             notizen:  document.getElementById('buch_notizen').value.trim()
@@ -715,7 +749,7 @@ function openNeuArtikelModal() {
                     <option value="Sonstiges">Sonstiges …</option>
                 </select>
                 <div id="neu_customHaendlerGroup" style="display:none;margin-top:6px;">
-                    <input type="text" class="form-input" id="neu_customHaendler" placeholder="Name eingeben...">
+                    <input type="text" class="form-input" id="neu_customHaendler" aria-label="Eigener Händler" placeholder="Name eingeben...">
                 </div>
             </div>
 
@@ -728,6 +762,7 @@ function openNeuArtikelModal() {
                     <input type="number" step="0.01" min="0" class="form-input" id="neu_preis"
                            placeholder="0,00" style="font-size:18px;font-weight:700;">
                 </div>
+                ${EinkaufUst.feldHtml('neu_ustSatz', '', Utils.todayISO())}
                 <div class="form-group">
                     <label class="form-label">Einkaufsquelle</label>
                     <select class="form-select" id="neu_quelle">
@@ -825,7 +860,7 @@ function openNeuArtikelModal() {
                 canvas.getContext('2d').drawImage(img, 0, 0, w, h);
                 neuFotoBase64 = canvas.toDataURL('image/jpeg', 0.78);
                 const wrap = document.getElementById('neuFotoPreviewWrap');
-                wrap.innerHTML = `<img src="${neuFotoBase64}" style="width:100%;height:100%;object-fit:cover;border-radius:6px;">`;
+                wrap.innerHTML = `<img src="${neuFotoBase64}" alt="Fotovorschau" style="width:100%;height:100%;object-fit:cover;border-radius:6px;">`;
                 wrap.style.border = 'none';
             };
             img.src = ev.target.result;
@@ -871,6 +906,22 @@ function openNeuArtikelModal() {
         if (isNaN(preis) || preis < 0) {
             Utils.showToast('Bitte gültigen EK-Preis eingeben', 'warning');
             document.getElementById('neu_preis').focus();
+            return;
+        }
+
+        // USt-Satz: Pflichtfeld bei Regelbesteuerung (Entscheidung User 2026-11-28). §25a-Ware ist
+        // per Definition ohne Vorsteuer erworben: ohne Wahl gilt dort 0 %, ein Satz > 0 widerspricht.
+        const differenz = !!(neuDiffCheckbox && neuDiffCheckbox.checked);
+        let ustSatz = EinkaufUst.ausFeld('neu_ustSatz');
+        if (differenz && ustSatz > 0) {
+            Utils.showToast('Differenzbesteuert heißt ohne Vorsteuer: bitte 0 % wählen', 'warning');
+            document.getElementById('neu_ustSatz')?.focus();
+            return;
+        }
+        if (differenz && ustSatz == null) ustSatz = 0;
+        if (ustSatz === null && EinkaufUst.pflicht(datum)) {
+            Utils.showToast('Bitte den USt-Satz der Rechnung wählen (bei Privatkauf 0 %)', 'warning');
+            document.getElementById('neu_ustSatz')?.focus();
             return;
         }
 
@@ -927,6 +978,7 @@ function openNeuArtikelModal() {
         };
         if (neuFotoBase64) purchase.foto = neuFotoBase64;
         if (artikelNr) purchase.artikelNr = artikelNr;
+        if (ustSatz != null) purchase.ustSatz = ustSatz;
 
         Store.savePurchase(purchase);
         App.closeModal();
@@ -954,7 +1006,7 @@ function openKategorienModal() {
                 `).join('') || '<div style="font-size:13px;color:var(--text-muted);">Keine Kategorien angelegt</div>'}
             </div>
             <div style="display:flex;gap:8px;">
-                <input type="text" class="form-input" id="katNeuInput" placeholder="Neue Kategorie …" style="flex:1;">
+                <input type="text" class="form-input" id="katNeuInput" aria-label="Neue Kategorie" placeholder="Neue Kategorie …" style="flex:1;">
                 <button class="btn btn-primary" id="katNeuBtn">+ Hinzufügen</button>
             </div>
             <div style="font-size:11px;color:var(--text-muted);margin-top:10px;">Löschen entfernt die Kategorie nur aus der Auswahlliste — bereits zugeordnete Artikel behalten ihre Kategorie-Angabe.</div>
@@ -1016,9 +1068,9 @@ function openStatusModal() {
                 `).join('')}
             </div>
             <div style="display:flex;gap:8px;align-items:center;">
-                <input type="color" id="statusNeuFarbe" value="#6b7280" style="width:38px;height:38px;padding:2px;border-radius:6px;cursor:pointer;">
-                <input type="text" class="form-input" id="statusNeuIcon" placeholder="Icon (z.B. ★)" maxlength="4" style="width:70px;">
-                <input type="text" class="form-input" id="statusNeuInput" placeholder="Neuer Status …" style="flex:1;">
+                <input type="color" id="statusNeuFarbe" aria-label="Farbe des neuen Status" value="#6b7280" style="width:38px;height:38px;padding:2px;border-radius:6px;cursor:pointer;">
+                <input type="text" class="form-input" id="statusNeuIcon" aria-label="Icon des neuen Status" placeholder="Icon (z.B. ★)" maxlength="4" style="width:70px;">
+                <input type="text" class="form-input" id="statusNeuInput" aria-label="Neuer Status" placeholder="Neuer Status …" style="flex:1;">
                 <button class="btn btn-primary" id="statusNeuBtn">+ Hinzufügen</button>
             </div>
             <div style="font-size:11px;color:var(--text-muted);margin-top:10px;">Umbenennen ändert nur die Anzeige, bestehende Artikel bleiben zugeordnet. Löschen ist nur möglich, wenn kein Artikel mehr diesen Status hat.</div>
@@ -1139,7 +1191,7 @@ function openBulkArtikelModal() {
                 <option value="Sonstiges">Sonstiges …</option>
             </select>
             <div id="bulk_customHaendlerGroup" style="display:none;margin-top:6px;">
-                <input type="text" class="form-input" id="bulk_customHaendler" placeholder="Name eingeben...">
+                <input type="text" class="form-input" id="bulk_customHaendler" aria-label="Eigener Händler" placeholder="Name eingeben...">
             </div>
         </div>
 
@@ -1322,7 +1374,7 @@ function _renderBulkRows() {
     tbody.innerHTML = _bulkRows.map(row => {
         const foto = _bulkPhotos[row.id];
         const photoHtml = foto
-            ? `<img id="bulkPh_${row.id}" src="${foto}" role="button" tabindex="0"
+            ? `<img id="bulkPh_${row.id}" src="${foto}" alt="Foto ändern" role="button" tabindex="0"
                     aria-label="Foto ändern"
                     style="width:40px;height:40px;object-fit:cover;border-radius:4px;cursor:pointer;vertical-align:middle;"
                     title="Klicken zum Ändern">`
@@ -1663,6 +1715,8 @@ function _saveBulkArtikel() {
                         einkaufspreis:      bruttoPerStk,      // Brutto (was ins Lager kommt)
                         einkaufspreis_netto: nettoPerStk,      // Netto gespeichert für Transparenz
                         mwst_satz:          mwstSatz,
+                        // gleicher Satz als ustSatz fuer Vorsteuer/UVA (EinkaufUst); eigener %-Wert ausser 19/7/0 bleibt unklar
+                        ustSatz:            EinkaufUst.norm(mwstSatz),
                         versandanteil:      Math.round(versandPerStk * 100) / 100,
                         anzahl:             1,
                         einkaufsquelle:     quelle,
@@ -1752,13 +1806,26 @@ const ExcelImport = {
             einkaufspreis:find('ek', 'ek-preis', 'einkauf', 'einkaufspreis', 'einkaufskosten', 'preis', 'price', 'cost', 'kaufpreis'),
             quelle:       find('wo', 'quelle', 'source', 'einkaufsquelle', 'händler', 'haendler', 'shop', 'laden'),
             anzahl:       find('anzahl', 'menge', 'quantity', 'qty', 'stück', 'stueck'),
+            // Pflichtfeld seit 2026-11-28; fehlt die Spalte, kommt jede Zeile als „unklar“ mit Hinweis
+            ustSatz:      find('ust-satz', 'ustsatz', 'ust', 'ust %', 'ust-satz %', 'mwst', 'mwst-satz', 'mwstsatz', 'mwst %', 'steuersatz', 'vat', 'vat rate', 'tax rate'),
             verkaufspreis:find('verkauf', 'verkaufspreis', 'vk', 'vk-preis', 'sale', 'sold', 'erlös', 'erloes', 'umsatz'),
             verkaufsdatum:find('verkaufsdatum', 'verkaufdatum', 'vk-datum', 'sale date', 'saledate', 'sold date'),
-            verkaufswo:   find('wo2', 'wohin', 'käufer', 'kaeufer', 'buyer', 'sold to'),
+            verkaufswo:   find('wo2', 'wohin', 'sold to'),
+            // Einzeilen-Format: eigene Spalten fuer Plattform, Gebuehr in EUR und Kaeufer
+            verkaufsplattform: find('plattform', 'verkaufsplattform', 'platform'),
+            gebuehrEur:   find('gebühr eur', 'gebuehr eur', 'gebühr (eur)', 'gebühr (€)', 'gebühr €', 'plattformgebühr eur', 'plattformgebühr (€)', 'fee eur'),
+            kaeufer:      find('käufer', 'kaeufer', 'buyer'),
             // Optionale Ausgaben-/Einnahmen-Posten für die EÜR (€ bzw. %) — nur bei passender Spalte
             versandKaeufer:    find('versand käufer', 'versandkäufer', 'versandkosten käufer', 'versand vom käufer', 'shipping charged'),
             versandVerkaeufer: find('versand', 'porto', 'shipping', 'versandkosten', 'versandkosten verkäufer', 'versand verkäufer'),
-            gebuehrProzent:    find('gebühr %', 'gebuehr %', 'provision %', 'fee %', 'plattformgebühr %', 'gebührprozent')
+            gebuehrProzent:    find('gebühr %', 'gebuehr %', 'provision %', 'fee %', 'plattformgebühr %', 'gebührprozent'),
+            // Lagerort, Warenkategorie, Tags, Notizen ("kategorie" bleibt beim Artikeltyp)
+            lagerBereich:   find('lagerbereich', 'lagerort', 'bereich', 'lager', 'standort'),
+            lagerRegal:     find('regal', 'lagerregal'),
+            lagerFach:      find('fach', 'lagerfach'),
+            warenkategorie: find('warenkategorie'),
+            tags:           find('tags', 'schlagworte', 'schlagwörter', 'stichworte', 'stichwörter'),
+            notizen:        find('notizen', 'notiz', 'bemerkung', 'bemerkungen', 'kommentar', 'anmerkung')
         };
     },
 
@@ -1782,37 +1849,6 @@ const ExcelImport = {
         return best === -1 ? 0 : best;
     },
 
-    // Robuster Datums-Parser → 'YYYY-MM-DD' (lokal, kein UTC-Versatz) oder null.
-    // Erkennt ISO, DE (TT.MM.JJJJ) und US (M/T/JJ) — bei 13/x ist die >12-Zahl zwingend der Tag.
-    _parseDate(v) {
-        if (v == null || v === '') return null;
-        const fmt = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-        if (v instanceof Date) return isNaN(v.getTime()) ? null : fmt(v);
-        const s = String(v).trim();
-        if (!s) return null;
-        // Excel-Seriennummer (Tage seit 30.12.1899). Kommt, wenn SheetJS das Zellformat nicht
-        // umsetzen kann — Google Sheets exportiert Datumszellen als "dd.MM.yyyy" (grosses MM),
-        // daraus wurde "46164" und ueber new Date() unten das Jahr 46164 (Kundentabelle
-        // 2026-10-20). Fuenf Stellen = 1927 bis 2173; eine vierstellige Jahreszahl faellt nicht hinein.
-        if (/^\d{5}(\.\d+)?$/.test(s)) {
-            const d = new Date(Math.round((parseFloat(s) - 25569) * 86400000));
-            return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}-${String(d.getUTCDate()).padStart(2, '0')}`;
-        }
-        if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0, 10);
-        const m = s.match(/^(\d{1,2})[.\/-](\d{1,2})[.\/-](\d{2,4})/);
-        if (m) {
-            let a = +m[1], b = +m[2], y = m[3]; if (y.length === 2) y = '20' + y;
-            let day, mon;
-            if (a > 12 && b <= 12)      { day = a; mon = b; }   // DE  TT/MM
-            else if (b > 12 && a <= 12) { day = b; mon = a; }   // US  MM/TT
-            else                        { day = a; mon = b; }   // mehrdeutig → DE-Default
-            if (mon >= 1 && mon <= 12 && day >= 1 && day <= 31)
-                return `${y}-${String(mon).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
-        }
-        const d = new Date(s);
-        return isNaN(d.getTime()) ? null : fmt(d);
-    },
-
     open() {
         // Kein `typeof XLSX`-Guard mehr: die Bibliothek wird seit der Lazy-Load-Umstellung
         // (Utils.ensureXlsx) erst in _handleFile() nachgeladen. Der alte Guard schlug daher
@@ -1826,6 +1862,8 @@ const ExcelImport = {
                 <div style="background:rgba(59,130,246,.08);border:1px solid rgba(59,130,246,.3);border-radius:8px;padding:12px 16px;font-size:13px;color:var(--text-secondary);">
                     <div style="font-weight:700;color:var(--info);margin-bottom:4px;">Excel-Import</div>
                     <div>Lade eine <strong>.xlsx, .xls oder .csv</strong>-Datei mit deinen Artikeln hoch. Spalten werden automatisch erkannt — du kannst sie zuordnen.
+                    Einkauf und Verkauf stehen in <strong>einer Zeile</strong>: ist ein Verkaufspreis eingetragen, gilt der Artikel als verkauft.
+                    <a href="#" id="excelVorlageLink">CSV-Vorlage herunterladen</a>
                     Hast du eine eigene <strong>Artikelnummer</strong>-Spalte, wird sie übernommen; sonst vergibt Stackr automatisch fortlaufende Nummern.</div>
                 </div>
 
@@ -1879,6 +1917,12 @@ const ExcelImport = {
         App.showModal('Excel-Import', body, footer);
 
         document.getElementById('excelFileInput').addEventListener('change', e => this._handleFile(e.target.files[0]));
+        document.getElementById('excelVorlageLink').addEventListener('click', e => {
+            e.preventDefault();
+            Utils.downloadFile(LagerImport.vorlageCsv(), 'stackr-lager-vorlage.csv', 'text/csv;charset=utf-8');
+        });
+        // Datum bestimmt den Dublettenabgleich und die Periodensperre bei Zeilen ohne eigenes Datum.
+        document.getElementById('excelDatum').addEventListener('change', () => { if (this._rows.length) this._renderPreview(); });
         document.getElementById('excelImportBtn').addEventListener('click', () => this._import());
     },
 
@@ -1894,7 +1938,7 @@ const ExcelImport = {
         reader.onerror = () => Utils.showToast('Datei konnte nicht gelesen werden', 'error');
         reader.onload = (e) => {
             try {
-                const wb = XLSX.read(e.target.result, { type: 'array' });
+                const wb = XLSX.read(e.target.result, { type: 'array', codepage: ImportKern.csvCodepage(e.target.result) });
                 // Mappe merken, damit ein Blattwechsel die Datei nicht neu einlesen muss.
                 this._wb = wb;
 
@@ -1949,6 +1993,9 @@ const ExcelImport = {
         const json = alleZeilen.filter(r => Object.values(r).some(v => String(v == null ? '' : v).trim() !== ''));
         if (json.length === 0) return leer();
         this._rows = json;
+        // Zeilennummern wie in der Datei (fuer Meldungen); passt die Zahl nicht, zaehlt LagerImport selbst.
+        const nummern = ImportKern.zeilennummern(aoa, hdrIdx);
+        this._nummern = nummern.length === json.length ? nummern : null;
         // Nur echte Spalten — leere __EMPTY-Platzhalter (z. B. erste Leerspalte) raus
         this._columns = Object.keys(json[0]).filter(k => k && !/^__EMPTY/.test(k));
         this._mapping = this._autoDetect(this._columns);
@@ -1975,9 +2022,19 @@ const ExcelImport = {
             { key: 'verkaufspreis', label: 'Verkaufspreis',  required: false },
             { key: 'verkaufsdatum', label: 'Verkaufsdatum',  required: false },
             { key: 'verkaufswo',    label: 'Verkauft an / wo',required: false },
+            { key: 'verkaufsplattform', label: 'Verkaufsplattform',  required: false },
+            { key: 'kaeufer',           label: 'Käufer',             required: false },
+            { key: 'gebuehrEur',        label: 'Plattformgebühr (€)', required: false },
             { key: 'versandKaeufer',    label: 'Versand v. Käufer (€)',  required: false },
             { key: 'versandVerkaeufer', label: 'Versandkosten (€)',      required: false },
-            { key: 'gebuehrProzent',    label: 'Plattformgebühr (%)',    required: false }
+            { key: 'gebuehrProzent',    label: 'Plattformgebühr (%)',    required: false },
+            { key: 'lagerBereich',      label: 'Lagerort: Bereich',      required: false },
+            { key: 'lagerRegal',        label: 'Lagerort: Regal',        required: false },
+            { key: 'lagerFach',         label: 'Lagerort: Fach',         required: false },
+            { key: 'warenkategorie',    label: 'Warenkategorie',         required: false },
+            { key: 'tags',              label: 'Tags (Komma-getrennt)',  required: false },
+            { key: 'notizen',           label: 'Notizen',                required: false },
+            { key: 'ustSatz',           label: 'USt-Satz (19/7/0)',      required: false }
         ];
         const opts = ['<option value="">— nicht zuordnen —</option>',
                       ...this._columns.map(c => `<option value="${Utils.escapeHtml(c)}">${Utils.escapeHtml(c)}</option>`)].join('');
@@ -2001,8 +2058,8 @@ const ExcelImport = {
         document.querySelectorAll('[data-field]').forEach(sel => {
             sel.addEventListener('change', () => {
                 this._mapping[sel.dataset.field] = sel.value;
-                // Die Artikelnummern-Warnung hängt am Mapping — nach dem Umstellen neu rechnen.
-                if (sel.dataset.field === 'artikelNr') this._renderPreview();
+                // Warnung und Dublettenpruefung haengen am Mapping — nach dem Umstellen neu rechnen.
+                this._renderPreview();
             });
         });
     },
@@ -2027,9 +2084,24 @@ const ExcelImport = {
         return { taken, dupes };
     },
 
+    // Pruefung der Zeilen (Pflichtfelder, Dubletten, festgeschriebene Periode) — Ergebnis in this._erg.
+    _pruefe() {
+        const el = id => document.getElementById(id);
+        this._erg = LagerImport.einkaufsZeilen(this._rows, this._mapping, {
+            datum: (el('excelDatum') || {}).value || new Date().toLocaleDateString('sv-SE'),
+            quelle: (el('excelQuelle') || {}).value || '',
+            nummern: this._nummern,
+            bestand: Store.getAllPurchasesRaw ? Store.getAllPurchasesRaw() : [],
+            gesperrt: d => Store.isPeriodLocked(d),
+            ustPflicht: d => EinkaufUst.pflicht(d)
+        });
+        return this._erg;
+    },
+
     _renderPreview() {
         const rows = this._rows.slice(0, 10);
         const c = this._artNrConflicts();
+        const erg = this._mapping.einkaufspreis ? this._pruefe() : null;
         const warn = (c.taken + c.dupes) > 0
             ? `<div style="background:rgba(245,158,11,.1);border:1px solid rgba(245,158,11,.35);border-radius:8px;padding:10px 12px;font-size:12px;line-height:1.5;margin-bottom:8px;">
                    <strong>${c.taken + c.dupes} Artikelnummern kollidieren</strong>
@@ -2038,7 +2110,8 @@ const ExcelImport = {
                    es geht nichts verloren und nichts wird überschrieben.
                </div>`
             : '';
-        const html = warn + `
+        const html = (erg ? LagerImport.vorschauHtml(erg) : '') + warn + `
+            <div style="overflow-x:auto;">
             <table style="width:100%;border-collapse:collapse;font-size:11px;">
                 <thead style="background:var(--bg-secondary);position:sticky;top:0;">
                     <tr>${this._columns.map(c => `<th style="padding:5px 8px;text-align:left;border-bottom:1px solid var(--border);font-weight:600;">${Utils.escapeHtml(c)}</th>`).join('')}</tr>
@@ -2047,9 +2120,11 @@ const ExcelImport = {
                     ${rows.map(r => `<tr>${this._columns.map(c => `<td style="padding:4px 8px;border-bottom:1px solid var(--border);">${Utils.escapeHtml(String(r[c] || ''))}</td>`).join('')}</tr>`).join('')}
                 </tbody>
             </table>
+            </div>
             ${this._rows.length > 10 ? `<div style="padding:8px;text-align:center;font-size:11px;color:var(--text-muted);background:var(--bg-secondary);">… und ${this._rows.length - 10} weitere Zeilen</div>` : ''}
         `;
         document.getElementById('excelPreview').innerHTML = html;
+        if (erg) LagerImport.verdrahte(document.getElementById('excelPreview'), erg);
     },
 
     async _import() {
@@ -2063,56 +2138,20 @@ const ExcelImport = {
             return;
         }
 
-        // Werte aus Excel-Zeilen extrahieren
-        const validRows = [];
-        let skipped = 0;
-        for (const r of this._rows) {
-            const get = field => {
-                const col = this._mapping[field];
-                return col ? r[col] : '';
-            };
-            const preis = parseFloat(String(get('einkaufspreis')).replace(',', '.').replace(/[^\d.\-]/g, ''));
-            const anzahl = parseInt(String(get('anzahl') || '1').replace(/[^\d]/g, '')) || 1;
-            const marke = String(get('marke') || '').trim();
-            const beschr = String(get('beschreibung') || '').trim();
-
-            if (isNaN(preis) || preis < 0 || (!marke && !beschr)) { skipped++; continue; }
-
-            // Verkaufs-Daten (optional) — ist ein Verkaufspreis > 0 da, gilt der Artikel als verkauft
-            const num = v => parseFloat(String(v).replace(',', '.').replace(/[^\d.\-]/g, '')) || 0;
-            const vkPreis = parseFloat(String(get('verkaufspreis')).replace(',', '.').replace(/[^\d.\-]/g, ''));
-            const verkauft = !isNaN(vkPreis) && vkPreis > 0;
-            const rowDatum = this._parseDate(get('datum')) || datum;
-
-            validRows.push({
-                datum:         rowDatum,                                       // pro Zeile, sonst gemeinsames Datum
-                // Eigene Artikelnummer aus der Tabelle. Leer = wie bisher automatisch vergeben.
-                artikelNr:     String(get('artikelNr') || '').trim().slice(0, 60),
-                marke,
-                artikeltyp:    String(get('artikeltyp') || 'Sonstiges').trim() || 'Sonstiges',
-                groesse:       String(get('groesse') || '').trim(),
-                beschreibung:  beschr,
-                einkaufspreis: preis,
-                einkaufsquelle: String(get('quelle') || '').trim() || quelle,  // pro Zeile, sonst gemeinsame Quelle
-                anzahl:        Math.max(1, Math.min(9999, anzahl)),
-                verkauft,
-                verkaufspreis: verkauft ? vkPreis : 0,
-                verkaufsdatum: verkauft ? (this._parseDate(get('verkaufsdatum')) || rowDatum) : '',
-                verkaufswo:    String(get('verkaufswo') || '').trim(),
-                versandKaeufer:    verkauft ? num(get('versandKaeufer')) : 0,
-                versandVerkaeufer: verkauft ? num(get('versandVerkaeufer')) : 0,
-                gebuehrProzent:    verkauft ? num(get('gebuehrProzent')) : 0
-            });
-        }
+        // Geprueft wird in _pruefe(): Pflichtfelder, Dubletten (vorab abgewaehlt), festgeschriebene Perioden.
+        const erg = this._erg || this._pruefe();
+        const validRows = LagerImport.ausgewaehlt(erg).map(z => z.row);
+        const skipped = erg.fehler.length;
+        const dublettenOffen = erg.zeilen.filter(z => z.dublette && !z.importieren).length;
 
         if (validRows.length === 0) {
-            Utils.showToast('Keine gültigen Zeilen gefunden (EK-Preis + Marke/Beschreibung erforderlich)', 'warning');
+            Utils.showToast(erg.zeilen.length ? 'Nichts zu importieren: alle Zeilen sind Dubletten (Haken in der Vorschau setzen, um sie trotzdem zu importieren)' : 'Keine gültigen Zeilen gefunden (EK-Preis + Marke/Beschreibung erforderlich)', 'warning');
             return;
         }
 
         const totalToCreate = validRows.reduce((s, r) => s + r.anzahl, 0);
         const soldToCreate  = validRows.filter(r => r.verkauft).reduce((s, r) => s + r.anzahl, 0);
-        if (!confirm(`${validRows.length} Excel-Zeilen → ${totalToCreate} einzelne Artikel werden angelegt.${soldToCreate > 0 ? `\n\nDavon ${soldToCreate} direkt als „verkauft" markiert (mit Verkaufspreis + Verkaufsdatum).` : ''}${skipped > 0 ? `\n\n${skipped} Zeilen übersprungen (ungültiger Preis oder fehlende Marke/Beschreibung).` : ''}\n\nFortfahren?`)) return;
+        if (!confirm(`${validRows.length} Excel-Zeilen → ${totalToCreate} einzelne Artikel werden angelegt.${soldToCreate > 0 ? `\n\nDavon ${soldToCreate} direkt als „verkauft" markiert (mit Verkaufspreis + Verkaufsdatum).` : ''}${skipped > 0 ? `\n\n${skipped} Zeilen übersprungen (Grund je Zeile in der Vorschau).` : ''}${dublettenOffen > 0 ? `\n${dublettenOffen} Dubletten nicht importiert (bereits im Lager).` : ''}\n\nFortfahren?`)) return;
 
         btn.disabled = true;
         btn.textContent = 'Importiere…';
@@ -2144,6 +2183,7 @@ const ExcelImport = {
             const existingSales = Store.getAllSalesRaw ? Store.getAllSalesRaw() : [];
             validRows.forEach(row => {
                 if (row.marke) Store.addBrand(row.marke);
+                if (row.warenkategorie && Store.addWarenkategorie) Store.addWarenkategorie(row.warenkategorie);
                 const ry = String(new Date(row.datum).getFullYear());   // Artikel-Nr. pro Jahr fortlaufend
                 if (!yearMax[ry]) yearMax[ry] = 0;
                 const unitIds = [];
@@ -2171,8 +2211,12 @@ const ExcelImport = {
                         status:        row.verkauft ? 'verkauft' : 'verfuegbar',
                         sessionId,
                         artikelNr:     artNr,
-                        lagerort:      { bereich: '', regal: '', fach: '' }
+                        lagerort:      Object.assign({}, row.lagerort),
+                        warenkategorie: row.warenkategorie,
+                        tags:          row.tags.slice(),
+                        notizen:       row.notizen
                     };
+                    if (row.ustSatz !== undefined) record.ustSatz = row.ustSatz;
                     // EINDEUTIGE ID vergeben (sonst kollidieren UI-Selektionen)
                     record.id = Store.generateId();
                     record.createdAt = new Date().toISOString();
@@ -2185,12 +2229,12 @@ const ExcelImport = {
                 if (row.verkauft) {
                     const sale = {
                         datum:            row.verkaufsdatum || row.datum,
-                        verkaufsplattform: row.verkaufswo || 'Sonstiges',
+                        verkaufsplattform: row.verkaufsplattform || row.verkaufswo || 'Sonstiges',
                         verkaufspreis:    row.verkaufspreis,
                         versandkostenKaeufer:    row.versandKaeufer,
                         plattformgebuehrProzent: row.gebuehrProzent,
                         versandkostenVerkaufer:  row.versandVerkaeufer,
-                        kaeufer:          row.verkaufswo || '',
+                        kaeufer:          row.kaeufer || row.verkaufswo || '',
                         notizen:          'Excel-Import',
                         marke:            row.marke,
                         artikeltyp:       row.artikeltyp,
@@ -2204,7 +2248,8 @@ const ExcelImport = {
                     sale.createdAt = new Date().toISOString();
                     if (Store._stampRecord) Store._stampRecord(sale);
                     newSales.push(sale);
-                    if (row.verkaufswo) Store.addPlatform && Store.addPlatform(row.verkaufswo);
+                    const plattform = row.verkaufsplattform || row.verkaufswo;
+                    if (plattform) Store.addPlatform && Store.addPlatform(plattform);
                 }
             });
 
@@ -2228,7 +2273,9 @@ const ExcelImport = {
                 Store._addAuditEntriesBatch(auditItems);
             }
 
-            App.closeModal();
+            const bericht = erg.fehler.length > 0 || dublettenOffen > 0 || LagerImport.hinweise(erg).length > 0;
+            if (bericht) LagerImport.zeigeBericht('Import-Ergebnis', erg, `${totalToCreate} Artikel importiert${soldToCreate > 0 ? ` (${soldToCreate} als verkauft)` : ''}`);
+            else App.closeModal();
             Utils.showToast(`${totalToCreate} Artikel aus Excel importiert${soldToCreate > 0 ? ` · ${soldToCreate} als verkauft` : ''}${skipped > 0 ? ` · ${skipped} übersprungen` : ''}`, 'success');
             Lager._filters.status = '';
             renderPage();
@@ -2256,50 +2303,18 @@ const SalesImport = {
     _mapping: {},
     _platform: 'Vinted',
 
-    // Robuste Datums-Parser (akzeptiert ISO, DE, US, EU)
-    _parseDate(s) {
-        if (!s) return null;
-        s = String(s).trim();
-        if (!s) return null;
-        // Bereits ISO?
-        if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0, 10);
-        // DD.MM.YYYY / DD/MM/YYYY / DD-MM-YYYY
-        let m = s.match(/^(\d{1,2})[.\/-](\d{1,2})[.\/-](\d{2,4})/);
-        if (m) {
-            const day   = m[1].padStart(2, '0');
-            const month = m[2].padStart(2, '0');
-            let year    = m[3];
-            if (year.length === 2) year = '20' + year;
-            return `${year}-${month}-${day}`;
-        }
-        // Fallback: native Date
-        const d = new Date(s);
-        if (!isNaN(d.getTime())) return d.toLocaleDateString('sv-SE');
-        return null;
-    },
-
-    // Robuster Zahlen-Parser (DE/EN, € entfernt)
-    _parseNum(s) {
-        if (s == null || s === '') return 0;
-        let str = String(s).replace(/[^\d.,\-]/g, '');
-        if (!str) return 0;
-        if (str.indexOf(',') > -1 && str.indexOf('.') > -1) {
-            // Beide Trennzeichen → letztes ist Dezimal
-            if (str.lastIndexOf(',') > str.lastIndexOf('.')) {
-                str = str.replace(/\./g, '').replace(',', '.');
-            } else {
-                str = str.replace(/,/g, '');
-            }
-        } else if (str.indexOf(',') > -1) {
-            // Nur Komma → DE-Dezimal
-            str = str.replace(',', '.');
-        }
-        const n = parseFloat(str);
-        return isNaN(n) ? 0 : n;
-    },
-
     // Plattform-spezifische Auto-Detection (Vinted/eBay/generisch)
+    // Spaltennamen aus docs/IMPORT-FORMATE.md gelten auf jeder Plattform; Plattform-Treffer haben Vorrang.
     _autoDetect(columns, platform) {
+        const m = this._autoDetectPlattform(columns, platform);
+        const lc = c => (c || '').toString().trim().toLowerCase();
+        const find = (...names) => columns.find(c => names.includes(lc(c))) || '';
+        const doku = { gebuehr: find('gebühr (€)', 'gebühr eur', 'gebühr'), versandKaeufer: find('versand käufer'), versandVk: find('versand verkäufer'), kaeufer: find('käufer') };
+        Object.keys(doku).forEach(k => { if (!m[k]) m[k] = doku[k]; });
+        return m;
+    },
+
+    _autoDetectPlattform(columns, platform) {
         const lc = c => (c || '').toString().trim().toLowerCase();
         const find = (...names) => columns.find(c => names.includes(lc(c))) || '';
 
@@ -2420,7 +2435,7 @@ const SalesImport = {
         reader.onerror = () => Utils.showToast('Datei konnte nicht gelesen werden', 'error');
         reader.onload = (e) => {
             try {
-                const wb = XLSX.read(e.target.result, { type: 'array', codepage: 65001 });
+                const wb = XLSX.read(e.target.result, { type: 'array', codepage: ImportKern.csvCodepage(e.target.result) });
                 // Nicht mehr fest SheetNames[0] — s. Utils.waehleDatenblatt.
                 const sheetName = Utils.waehleDatenblatt(wb);
                 const sheet = wb.Sheets[sheetName];
@@ -2430,6 +2445,10 @@ const SalesImport = {
                     return;
                 }
                 this._rows = json;
+                // Zeilennummern wie in der Datei (Kopfzeile = Zeile 1); passt die Zahl nicht, zaehlt LagerImport selbst.
+                const aoa = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: '', raw: false });
+                const nummern = ImportKern.zeilennummern(aoa, 0);
+                this._nummern = nummern.length === json.length ? nummern : null;
                 this._columns = Object.keys(json[0]);
                 this._mapping = this._autoDetect(this._columns, this._platform);
                 this._renderMapping();
@@ -2507,6 +2526,33 @@ const SalesImport = {
         };
     },
 
+    _plattform() {
+        if (this._platform !== 'Sonstige') return this._platform;
+        const custom = ((document.getElementById('salesCustomPlatform') || {}).value || '').trim();
+        return custom || 'Sonstige';
+    },
+
+    // Pruefung der Zeilen (Pflichtfelder, Dubletten, festgeschriebene Periode) — Ergebnis in this._erg.
+    _pruefe() {
+        const purchases = Store.getPurchases(true);
+        const artNrMap = {};
+        purchases.forEach(p => { if (p.artikelNr && !p.storniert) artNrMap[String(p.artikelNr).toUpperCase()] = p; });
+        this._erg = LagerImport.verkaufsZeilen(this._rows, this._mapping, {
+            plattform: this._plattform(),
+            nummern: this._nummern,
+            purchases: Store.getAllPurchasesRaw ? Store.getAllPurchasesRaw() : purchases,
+            sales: Store.getAllSalesRaw ? Store.getAllSalesRaw() : [],
+            gesperrt: d => Store.isPeriodLocked(d),
+            // Entscheidung des Users: Liegt nur die PERIODE fest, darf der Lagerstatus trotzdem auf
+            // 'verkauft' (Betrag/Datum bleiben). Storniert, gegengebucht oder manuell gesperrt bleibt gesperrt:
+            // isLocked ohne Datum prueft genau diese Faelle, aber nicht die Periode.
+            einkaufGesperrt: p => Store.isLocked(Object.assign({}, p, { datum: '', anschaffungsdatum: '' })),
+            findArtNr: this._makeArtNrMatcher(artNrMap),
+            artNrMap
+        });
+        return this._erg;
+    },
+
     // Geparste Vorschau mit erkannter Artikel-Nr-Zuordnung
     _renderPreview() {
         const purchases = Store.getPurchases ? Store.getPurchases(true) : [];
@@ -2520,12 +2566,12 @@ const SalesImport = {
         };
 
         const parsed = this._rows.slice(0, 8).map(r => {
-            const datum = this._parseDate(get(r, 'datum'));
+            const datum = ImportKern.datum(get(r, 'datum'));
             const beschr = String(get(r, 'beschreibung') || '').trim();
-            const preis = this._parseNum(get(r, 'preis'));
-            const gebuehr = this._parseNum(get(r, 'gebuehr'));
-            const vsk = this._parseNum(get(r, 'versandKaeufer'));
-            const vskVk = this._parseNum(get(r, 'versandVk'));
+            const preis = ImportKern.zahl(get(r, 'preis'));
+            const gebuehr = ImportKern.zahl(get(r, 'gebuehr'));
+            const vsk = ImportKern.zahl(get(r, 'versandKaeufer'));
+            const vskVk = ImportKern.zahl(get(r, 'versandVk'));
             const kaeufer = String(get(r, 'kaeufer') || '').trim();
 
             const matchNr = findArtNr(beschr);
@@ -2535,6 +2581,7 @@ const SalesImport = {
 
         const fmt = v => Utils.formatCurrency(v);
         const html = `
+            <div style="overflow-x:auto;">
             <table style="width:100%;border-collapse:collapse;font-size:11px;">
                 <thead style="background:var(--bg-secondary);position:sticky;top:0;">
                     <tr>
@@ -2561,27 +2608,21 @@ const SalesImport = {
                     `).join('')}
                 </tbody>
             </table>
+            </div>
             ${this._rows.length > 8 ? `<div style="padding:8px;text-align:center;font-size:11px;color:var(--text-muted);background:var(--bg-secondary);">… und ${this._rows.length - 8} weitere Zeilen</div>` : ''}
         `;
         document.getElementById('salesPreview').innerHTML = html;
 
-        // Statistik: wie viele Matches?
-        const allParsed = this._rows.map(r => {
-            const beschr = String(get(r, 'beschreibung') || '').trim();
-            const datum  = this._parseDate(get(r, 'datum'));
-            const preis  = this._parseNum(get(r, 'preis'));
-            const matchNr = findArtNr(beschr);
-            return { valid: datum && preis > 0, matchNr };
-        });
-        const totalValid   = allParsed.filter(p => p.valid).length;
-        const totalSkipped = allParsed.length - totalValid;
-        const totalMatched = allParsed.filter(p => p.valid && p.matchNr).length;
-
-        document.getElementById('salesStats').innerHTML = `
-            <strong>${totalValid}</strong> gültige Verkäufe ·
-            <strong>${totalMatched}</strong> automatisch dem Lager zugeordnet ·
-            ${totalSkipped > 0 ? `<strong>${totalSkipped}</strong> übersprungen (Datum/Preis fehlt)` : ''}
-        `;
+        // Statistik, Dubletten und uebersprungene Zeilen
+        const erg = (this._mapping.datum && this._mapping.preis) ? this._pruefe() : null;
+        const stats = document.getElementById('salesStats');
+        if (!erg) { stats.innerHTML = ''; return; }
+        const totalMatched = erg.zeilen.filter(z => z.purchase).length;
+        const gesperrtN = erg.zeilen.filter(z => z.statusGesperrt).length;
+        stats.innerHTML = LagerImport.vorschauHtml(erg) +
+            `<div><strong>${totalMatched}</strong> automatisch dem Lager zugeordnet</div>` +
+            (gesperrtN ? `<div style="color:var(--warning);">${gesperrtN} davon mit gesperrtem Einkauf (gegengebucht/manuell gesperrt): Status bleibt unverändert (GoBD).</div>` : '');
+        LagerImport.verdrahte(stats, erg);
     },
 
     async _import() {
@@ -2590,82 +2631,39 @@ const SalesImport = {
             return col ? row[col] : '';
         };
 
-        let plattform = this._platform;
-        if (plattform === 'Sonstige') {
-            const custom = (document.getElementById('salesCustomPlatform') || {}).value?.trim();
-            plattform = custom || 'Sonstige';
-        }
+        const plattform = this._plattform();
 
         if (!this._mapping.datum || !this._mapping.preis) {
             Utils.showToast('Bitte Datum und Verkaufspreis zuordnen', 'warning');
             return;
         }
 
-        const purchases = Store.getPurchases(true);
-        const artNrMap = {};
-        purchases.forEach(p => { if (p.artikelNr && !p.storniert) artNrMap[String(p.artikelNr).toUpperCase()] = p; });
-        const findArtNr = this._makeArtNrMatcher(artNrMap);
-
-        // Verkäufe vorbereiten
+        // Geprueft wird in _pruefe(): Pflichtfelder, Dubletten (vorab abgewaehlt), festgeschriebene Perioden.
+        const erg = this._erg || this._pruefe();
+        const gewaehlt = LagerImport.ausgewaehlt(erg);
+        const skipped = erg.fehler.length;
+        const dublettenOffen = erg.zeilen.filter(z => z.dublette && !z.importieren).length;
         const newSales = [];
         const updatedPurchases = new Set(); // IDs deren Status auf 'verkauft' gesetzt wird
-        let skipped = 0, matched = 0;
-
-        for (const r of this._rows) {
-            const datum  = this._parseDate(get(r, 'datum'));
-            const preis  = this._parseNum(get(r, 'preis'));
-            const beschr = String(get(r, 'beschreibung') || '').trim();
-
-            if (!datum || preis <= 0) { skipped++; continue; }
-
-            const gebuehr = this._parseNum(get(r, 'gebuehr'));
-            const vsk     = this._parseNum(get(r, 'versandKaeufer'));
-            const vskVk   = this._parseNum(get(r, 'versandVk'));
-            const kaeufer = String(get(r, 'kaeufer') || '').trim();
-
-            // Gebühr in Prozent umrechnen (für die App)
-            const gebuehrProzent = preis > 0 ? Math.round((gebuehr / (preis + vsk)) * 10000) / 100 : 0;
-
-            // Lager-Match versuchen via Artikel-Nr im Titel
-            const matchedNr = findArtNr(beschr);
-            const matchedPurchase = matchedNr ? artNrMap[matchedNr] : null;
-
-            const sale = {
-                id: 'sale_' + Date.now() + '_' + Math.random().toString(36).slice(2, 9),
-                datum,
-                verkaufsplattform:       plattform,
-                verkaufspreis:           preis,
-                versandkostenKaeufer:    vsk,
-                plattformgebuehrProzent: gebuehrProzent,
-                versandkostenVerkaufer:  vskVk,
-                kaeufer,
-                notizen:                 `Importiert aus ${plattform}-CSV` + (matchedPurchase ? ` · Lager-Match: ${matchedPurchase.artikelNr}` : '')
-            };
-
-            if (matchedPurchase) {
-                sale.purchaseId   = matchedPurchase.id;
-                sale.marke        = matchedPurchase.marke || '';
-                sale.artikeltyp   = matchedPurchase.artikeltyp || '';
-                sale.groesse      = matchedPurchase.groesse || '';
-                sale.beschreibung = matchedPurchase.beschreibung || '';
-                updatedPurchases.add(matchedPurchase.id);
-                matched++;
-            } else {
-                // Manueller Verkauf ohne Lager-Link
-                sale.beschreibung = beschr;
-            }
-
+        let matched = 0;
+        gewaehlt.forEach(z => {
+            const sale = z.sale;
+            sale.id = 'sale_' + Date.now() + '_' + Math.random().toString(36).slice(2, 9);
             if (Store._stampRecord) Store._stampRecord(sale);
             newSales.push(sale);
-        }
+            if (z.purchase) {
+                matched++;
+                if (!z.statusGesperrt) updatedPurchases.add(z.purchase.id);
+            }
+        });
 
         if (newSales.length === 0) {
-            Utils.showToast('Keine gültigen Verkäufe zum Importieren', 'warning');
+            Utils.showToast(erg.zeilen.length ? 'Nichts zu importieren: alle Zeilen sind Dubletten (Haken in der Vorschau setzen, um sie trotzdem zu importieren)' : 'Keine gültigen Verkäufe zum Importieren', 'warning');
             return;
         }
 
         const total = newSales.length;
-        if (!confirm(`${total} Verkäufe werden gebucht (${matched} mit Lager-Match, ${total - matched} manuell).${skipped > 0 ? `\n${skipped} Zeilen übersprungen.` : ''}\n\nFortfahren?`)) return;
+        if (!confirm(`${total} Verkäufe werden gebucht (${matched} mit Lager-Match, ${total - matched} manuell).${skipped > 0 ? `\n${skipped} Zeilen übersprungen (Grund je Zeile in der Vorschau).` : ''}${dublettenOffen > 0 ? `\n${dublettenOffen} Dubletten nicht importiert (bereits gebucht).` : ''}\n\nFortfahren?`)) return;
 
         const btn = document.getElementById('salesImportBtn');
         btn.disabled = true;
@@ -2701,7 +2699,8 @@ const SalesImport = {
                         auditItems.push({
                             action: 'status_geaendert', entityType: 'einkauf', entityId: p.id,
                             oldValues: vorher, newValues: { id: p.id, status: 'verkauft' },
-                            details: 'Status → verkauft (Massen-Statuswechsel aus Verkaufs-Import)'
+                            details: 'Status → verkauft (Massen-Statuswechsel aus Verkaufs-Import)' +
+                                (Store.isPeriodLocked(p.datum) ? ' — Einkauf in festgeschriebener Periode, nur der Status wurde geändert' : '')
                         });
                     }
                 });
@@ -2711,7 +2710,8 @@ const SalesImport = {
             // checksum des Vorgängers), und es entsteht nur EINE Schreiboperation.
             if (Store._addAuditEntriesBatch && auditItems.length) Store._addAuditEntriesBatch(auditItems);
 
-            App.closeModal();
+            if (skipped > 0 || dublettenOffen > 0) LagerImport.zeigeBericht('Import-Ergebnis', erg, `${total} Verkäufe importiert (${matched} mit Lager-Match)`);
+            else App.closeModal();
             Utils.showToast(`${total} Verkäufe importiert · ${matched} Lager-Artikel als verkauft markiert`, 'success');
             renderPage();
         } catch (err) {

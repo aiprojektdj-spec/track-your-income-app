@@ -155,6 +155,19 @@ block(() => {
     check('C6 Zweite Erstattung berücksichtigt die erste (60 + 50 > 100)', t5.protokoll.gespeichert.length === 0);
 });
 
+console.log('\n── F. Stornierter oder gegengebuchter Verkauf (1.12 d) ──────');
+block(() => {
+    const faelle = [['storniert', { storniert: true }], ['gegengebucht', { gegengebucht: 'g1' }], ['Gegenbuchung', { _gegenbuchungZu: 's0' }]];
+    faelle.forEach(([name, flag]) => {
+        const sale = Object.assign({}, VERKAUF, flag);
+        const t = lade(formular({ rt_saleId: 's1', rt_erstattung: '0' }), { sales: [sale] });
+        t.absenden();
+        check('F ' + name + ': Retoure wird abgewiesen', t.protokoll.gespeichert.length === 0 && t.protokoll.toasts.some(x => x.art === 'error'));
+        check('F ' + name + ': nicht im Auswahlfeld', !t.R.render().includes('<option value="s1">'));
+    });
+    check('F Aktiver Verkauf steht im Auswahlfeld', lade(formular(), { sales: [VERKAUF] }).R.render().includes('<option value="s1">'));
+});
+
 console.log('\n── D. Ohne Verkauf, Fehler, Kompensation, Doppelklick ───────');
 block(() => {
     const t = lade(formular({ rt_saleId: '' }));

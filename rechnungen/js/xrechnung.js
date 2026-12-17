@@ -6,8 +6,8 @@
 // AUSDRUECKLICH KEIN ZUGFeRD: Der Kopf dieser Datei nannte bis 2026-08-12 auch
 // ZUGFeRD, erzeugt wird aber eine reine XML-Datei. ZUGFeRD/Factur-X ist ein
 // PDF/A-3-Dokument mit eingebetteter CII-XML — die XML-Syntax ist dieselbe, das
-// Ausgabeformat nicht. Stackr hat keine PDF-Bibliothek (PDFs entstehen ueber den
-// Druckdialog des Browsers), kann also kein PDF/A-3 schreiben.
+// Ausgabeformat nicht. Das PDF/A-3 schreibt seit 2026-12-15 rechnungen/js/rech-zugferd.js
+// (pdf-lib) und bettet dafuer generate(.., {profil:'en16931'}) ein.
 // Auf der EMPFANGSSEITE ist ZUGFeRD dagegen vollstaendig unterstuetzt, inklusive
 // XML-Extraktion aus dem PDF (rechnungen/js/erechnung-import.js).
 // Rahmen fuer eine moegliche Ausgabeseite: plan/erechnung-zugferd-2026-08-12.md
@@ -186,9 +186,18 @@ var XRechnung = (function () {
      * @param {Object} inv      – Invoice object from Store
      * @param {Object} settings – Merged company settings
      * @param {Object} kunde    – Customer object (may be null)
+     * @param {Object} [opt]    – { profil: 'en16931' } = reine EN-16931-Kennung fuer ZUGFeRD/Factur-X
+     *                            (rechnungen/js/rech-zugferd.js); ohne Option XRechnung 3.0 wie bisher
      * @returns {string} UTF-8 XML
      */
-    function generate(inv, settings, kunde) {
+    function generate(inv, settings, kunde, opt) {
+        var nurEn = !!(opt && opt.profil === 'en16931');
+        // EN 16931/Factur-X kennt auf Positionsebene nur TypeCode, CategoryCode, RateApplicablePercent
+        // (BT-151/152): ExemptionReason(Code) dort meldet der Factur-X-Schematron als FX-SCH-R-001750.
+        // Der Befreiungsgrund steht im Kopf (BG-23, BT-120/121). XRechnung bleibt unveraendert.
+        var posGrund = !nurEn;
+        var kennung = nurEn ? 'urn:cen.eu:en16931:2017'
+            : 'urn:cen.eu:en16931:2017#compliant#urn:xeinkauf.de:kosit:xrechnung_3.0';
         var isKlein = inv.isKlein !== undefined ? inv.isKlein : (settings.ustMode === 'klein');
         var t = calcTotals(inv.positionen, isKlein, inv, kunde);
 
@@ -206,7 +215,7 @@ var XRechnung = (function () {
              + '      <ram:ID>urn:fdc:peppol.eu:2017:poacc:billing:01:1.0</ram:ID>\n'
              + '    </ram:BusinessProcessSpecifiedDocumentContextParameter>\n'
              + '    <ram:GuidelineSpecifiedDocumentContextParameter>\n'
-             + '      <ram:ID>urn:cen.eu:en16931:2017#compliant#urn:xeinkauf.de:kosit:xrechnung_3.0</ram:ID>\n'
+             + '      <ram:ID>' + kennung + '</ram:ID>\n'
              + '    </ram:GuidelineSpecifiedDocumentContextParameter>\n'
              + '  </rsm:ExchangedDocumentContext>\n';
 
@@ -248,12 +257,12 @@ var XRechnung = (function () {
                  + '      <ram:SpecifiedLineTradeSettlement>\n'
                  + '        <ram:ApplicableTradeTax>\n'
                  + '          <ram:TypeCode>VAT</ram:TypeCode>\n';
-            if (li.exemptionReason) {
+            if (posGrund && li.exemptionReason) {
                 xml += '          <ram:ExemptionReason>' + esc(li.exemptionReason) + '</ram:ExemptionReason>\n';
             }
             // Schema-Reihenfolge: ExemptionReason … CategoryCode, ExemptionReasonCode, RateApplicablePercent (B5)
             xml += '          <ram:CategoryCode>' + li.catCode + '</ram:CategoryCode>\n'
-                 + (li.exemptionReason && li.exemptionReasonCode ? '          <ram:ExemptionReasonCode>' + li.exemptionReasonCode + '</ram:ExemptionReasonCode>\n' : '')
+                 + (posGrund && li.exemptionReason && li.exemptionReasonCode ? '          <ram:ExemptionReasonCode>' + li.exemptionReasonCode + '</ram:ExemptionReasonCode>\n' : '')
                  + '          <ram:RateApplicablePercent>' + li.mwstRate.toFixed(2) + '</ram:RateApplicablePercent>\n'
                  + '        </ram:ApplicableTradeTax>\n'
                  + '        <ram:SpecifiedTradeSettlementLineMonetarySummation>\n'
@@ -485,7 +494,11 @@ var XRechnung = (function () {
         return !klein && !!(kunde && kunde.ustIdNr && kunde.land && kunde.land !== 'DE' && eu.indexOf(kunde.land) !== -1);
     }
 
-    function validatePflichtfelder(inv, settings, kunde) {
+    // opt.profil === 'en16931' (ZUGFeRD/Factur-X): ohne die BR-DE-Regeln, die nur die XRechnung-CIUS
+    // verlangt (Telefon, E-Mail, IBAN, Kaeuferreferenz). Eine Rechnung mit Leitweg-ID wird ohnehin nie
+    // ZUGFeRD (RechErechnung.formatFuer), BR-DE-15 wuerde dort jede Datei blockieren.
+    function validatePflichtfelder(inv, settings, kunde, opt) {
+        var nurEn = !!(opt && opt.profil === 'en16931');
         var missing = [];
         if (!inv.nummer) missing.push('Rechnungsnummer');
         if (!inv.datum) missing.push('Rechnungsdatum');
@@ -503,6 +516,7 @@ var XRechnung = (function () {
         if (!(inv.positionen && inv.positionen.length)) missing.push('mindestens eine Rechnungsposition');
         // XRechnung-Pflichtangaben (Steuer-Audit 2026-10-18, B4/B6)
         if ((inv.positionen || []).some(function (p) { return !String(p.beschreibung || '').trim(); })) missing.push('Beschreibung jeder Position (BT-153)');
+        if (nurEn) return missing;
         if (!settings.telefon) missing.push('Telefonnummer des Ausstellers (BR-DE-6)');
         if (!settings.email) missing.push('E-Mail-Adresse des Ausstellers (BR-DE-7)');
         if (!settings.iban) missing.push('IBAN für die Zahlungsanweisung (BR-DE-1)');
@@ -557,7 +571,11 @@ var XRechnung = (function () {
         // BR-E-10/BR-K-10/BR-AE-10/BR-G-10: jede Steueraufschlüsselung mit einer Kategorie ohne
         // USt braucht einen Befreiungsgrund. Ohne ihn ist die Rechnung formal unvollständig — und
         // bei §25a ginge genau die Pflichtangabe nach §14a Abs. 6 UStG verloren.
-        var bloecke = xml.split('<ram:ApplicableTradeTax>').slice(1);
+        // Die Regeln gelten der Steueraufschlüsselung im Kopf (BG-23). Positionen tragen im Profil
+        // EN 16931 (ZUGFeRD) keinen Befreiungsgrund, deshalb nur ab ApplicableHeaderTradeSettlement
+        // prüfen; ein Fragment ohne diesen Abschnitt wird ganz geprüft.
+        var kopfAb = xml.indexOf('<ram:ApplicableHeaderTradeSettlement>');
+        var bloecke = (kopfAb >= 0 ? xml.slice(kopfAb) : xml).split('<ram:ApplicableTradeTax>').slice(1);
         bloecke.forEach(function (b) {
             var cat = (b.match(/<ram:CategoryCode>([A-Z]+)</) || [])[1];
             var satz = parseFloat((b.match(/<ram:RateApplicablePercent>([-0-9.]+)</) || [])[1]);
@@ -603,5 +621,5 @@ var XRechnung = (function () {
         Utils.showToast('XRechnung exportiert: ' + filename + ' — Pflichtfelder und ein Teil der EN-16931-Regeln geprüft (Beträge, Befreiungsgründe, BR-DE-15). Das ersetzt KEINE vollständige KoSIT-/Schematron-Validierung: vor dem ersten produktiven Versand einmal mit dem offiziellen KoSIT-Validator gegenprüfen.', 'success', 9000);
     }
 
-    return { generate: generate, download: download, validatePflichtfelder: validatePflichtfelder, pruefeRegeln: pruefeRegeln };
+    return { generate: generate, download: download, mergeSettings: mergeSettings, validatePflichtfelder: validatePflichtfelder, pruefeRegeln: pruefeRegeln };
 })();

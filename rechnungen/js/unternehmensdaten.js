@@ -374,6 +374,8 @@ var Unternehmensdaten = (function() {
             invoicePrimaryColor: val('ud_primaryColor') || '#10b981',
         };
 
+        // Nicht im Formular stehende Felder (z. B. nummernformat) erhalten, nicht verwerfen
+        ud = Object.assign({}, Store.getRechUnternehmen(), ud);
         Store.saveRechUnternehmen(ud);
         Utils.showToast('&#10003; Unternehmensdaten gespeichert', 'success');
 

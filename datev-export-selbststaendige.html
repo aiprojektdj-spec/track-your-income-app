@@ -31,7 +31,7 @@
 
     <h1>DATEV-Export für Selbstständige und Steuerberater</h1>
     <p class="subtitle">Wer seine Zahlen an eine Kanzlei übergibt, will keine Excel-Listen verschicken. Stackr exportiert einen Buchungsstapel im DATEV-Format.</p>
-    <p class="update-date">Stand: Oktober 2026. Gesetze und Verwaltungsanweisungen ändern sich; prüfe den aktuellen Stand.</p>
+    <p class="update-date">Stand: Dezember 2026. Gesetze und Verwaltungsanweisungen ändern sich; prüfe den aktuellen Stand.</p>
 
     <div class="info-box">
         <strong>Keine Steuerberatung.</strong> Diese Seite gibt einen allgemeinen Überblick und ersetzt weder Steuerberatung noch eine Auskunft deines Finanzamts.
@@ -44,6 +44,10 @@
             <li><a href="#export-inhalt">Was der Export enthält</a></li>
             <li><a href="#belege">Belege mitliefern</a></li>
             <li><a href="#grenzen">Was du vor der Übergabe wissen solltest</a></li>
+            <li><a href="#kontenrahmen">SKR 03 oder SKR 04?</a></li>
+            <li><a href="#aufbau">Aufbau einer Buchungszeile</a></li>
+            <li><a href="#checkliste">Checkliste vor der Übergabe</a></li>
+            <li><a href="#ablauf">Ablauf mit der Kanzlei</a></li>
             <li><a href="#stackr">Stackr im Alltag</a></li>
         </ol>
     </nav>
@@ -79,6 +83,34 @@
             <li>Hast du eine Anlagenanschaffung zusätzlich als Ausgabe erfasst, steht sie doppelt im Stapel.</li>
             <li>Stackr ist ein eigenständiges Produkt und steht in keiner Verbindung zur DATEV eG. „DATEV“ ist eine Marke der DATEV eG.</li>
         </ul>
+    </section>
+
+    <section class="section" id="kontenrahmen">
+        <h2>SKR 03 oder SKR 04?</h2>
+        <p>Beide Kontenrahmen sind Standardkontenrahmen der DATEV. Der SKR 03 ist nach dem Ablauf im Betrieb gegliedert (Prozessgliederungsprinzip), der SKR 04 nach der Struktur des Jahresabschlusses (Abschlussgliederungsprinzip). Welcher passt, entscheidet nicht Stackr, sondern deine Kanzlei: Sie arbeitet in der Regel mit einem der beiden und legt ihn für deinen Mandanten fest. Frag vor dem ersten Export, welchen sie nutzt.</p>
+    </section>
+
+    <section class="section" id="aufbau">
+        <h2>Was in einer Buchungszeile steht</h2>
+        <p>Ein Buchungsstapel ist eine Textdatei mit einer Zeile je Buchung. Jede Zeile enthält unter anderem den Umsatz, ein Kennzeichen für Soll oder Haben, das Konto und das Gegenkonto, das Belegdatum, das Belegfeld 1 mit deiner Belegnummer und einen Buchungstext. Die Kanzlei liest diese Zeilen in ihr DATEV-Programm ein und ordnet sie dem Mandanten zu. Weil die Belegnummer in jeder Zeile steht, findet sie zu jeder Buchung den passenden Beleg im ZIP.</p>
+    </section>
+
+    <section class="section" id="checkliste">
+        <h2>Checkliste vor der Übergabe</h2>
+        <ul>
+            <li><strong>Zeitraum vollständig:</strong> Sind alle Monate des Jahres erfasst, auch Dezember und die Zahlungen kurz vor dem Jahreswechsel?</li>
+            <li><strong>Belege zugeordnet:</strong> Hat jede Ausgabe einen Beleg oder einen Eigenbeleg? Fehlende Belege fragt die Kanzlei sonst einzeln nach.</li>
+            <li><strong>Privates getrennt:</strong> Privatentnahmen sind keine Betriebsausgaben und gehören nicht in den Stapel als Aufwand.</li>
+            <li><strong>Anlagen nicht doppelt:</strong> Eine Anschaffung, die als Anlage erfasst ist, sollte nicht zusätzlich als normale Ausgabe stehen.</li>
+            <li><strong>Gegenkonto bei Aufwand ohne Zahlung:</strong> Kilometerpauschale und Eigenbelege haben keinen Zahlungsvorgang; das Gegenkonto (vorbelegt mit Privateinlage) sollte zur Absprache mit der Kanzlei passen.</li>
+            <li><strong>Steuerstatus klar:</strong> Teile deiner Kanzlei mit, ob du Kleinunternehmer bist oder regelbesteuert, und ob du die Differenzbesteuerung nutzt.</li>
+        </ul>
+    </section>
+
+    <section class="section" id="ablauf">
+        <h2>Typischer Ablauf mit der Kanzlei</h2>
+        <p>Wer erstmals exportiert, macht am besten zuerst einen kleinen Probeexport, zum Beispiel für einen einzelnen Monat. Die Kanzlei prüft, ob der Stapel sauber einliest und die Kontenzuordnung stimmt. Danach exportierst du das ganze Jahr oder, wenn ihr es vereinbart habt, regelmäßig quartalsweise. Das erspart dir am Jahresende Rückfragen.</p>
+        <p>Arbeitest du ohne Steuerberatung, brauchst du den Export nicht. Dann reicht die <a href="euer-software.html">EÜR-Auswertung</a> mit Übertragungshilfe für die Anlage EÜR.</p>
     </section>
 
     <section class="section" id="stackr">
@@ -142,7 +174,7 @@
       "url": "https://getstackr.de/datev-export-selbststaendige.html",
       "inLanguage": "de",
       "datePublished": "2026-10-27",
-      "dateModified": "2026-12-07",
+      "dateModified": "2026-12-17",
       "author": { "@id": "https://getstackr.de/#organisation" },
       "publisher": { "@id": "https://getstackr.de/#organisation" },
       "mainEntityOfPage": "https://getstackr.de/datev-export-selbststaendige.html"
@@ -164,6 +196,22 @@
           "acceptedAnswer": {
             "@type": "Answer",
             "text": "Optional packt stackr alle Belegbilder in ein ZIP neben dem Buchungsstapel. Jede Datei trägt die Belegnummer aus Belegfeld 1, sodass deine Steuerberatung zu jeder Buchung sofort den passenden Beleg findet."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Welchen Kontenrahmen soll ich im DATEV-Export wählen?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Das legt deine Kanzlei fest. SKR 03 ist nach dem betrieblichen Ablauf gegliedert, SKR 04 nach der Struktur des Jahresabschlusses. Frag vor dem ersten Export, welchen Kontenrahmen sie für dich nutzt."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Brauche ich den DATEV-Export, wenn ich meine EÜR selbst abgebe?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Nein. Wer ohne Steuerberatung arbeitet, nutzt die EÜR-Auswertung und die Übertragungshilfe für die Anlage EÜR. Der DATEV-Export lohnt sich, wenn eine Kanzlei deine Zahlen übernimmt."
           }
         }
       ]

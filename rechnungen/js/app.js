@@ -281,66 +281,17 @@ var RechApp = (function() {
     }
 
     function showAgbModal(onAccept) {
-        var overlay = document.getElementById('modalOverlay');
-        var modal = document.getElementById('modal');
-        modal.innerHTML = `
-            <div class="agb-modal-header">
-                <div style="font-size:28px;margin-bottom:8px;color:var(--accent);"><i class="ti ti-clipboard-text"></i></div>
-                <h2 style="margin:0 0 4px 0;font-size:20px;">Wichtige Hinweise zur Nutzung</h2>
-                <p style="margin:0;color:var(--text-secondary);font-size:13px;">Kurzfassung — es gelten die vollständigen AGB</p>
-            </div>
-            <div class="agb-scroll-box">
-                <p style="margin-top:0;">Es gelten die <strong><a href="../agb.html" target="_blank" rel="noopener">Allgemeinen Geschäftsbedingungen</a></strong>
-                und die <a href="../datenschutz.html" target="_blank" rel="noopener">Datenschutzerklärung</a>. Dort stehen
-                unter anderem Widerrufsrecht, Zahlungsbedingungen und Kündigung. Diese Übersicht ersetzt sie nicht,
-                sondern hebt drei Punkte hervor, die im Alltag am häufigsten zu Missverständnissen führen:</p>
-
-                <h3>Kein steuerlicher oder rechtlicher Rat</h3>
-                <p>Stackr ersetzt <strong>keinen Steuerberater</strong>. Alle Auswertungen — EÜR, Umsatzsteuer,
-                Gewinn, Margen — sind <strong>unverbindliche Hilfsmittel</strong> und vor der Abgabe an das Finanzamt
-                fachlich zu prüfen. Die GoBD-Funktionen (Protokoll, Storno, Prüfsummen) unterstützen dabei,
-                garantieren die steuerrechtliche Vollständigkeit aber nicht.</p>
-
-                <h3>Nutzung auf eigenes Risiko</h3>
-                <p>Die Software wird ohne Gewährleistung für Fehlerfreiheit bereitgestellt. Der Umfang der Haftung
-                ergibt sich aus den AGB; die gesetzlich zwingende Haftung (Vorsatz, grobe Fahrlässigkeit, Körper-
-                und Gesundheitsschäden) bleibt davon unberührt.</p>
-
-                <h3>Die Sicherung deiner Daten liegt bei dir</h3>
-                <p>Die Buchhaltungsdaten liegen <strong>lokal in deinem Browser</strong> (IndexedDB /
-                localStorage). Wird der Browser-Speicher gelöscht, sind sie weg. Lege regelmäßig ein
-                verschlüsseltes Backup an oder aktiviere Cloud-Sync — beides unter „Backup &amp; Daten".</p>
-            </div>
-            <div class="agb-modal-footer">
-                <label class="agb-checkbox-label">
-                    <input type="checkbox" id="agbCheckbox">
-                    <span>Ich habe die <a href="../agb.html" target="_blank" rel="noopener">AGB</a> und die
-                    <a href="../datenschutz.html" target="_blank" rel="noopener">Datenschutzerklärung</a> gelesen und akzeptiere sie.</span>
-                </label>
-                <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:14px;">
-                    <button class="btn btn-danger" id="agbDeclineBtn">Ablehnen</button>
-                    <button class="btn btn-primary" id="agbAcceptBtn" disabled>Akzeptieren &amp; Starten</button>
-                </div>
-            </div>
-        `;
-        overlay.classList.add('active');
-
-        document.getElementById('agbCheckbox').addEventListener('change', function() {
-            document.getElementById('agbAcceptBtn').disabled = !this.checked;
-        });
-        document.getElementById('agbAcceptBtn').addEventListener('click', function() {
-            Utils.setAgbAccepted();
-            overlay.classList.remove('active');
-            onAccept();
-        });
-        document.getElementById('agbDeclineBtn').addEventListener('click', function() {
-            overlay.classList.remove('active');
+        Willkommen.show({
+            root: '../',
+            onAccept: onAccept,
+            onDecline: function() {
             document.getElementById('content').innerHTML = `
                 <div style="display:flex;flex-direction:column;align-items:center;justify-content:center;height:80vh;text-align:center;padding:40px;">
                     <h2>Nutzung nicht möglich</h2>
                     <p style="color:var(--text-secondary);">Die Nutzung ist nur nach Akzeptanz der AGB möglich.</p>
                     <button class="btn btn-primary" style="margin-top:24px;" data-action="reload">Seite neu laden</button>
                 </div>`;
+            }
         });
     }
 

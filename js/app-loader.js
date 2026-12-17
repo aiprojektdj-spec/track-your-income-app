@@ -116,6 +116,7 @@
 
         // Einstieg zuletzt: startet sofort beim Ausfuehren (DOMContentLoaded ist vorbei),
         // frueher lief der Start erst nach allen Skripten — so bleibt die Reihenfolge gleich.
+        'js/app-willkommen.js',
         'js/app.js?v=2',
 
         // Redesign: braucht das App-Objekt, muss also nach js/app.js laufen. js/app.js startet

@@ -139,7 +139,7 @@ Ablauf und Termine: [`runbook-livegang-supabase.md`](runbook-livegang-supabase.m
 Nachricht an alle aktiven Mitglieder** (Whop → Marketing → Broadcast), erst senden, wenn die
 Prüfpunkte am Tag L grün sind. Pflichtinformation zur wesentlichen Änderung der Datenverarbeitung
 (DSE: „Bei wesentlichen Änderungen informieren wir registrierte Nutzer per E-Mail“), keine
-Werbung: kein Angebot, kein Rabatt, kein Upgrade-Link. Platzhalter `[STICHTAG]` = Livegang + 6
+Werbung: kein Angebot, kein Rabatt, kein Upgrade-Link. Platzhalter `19. Juni 2027` = Livegang + 6
 Monate, ausgeschrieben (z. B. „1. Juni 2027“).
 
 > **Stand 2026-12-08:** Sowohl **30 Tage Lesen & Export nach Kündigung** (`js/export-nachlauf.js`,
@@ -179,8 +179,8 @@ Monate, ausgeschrieben (z. B. „1. Juni 2027“).
 > online.
 >
 > **Bis wann**
-> Bitte zieh bis zum **[STICHTAG]** um. Bis dahin bleibt dein bisheriger verschlüsselter
-> Cloud-Sync zum Umziehen lesbar. Nach dem [STICHTAG] löschen wir die alte verschlüsselte
+> Bitte zieh bis zum **19. Juni 2027** um. Bis dahin bleibt dein bisheriger verschlüsselter
+> Cloud-Sync zum Umziehen lesbar. Nach dem 19. Juni 2027 löschen wir die alte verschlüsselte
 > Cloud-Kopie. Die Daten in deinem Browser bleiben, die App bietet dir für nicht umgezogene
 > Firmen dann nur noch Export und Umzug an. Vier Wochen vorher erinnern wir dich noch einmal.
 >
@@ -203,11 +203,11 @@ Versand am Tag V = Stichtag − 28 Tage (Runbook §5). **An alle aktiven Mitglie
 nicht nach Umzugsstatus filtern kann und Kunden ohne Cloud-Sync serverseitig nicht erkennbar sind.
 Pflichtinformation, keine Werbung.
 
-**Betreff:** Erinnerung: Umzug deiner Stackr-Daten bis [STICHTAG]
+**Betreff:** Erinnerung: Umzug deiner Stackr-Daten bis 19. Juni 2027
 
 > Hallo,
 >
-> am **[STICHTAG]** endet die Übergangszeit für den Umzug in die Stackr-Cloud.
+> am **19. Juni 2027** endet die Übergangszeit für den Umzug in die Stackr-Cloud.
 >
 > **Bist du schon umgezogen, musst du nichts tun.** Du erkennst es daran, dass in der App kein
 > Fenster „Umzug in die Stackr-Cloud“ mehr erscheint.
@@ -218,13 +218,13 @@ Pflichtinformation, keine Werbung.
 > Frankfurt am Main (EU), verschlüsselt bei Übertragung und Speicherung, aber nicht
 > Ende-zu-Ende-verschlüsselt.
 >
-> **Was am [STICHTAG] passiert**
+> **Was am 19. Juni 2027 passiert**
 > - Wir löschen die alte, Ende-zu-Ende-verschlüsselte Kopie deines Cloud-Sync. Wir können sie
 >   nicht lesen und deshalb auch nicht für dich umziehen.
 > - Die Daten in deinem Browser bleiben. Für nicht umgezogene Firmen bietet die App dann nur noch
 >   Export und Umzug an, keine neuen Buchungen.
 > - Nutzt du Stackr auf mehreren Geräten nur über den Cloud-Sync, sind die Daten nach dem
->   [STICHTAG] nur noch auf dem Gerät, auf dem sie zuletzt lagen.
+>   19. Juni 2027 nur noch auf dem Gerät, auf dem sie zuletzt lagen.
 >
 > **Tipp:** Lade vorher ein Backup herunter („Backup & Daten → Backup herunterladen“), auch wenn du umziehst.
 > Deine Aufbewahrungspflichten als Unternehmer (8 bzw. 10 Jahre) gelten unabhängig von Stackr.
@@ -233,6 +233,8 @@ Pflichtinformation, keine Werbung.
 >
 > Viele Grüße
 > Jonathan von Stackr
+
+**Termine (festgelegt 2026-12-17):** Mail 4 am Samstag 19.12.2026 nach den Prüfpunkten, Mail 5 am 22.05.2027 (Stichtag minus 28 Tage). Am selben Tag verschickt `api/_loeschung.js` automatisch die Alt-Sync-Vorwarnung (`altSyncMailText`) an Nutzer mit nicht umgezogenem Alt-Stand: inhaltlich deckungsgleich, aber ohne Rückfrage-Kontext. Mail 5 darf trotzdem an alle gehen; die doppelte Mail ist bei diesen Nutzern gewollt. Beides ist Pflichtinformation, keine Werbung.
 
 **Hinweis vor Versand:** Prüfen, ob für nicht umgezogene Firmen nach dem Stichtag weiterhin nur Export
 + Umzug angeboten wird (wie oben beschrieben) bzw. Wortlaut ggf. an den ausgelieferten Stand anpassen.

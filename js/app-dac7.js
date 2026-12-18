@@ -13,15 +13,19 @@
 //    Ohne Plattform melde keine Plattform; sie werden separat ausgewiesen, nicht gezählt.
 //  - Gegenbuchungte/stornierte Verkäufe zählen nicht. Retouren ändern die Zählung nicht
 //    (der Verkauf bleibt als Zufluss stehen, s. js/retouren.js).
-//  - Umsatz = Verkaufspreis + Versandkosten des Käufers (Gegenleistung vor Plattformgebühren).
+//  - Umsatz = Verkaufspreis + Versandkosten des Käufers, VOR Plattformgebühren. ABWEICHUNG vom Gesetz:
+//    § 5 Abs. 2 PStTG zählt die Vergütung NACH Abzug aller Plattformgebühren, Provisionen und Steuern.
+//    Hier nicht geändert (offene Entscheidung, siehe Commit-Text); der Zähler kann daher zu hoch liegen.
 //  - Je Plattform getrennt: jede Plattform zählt nur ihre eigenen Verkäufe.
 //  - Rechnungen (js/rechnung-*.js) fließen nicht ein; sie haben keine Plattform.
-// Die Einordnung ist keine Rechtsberatung. Paragraphen-Nr. ggf. vom legal-reviewer prüfen lassen.
+// Rechtsgrundlage: § 4 Abs. 5 Nr. 4 PStTG (Befreiung unter 30 Fällen UND unter 2.000 €), § 5 Abs. 1 Satz 1
+// Nr. 3 und § 5 Abs. 2 (Vergütung), § 6 Abs. 6 (Meldezeitraum = Kalenderjahr), § 13 Abs. 1 (Frist 31. Januar).
+// Geprüft am 2026-12-18 gegen https://www.gesetze-im-internet.de/psttg/BJNR273010022.html und die
+// Seite des Finanzamts NRW. Die Einordnung ist keine Rechtsberatung.
 const Dac7 = {
     /** Meldeschwellen je Kalenderjahr. Gemeldet wird eine Plattform-Seite, sobald MINDESTENS
      *  eine Schwelle erreicht ist (30 Verkäufe ODER 2.000 € Gegenleistung, jeweils im Kalenderjahr).
-     *  Quelle: PStTG (Umsetzung DAC7). Stand 2026-12-18 per Websuche gegen Behörden- und Plattform-
-     *  Hinweise geprüft, nicht gegen den Gesetzestext im Volltext; Paragraph noch zu verifizieren.
+     *  Quelle: § 4 Abs. 5 Nr. 4 PStTG, geprüft am 2026-12-18 gegen den Gesetzestext (gesetze-im-internet.de).
      *  Meldefrist der Plattform: 31. Januar des Folgejahres.
      *  Naht-Schwelle: ab 80 % einer Schwelle warnt der Zähler vorab.
      */
@@ -103,7 +107,7 @@ const Dac7 = {
                 </table>
                 <p class="dac7-hinweis"><strong>Gemeldet heißt nicht automatisch steuerpflichtig.</strong> Die Plattform meldet ihre Verkäufe an das BZSt; ob daraus Einkünfte entstehen, klärt deine Steuererklärung.</p>
                 ${ohne}
-                <p class="dac7-note">Meldeschwellen: 30 Verkäufe oder 2.000 € je Plattform und Kalenderjahr. Meldefrist der Plattform: 31. Januar des Folgejahres. Rechtsgrundlage (PStTG-Paragraph): noch zu verifizieren.</p>
+                <p class="dac7-note">Meldeschwellen: 30 Verkäufe oder 2.000 € je Plattform und Kalenderjahr. Meldefrist der Plattform: 31. Januar des Folgejahres. Rechtsgrundlage: § 4 Abs. 5 Nr. 4 PStTG, geprüft am 18.12.2026. Vergütung nach § 5 Abs. 2 PStTG ist nach Plattformgebühren gerechnet; diese Ansicht rechnet noch vor Gebühren (offen).</p>
             </div>`;
     },
 };

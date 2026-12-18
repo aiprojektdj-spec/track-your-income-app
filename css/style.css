@@ -4008,3 +4008,16 @@ body.stb-readonly [data-zone-pick] { pointer-events: none; }
         padding: 16px;
     }
 }
+
+/* DAC7-Zähler (js/app-dac7.js), Abschnitt in der Statistik */
+.dac7-card { margin-top: 16px; }
+.dac7-title { margin: 0 0 12px; font-size: 16px; }
+.dac7-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.dac7-table th, .dac7-table td { padding: 8px 6px; border-bottom: 1px solid var(--line); text-align: left; }
+.dac7-num { text-align: right; white-space: nowrap; }
+.dac7-status { display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 12px; border: 1px solid var(--line); }
+.dac7-status-ok { color: var(--text-muted); }
+.dac7-status-nah { color: var(--warning); border-color: var(--warning); }
+.dac7-status-erreicht { color: var(--danger); border-color: var(--danger); }
+.dac7-hinweis { margin: 12px 0 0; font-size: 13px; }
+.dac7-note { margin: 8px 0 0; font-size: 12px; color: var(--text-muted); }

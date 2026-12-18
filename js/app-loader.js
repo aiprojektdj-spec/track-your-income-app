@@ -39,6 +39,7 @@
         'js/kleinunternehmer.js',
         'js/euer.js',
         'js/ausgaben.js',
+        'js/app-dac7.js',
         'js/statistiken.js',
         'js/protokoll.js',
         'js/retouren.js',

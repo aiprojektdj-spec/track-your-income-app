@@ -73,4 +73,37 @@ const Dac7 = {
         ohne.umsatz = Math.round(ohne.umsatz * 100) / 100;
         return { jahr, schwellen, plattformen, ohnePlattform: ohne };
     },
+
+    _statusText: { erreicht: 'Plattform meldet', nah: 'Warnung: nah an Schwelle', ok: 'unter Schwelle' },
+
+    /** Zeichnet den Zähler in #dac7Section (Statistik). Leer, wenn es keine Verkäufe gibt. */
+    renderSection(sales, year) {
+        const el = document.getElementById('dac7Section');
+        if (!el) return;
+        const z = this.zaehle(sales, year);
+        if (!z.plattformen.length && !z.ohnePlattform.anzahl) { el.innerHTML = ''; return; }
+        const esc = s => Utils.escapeHtml(String(s));
+        const eur = v => v.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €';
+        const zeilen = z.plattformen.map(p => `
+            <tr>
+                <td>${esc(p.name)}</td>
+                <td class="dac7-num">${p.anzahl} / ${z.schwellen.verkaeufe}</td>
+                <td class="dac7-num">${eur(p.umsatz)} / ${eur(z.schwellen.umsatz)}</td>
+                <td><span class="dac7-status dac7-status-${p.status}">${this._statusText[p.status]}</span></td>
+            </tr>`).join('');
+        const ohne = z.ohnePlattform.anzahl
+            ? `<p class="dac7-note">Ohne Plattform erfasst: ${z.ohnePlattform.anzahl} Verkäufe (${eur(z.ohnePlattform.umsatz)}). Sie zählen nicht mit, bis eine Plattform eingetragen ist.</p>`
+            : '';
+        el.innerHTML = `
+            <div class="card dac7-card">
+                <h3 class="dac7-title">DAC7-Zähler ${z.jahr}</h3>
+                <table class="dac7-table">
+                    <thead><tr><th>Plattform</th><th class="dac7-num">Verkäufe</th><th class="dac7-num">Umsatz</th><th>Status</th></tr></thead>
+                    <tbody>${zeilen}</tbody>
+                </table>
+                <p class="dac7-hinweis"><strong>Gemeldet heißt nicht automatisch steuerpflichtig.</strong> Die Plattform meldet ihre Verkäufe an das BZSt; ob daraus Einkünfte entstehen, klärt deine Steuererklärung.</p>
+                ${ohne}
+                <p class="dac7-note">Meldeschwellen: 30 Verkäufe oder 2.000 € je Plattform und Kalenderjahr. Meldefrist der Plattform: 31. Januar des Folgejahres. Rechtsgrundlage (PStTG-Paragraph): noch zu verifizieren.</p>
+            </div>`;
+    },
 };

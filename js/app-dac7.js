@@ -107,7 +107,7 @@ const Dac7 = {
                 </table>
                 <p class="dac7-hinweis"><strong>Gemeldet heißt nicht automatisch steuerpflichtig.</strong> Die Plattform meldet ihre Verkäufe an das BZSt; ob daraus Einkünfte entstehen, klärt deine Steuererklärung.</p>
                 ${ohne}
-                <p class="dac7-note">Meldeschwellen: 30 Verkäufe oder 2.000 € je Plattform und Kalenderjahr. Meldefrist der Plattform: 31. Januar des Folgejahres. Rechtsgrundlage: § 4 Abs. 5 Nr. 4 PStTG, geprüft am 18.12.2026. Vergütung nach § 5 Abs. 2 PStTG ist nach Plattformgebühren gerechnet; diese Ansicht rechnet noch vor Gebühren (offen).</p>
+                <p class="dac7-note">Meldeschwellen: 30 Verkäufe oder 2.000 € je Plattform und Kalenderjahr. Meldefrist der Plattform: 31. Januar des Folgejahres. Rechtsgrundlage: § 4 Abs. 5 Nr. 4 PStTG, geprüft am 18.12.2026. Der Umsatz wird vor Plattformgebühren gezählt, daher eher zu hoch (§ 5 Abs. 2 PStTG rechnet nach Gebühren).</p>
             </div>`;
     },
 };

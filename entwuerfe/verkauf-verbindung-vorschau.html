@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="robots" content="noindex, nofollow">
+    <title>Vorschau: Verkaufsimport Verbindungs-Code</title>
+    <link rel="stylesheet" href="../css/redesign.css">
+    <link rel="stylesheet" href="../css/verkauf-verbindung.css">
+</head>
+<body>
+    <main>
+        <p class="vv-hinweis">Entwurf mit Beispieldaten. Platzhalter-Code, keine echten Daten, kein Zugriff auf die API.</p>
+
+        <h2>1. Erzeugen</h2>
+        <div id="zustand-erzeugen"></div>
+
+        <h2>2. Code einmal sichtbar</h2>
+        <div id="zustand-code"></div>
+
+        <h2>3. Liste mit Eintrag</h2>
+        <div id="zustand-liste"></div>
+
+        <h2>4. Widerruf-Bestaetigung</h2>
+        <div id="zustand-widerruf"></div>
+    </main>
+
+    <script src="../js/verkauf-verbindung.js"></script>
+    <script>
+        (function () {
+            // Stubs: nur Anzeige, kein fetch, keine Produktion
+            var CODE = 'ABCD-EFGH-JKLM-NPQR';
+            var EINTRAG = { id: 'beispiel-1', quelle: 'crosso', angelegt_am: '2026-12-18T10:00:00+00:00' };
+            var V = window.VerkaufVerbindung;
+
+            function auswahl() {
+                return '<div class="vv-auswahl">' +
+                    '<select class="form-input" data-vv="quelle">' +
+                    '<option value="extension" selected>Chrome-Extension</option>' +
+                    '<option value="crosso">Crosso</option>' +
+                    '</select> <button type="button" class="btn" data-vv="erzeugen">Code erzeugen</button></div>';
+            }
+
+            document.getElementById('zustand-erzeugen').innerHTML =
+                auswahl() + V.html(V.zustandNeu());
+
+            document.getElementById('zustand-code').innerHTML =
+                auswahl() + V.html({ klartext: CODE, eintrag: { id: EINTRAG.id, quelle: 'extension', angelegt_am: EINTRAG.angelegt_am } });
+
+            document.getElementById('zustand-liste').innerHTML =
+                auswahl() + V.html({ klartext: null, eintrag: EINTRAG });
+
+            document.getElementById('zustand-widerruf').innerHTML =
+                '<div class="vv-block">' +
+                '<p class="vv-hinweis">Verbindung „Crosso“ widerrufen? Die Quelle kann danach keine Daten mehr senden.</p>' +
+                '<div class="vv-auswahl">' +
+                '<button type="button" class="btn" data-vv="widerruf-bestaetigen">Widerrufen</button> ' +
+                '<button type="button" class="btn" data-vv="widerruf-abbrechen">Abbrechen</button>' +
+                '</div></div>';
+        })();
+    </script>
+</body>
+</html>

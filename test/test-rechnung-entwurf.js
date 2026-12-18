@@ -124,7 +124,7 @@ const main = async () => {
     const treffer = [];
     (function lauf(dir) {
         for (const n of fs.readdirSync(dir, { withFileTypes: true })) {
-            if (['node_modules', '.git', 'vendor', 'test', '.superpowers', 'plan', 'docs', 'audits', 'output'].includes(n.name)) continue;
+            if (['node_modules', '.git', '.claude', 'vendor', 'test', '.superpowers', 'plan', 'docs', 'audits', 'output'].includes(n.name)) continue;
             const p = path.join(dir, n.name);
             if (n.isDirectory()) lauf(p);
             else if (/\.js$/.test(n.name) && /_rech(Get|Set)\(\s*'dokumente'/.test(fs.readFileSync(p, 'utf8'))) treffer.push(path.relative(wurzel, p).replace(/\\/g, '/'));

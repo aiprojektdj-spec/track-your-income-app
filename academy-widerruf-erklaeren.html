@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; script-src 'none'; style-src 'self' 'unsafe-inline'; style-src-elem 'self'; style-src-attr 'unsafe-inline'; font-src 'self'; img-src 'self'; connect-src 'none'; frame-src 'none';">
+<link rel="icon" href="assets/stackr-concepts/raute-facette.svg" type="image/svg+xml">
+<title>Vertrag widerrufen – Stackr Reseller Academy</title>
+<meta name="description" content="Widerruf der Stackr Reseller Academy online erklären: ohne Anmeldung, mit Eingangsbestätigung per E-Mail.">
+<meta name="robots" content="noindex">
+<link rel="canonical" href="https://getstackr.de/academy-widerruf-erklaeren.html">
+<link rel="stylesheet" href="css/widerruf.css">
+</head>
+<body>
+<a href="#inhalt" class="skip-link">Zum Inhalt springen</a>
+
+<nav class="legal-header" aria-label="Hauptnavigation">
+    <a href="index.html" class="nav-brand">
+        <span class="nav-brand-icon">◆</span>
+        <span class="nav-brand-text">stackr</span>
+    </a>
+    <a href="reseller-academy.html" class="nav-back">← Zurück zur Academy</a>
+</nav>
+
+<main class="page-wrap" id="inhalt" tabindex="-1">
+
+    <h1>Vertrag widerrufen</h1>
+    <p class="subtitle">Stackr Reseller Academy — Widerruf online erklären, ohne Anmeldung.</p>
+
+    <p>Hier kannst du als Verbraucher den Kaufvertrag über die Reseller Academy widerrufen. Die Bedingungen und Fristen stehen in der
+    <a href="academy-widerruf.html">Widerrufsbelehrung</a>. Wir bestätigen den Eingang sofort und per E-Mail; über die Abwicklung melden wir uns bei dir.</p>
+
+    <form class="k-form" method="post" action="/api/widerruf">
+
+        <fieldset>
+            <legend>Deine Angaben</legend>
+            <label for="w-name">Vor- und Nachname *</label>
+            <input type="text" id="w-name" name="name" required maxlength="200" autocomplete="name">
+            <label for="w-email">E-Mail-Adresse, mit der du gekauft hast *</label>
+            <input type="email" id="w-email" name="email" required maxlength="254" autocomplete="email">
+            <p class="k-hinweis">An diese Adresse schicken wir die Eingangsbestätigung. Mit ihr finden wir deinen Kauf.</p>
+            <label for="w-bestellnr">Bestellnummer (optional)</label>
+            <input type="text" id="w-bestellnr" name="bestellnr" maxlength="200">
+        </fieldset>
+
+        <fieldset>
+            <legend>Stufe</legend>
+            <label for="w-stufe">Welche Stufe möchtest du widerrufen? *</label>
+            <select id="w-stufe" name="stufe" required>
+                <option value="">Bitte wählen</option>
+                <option value="beginner">Beginner</option>
+                <option value="professional">Professional</option>
+                <option value="scaling">Scaling</option>
+            </select>
+        </fieldset>
+
+        <div class="k-honig" aria-hidden="true">
+            <label for="w-website">Bitte leer lassen</label>
+            <input type="text" id="w-website" name="website" tabindex="-1" autocomplete="off">
+        </div>
+
+        <button type="submit" class="action">Vertrag widerrufen</button>
+        <p class="k-hinweis" style="margin-top:12px">
+            Nach dem Absenden siehst du eine Bestätigung mit Datum und Uhrzeit, die du speichern oder drucken
+            kannst. Eine Eingangsbestätigung erhältst du zusätzlich per E-Mail. Wie wir die Angaben verarbeiten,
+            steht in der <a href="academy-datenschutz.html">Datenschutzerklärung zur Academy</a>.
+        </p>
+    </form>
+
+    <div class="section k-alternativ">
+        <h2>Alternativ: per E-Mail</h2>
+        <p>Du kannst deinen Widerruf auch formlos per E-Mail an
+        <a href="mailto:secondlife.vintage07@gmail.com">secondlife.vintage07@gmail.com</a> erklären
+        oder das Muster-Widerrufsformular aus der <a href="academy-widerruf.html#abschnitt-2">Widerrufsbelehrung</a> nutzen.</p>
+    </div>
+
+</main>
+
+<footer class="legal-footer">
+    <div style="margin-bottom:8px;"><span class="nav-brand-icon" aria-hidden="true">◆</span> <strong>stackr</strong></div>
+    <div>
+        <a href="reseller-academy.html">Reseller Academy</a> ·
+        <a href="academy-agb.html">Kursbedingungen</a> ·
+        <a href="academy-widerruf.html">Kurs-Widerruf</a> ·
+        <a href="academy-widerruf-erklaeren.html">Vertrag widerrufen</a> ·
+        <a href="academy-datenschutz.html">Kurs-Datenschutz</a> ·
+        <a href="academy-lizenz.html">Lizenz</a> ·
+        <a href="academy-anbieter.html">Anbieterangabe</a> ·
+        <a href="impressum.html">Impressum</a>
+    </div>
+</footer>
+
+</body>
+</html>

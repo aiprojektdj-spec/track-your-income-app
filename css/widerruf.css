@@ -1,0 +1,5 @@
+/* Widerrufsfunktion (academy-widerruf-erklaeren.html, Link in academy-widerruf.html): Formular aus kuendigen.css, dazu der Button */
+@import url('kuendigen.css');
+.k-form button.action,a.action{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:11px 24px;border:0;border-radius:var(--radius-control);background:var(--text);color:var(--surface);font:inherit;font-weight:550;text-decoration:none;cursor:pointer;box-sizing:border-box}
+.k-form button.action:hover,a.action:hover{opacity:.9}
+.k-form button.action:focus-visible,a.action:focus-visible{outline:2px solid var(--text);outline-offset:3px}

@@ -152,7 +152,7 @@ async function main() {
     check('200: angenommen = 1', r.body && r.body.angenommen === 1);
     check('200: neu = 1', r.body && r.body.neu === 1);
     check('200: abgelehnt mit index 1', r.body && r.body.abgelehnt.length === 1 && r.body.abgelehnt[0].index === 1);
-    check('RPC mit user_id aus Code', rpcAufrufe.length === 1 && rpcAufrufe[0].name === 'verkauf_eingang_speichern' && rpcAufrufe[0].args.p_user_id === USER);
+    check('RPC mit user_id aus Code', rpcAufrufe.length === 1 && rpcAufrufe[0].name === 'sync_verkauf_eingang_speichern' && rpcAufrufe[0].args.p_user_id === USER);
     check('Quelle je Datensatz aus Code', rpcAufrufe[0] && rpcAufrufe[0].args.p_datensaetze[0].quelle === 'extension');
     check('Antwort enthaelt keinen Klartext-Code', !JSON.stringify(r.body).includes(KLARTEXT));
     check('Log enthaelt keinen Klartext-Code', !JSON.stringify(logFehler).includes(KLARTEXT));

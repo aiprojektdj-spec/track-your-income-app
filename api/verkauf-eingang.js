@@ -77,7 +77,7 @@ module.exports = async function handler(req, res) {
 
     let neu;
     try {
-        neu = await db.rpc('verkauf_eingang_speichern', { p_user_id: verb.userId, p_datensaetze: datensaetze });
+        neu = await db.rpc('sync_verkauf_eingang_speichern', { p_user_id: verb.userId, p_datensaetze: datensaetze });
     } catch (e) {
         _log.logError('verkauf-eingang', 'SPEICHERN_FEHLGESCHLAGEN', e);
         return res.status(503).json({ error: 'nicht_verfuegbar' });

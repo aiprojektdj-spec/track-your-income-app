@@ -53,8 +53,8 @@ alter table verkauf_eingang      enable row level security;
 -- Eine bestehende Zeile bleibt UNVERAENDERT: kein Zuruecksetzen von Status, Payload oder Zeit.
 -- Doppelversand (Retry, Crosso und Extension mit gleicher Bestellung) erzeugt keine zweite Zeile.
 -- Rueckgabe: Anzahl NEU eingefuegter Zeilen.
-create or replace function verkauf_eingang_speichern(p_user_id uuid, p_datensaetze jsonb)
-returns integer language plpgsql security definer set search_path = public, pg_temp as $$
+create or replace function sync_verkauf_eingang_speichern(p_user_id uuid, p_datensaetze jsonb)
+returns integer language plpgsql security invoker set search_path = public, pg_temp as $$
 declare n integer;
 begin
     insert into verkauf_eingang (user_id, plattform, art, externe_id, quelle, payload, status, empfangen_am)
@@ -70,15 +70,15 @@ begin
 end $$;
 
 -- Lesefunktion fuer die Vorschau: alle noch nicht geladenen Eingaenge einer Person.
-create or replace function verkauf_eingang_laden(p_user_id uuid)
-returns setof verkauf_eingang language sql stable security definer set search_path = public, pg_temp as $$
+create or replace function sync_verkauf_eingang_laden(p_user_id uuid)
+returns setof verkauf_eingang language sql stable security invoker set search_path = public, pg_temp as $$
     select * from verkauf_eingang where user_id = p_user_id and status = 'neu' order by empfangen_am
 $$;
 
 -- ── Rechte (wie 20261022000001_shopify.sql) ──────────────────────────────────────
 grant select, insert, update, delete on table verkauf_verbindungen, verkauf_eingang to service_role;
 revoke all on table verkauf_verbindungen, verkauf_eingang from public, anon, authenticated;
-revoke all on function verkauf_eingang_speichern(uuid, jsonb) from public, anon, authenticated;
-revoke all on function verkauf_eingang_laden(uuid)            from public, anon, authenticated;
-grant execute on function verkauf_eingang_speichern(uuid, jsonb) to service_role;
-grant execute on function verkauf_eingang_laden(uuid)            to service_role;
+revoke all on function sync_verkauf_eingang_speichern(uuid, jsonb) from public, anon, authenticated;
+revoke all on function sync_verkauf_eingang_laden(uuid)            from public, anon, authenticated;
+grant execute on function sync_verkauf_eingang_speichern(uuid, jsonb) to service_role;
+grant execute on function sync_verkauf_eingang_laden(uuid)            to service_role;

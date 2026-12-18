@@ -156,4 +156,29 @@ function verkaeufe(anzahl, plattform, preis, datum) {
     ok('Grenze 1.999,99 € nah, 2.000,00 € erreicht');
 }
 
+// (j) Darstellung: leerer Store leert den Abschnitt, ohne zu brechen; fehlende Plattform und
+// fehlende Gebühr werden im HTML korrekt ausgewiesen (Stub-DOM, kein Browser).
+{
+    const el = { innerHTML: 'ALT' };
+    const ctx = ladeModule(['js/app-dac7.js'], {
+        document: { getElementById: id => (id === 'dac7Section' ? el : null) },
+        Utils: { escapeHtml: s => String(s).replace(/</g, '&lt;').replace(/>/g, '&gt;') }
+    });
+    ctx.Dac7.renderSection([], 2026);
+    assert.strictEqual(el.innerHTML, '');
+    ctx.Dac7.renderSection(undefined, 2026);
+    assert.strictEqual(el.innerHTML, '');
+    ok('Leerer Store und undefined-Verkäufe: Abschnitt leer, kein Absturz');
+    ctx.Dac7.renderSection([{ id: 'o', datum: '2026-02-01', verkaufspreis: 80 }], 2026);
+    assert.ok(el.innerHTML.includes('Ohne Plattform erfasst: 1 Verkäufe'));
+    assert.ok(!el.innerHTML.includes('dac7-status-erreicht'));
+    ok('Nur Verkäufe ohne Plattform: Hinweis statt Plattform-Zeile');
+    ctx.Dac7.renderSection([{ id: 'f', datum: '2026-02-02', verkaufsplattform: 'Vinted', verkaufspreis: 50 }], 2026);
+    assert.ok(el.innerHTML.includes('Gebühr nicht erfasst bei 1 Verkauf'));
+    ok('Fehlende Gebühr erscheint im Hinweis der Plattform');
+    ctx.Dac7.renderSection([{ id: 'h', datum: '2026-02-03', verkaufsplattform: '<b>x</b>', verkaufspreis: 5, plattformgebuehrProzent: 5 }], 2026);
+    assert.ok(!el.innerHTML.includes('<b>x</b>'));
+    ok('Plattformname wird escaped ausgegeben');
+}
+
 console.log(`\nAlle ${n} DAC7-Zähler-Tests bestanden.`);

@@ -101,4 +101,8 @@ const eintrag = { id: ANTWORT.id, quelle: 'extension', angelegt_am: ANTWORT.ange
 
     console.log(`\n${pass}/${total} bestanden`);
     if (fail > 0) { console.error(`${fail} fehlgeschlagen`); process.exit(1); }
+    // Fehlerhinweis ist im Modul verdrahtet und enthält keine Rohfehler
+    const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'js', 'verkauf-verbindung.js'), 'utf8');
+    check('Fehlerhinweis im Modul (kein Rohfehler)', src.indexOf('noch nicht freigeschaltet') !== -1 && src.indexOf('hinweis = r.') === -1);
+    console.log(`\n${pass}/${total} bestanden (inkl. Hinweis-Check)`);
 })().catch((e) => { console.error('✗ FAIL unerwartet: ' + e.message); process.exit(1); });

@@ -1751,6 +1751,7 @@ const App = {
             </div>
             ${s.logoBase64 ? `<div style="margin-top:8px;"><img src="${s.logoBase64}" alt="Firmenlogo" style="max-height:60px;max-width:200px;object-fit:contain;border:1px solid var(--border);border-radius:6px;padding:4px;background:white;"></div>` : ''}
             ${(typeof GbR !== 'undefined') ? GbR.renderSettingsBlock() : ''}
+            ${(typeof VerkaufVerbindung !== 'undefined') ? '<div id="vv-einstellungen"></div>' : ''}
             <hr style="border-color:var(--border);margin:16px 0;">
             <div class="section-title" style="margin-bottom:12px;">Make.com-Webhooks</div>
             <div class="form-hint" style="margin-bottom:10px;">Eigene Custom-Webhook-URL aus einem Make.com-Szenario (HTTP-Modul) eintragen. Stackr sendet bei jedem Ereignis einen JSON-POST direkt aus dem Browser — es gibt keinen Stackr-Server-Zwischenschritt, die URL selbst ist dein Secret.</div>

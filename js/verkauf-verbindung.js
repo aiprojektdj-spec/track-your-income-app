@@ -111,6 +111,7 @@ const VerkaufVerbindung = (function () {
     function oeffne(container) {
         let zustand = zustandNeu();
         let quelle = 'extension';
+        let hinweis = '';
 
         function zeichne() {
             const klar = zustand.klartext; // vor dem Leeren merken, nur für den Kopier-Knopf
@@ -119,6 +120,7 @@ const VerkaufVerbindung = (function () {
                 '<option value="extension"' + (quelle === 'extension' ? ' selected' : '') + '>Chrome-Extension</option>' +
                 '<option value="crosso"' + (quelle === 'crosso' ? ' selected' : '') + '>Crosso</option>' +
                 '</select> <button type="button" class="btn" data-vv="erzeugen">Code erzeugen</button></div>' +
+                (hinweis ? '<p class="vv-hinweis" role="status">' + esc(hinweis) + '</p>' : '') +
                 html(zustand);
             const kopieren = container.querySelector('[data-vv="kopieren"]');
             if (kopieren) kopieren.addEventListener('click', function () {
@@ -140,7 +142,12 @@ const VerkaufVerbindung = (function () {
         container.addEventListener('click', async function (e) {
             if (!e.target || e.target.getAttribute('data-vv') !== 'erzeugen') return;
             const r = await erzeugen({ quelle: quelle, fetchFn: fetch.bind(window), token: standardToken });
-            if (r.ok) zustand = nachErzeugen(zustand, r.antwort);
+            if (r.ok) {
+                zustand = nachErzeugen(zustand, r.antwort);
+                hinweis = '';
+            } else {
+                hinweis = 'Diese Funktion ist noch nicht freigeschaltet. Bitte später erneut versuchen.';
+            }
             zeichne();
         });
         zeichne();
@@ -160,3 +167,16 @@ const VerkaufVerbindung = (function () {
     };
 })();
 if (typeof window !== 'undefined') window.VerkaufVerbindung = VerkaufVerbindung;
+
+// Einhängung: app.js setzt nur <div id="vv-einstellungen">. Sobald dieser Block im DOM erscheint,
+// wird er einmal befüllt (der Einstellungsdialog wird dynamisch gerendert).
+if (typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') {
+    const vvEinhaengen = function () {
+        const el = document.getElementById('vv-einstellungen');
+        if (el && !el.hasAttribute('data-vv-init')) {
+            el.setAttribute('data-vv-init', '1');
+            VerkaufVerbindung.oeffne(el);
+        }
+    };
+    new MutationObserver(vvEinhaengen).observe(document.body || document.documentElement, { childList: true, subtree: true });
+}

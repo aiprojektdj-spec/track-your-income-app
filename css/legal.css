@@ -1,5 +1,4 @@
 /* Rechtsdokumente verwenden dieselben öffentlichen Tokens und behalten ihren Wortlaut. */
-@import url('redesign-public.css');
 :root{--muted:var(--text-muted);--subtle:var(--text-muted);--accent:var(--text);--border:var(--border-subtle)}
 .legal-header{max-width:1000px;width:calc(100% - 64px);margin-inline:auto;min-height:88px;display:flex;align-items:center;justify-content:space-between;gap:24px}
 .nav-brand{display:inline-flex;align-items:center;gap:8px;min-height:44px;text-decoration:none}

@@ -29,7 +29,7 @@ Tageslauf den Nutzer in `loeschplan` eingetragen hat (bis zu 24 h). Das Änderun
 - [x] Probelauf Alt-Sync-Löschung 2026-12-12: 6/6 über den Endpunkt, alle Migrationen liefen auf einem
       frischen Branch durch (danach gelöscht). Vercel Blob war Attrappe, Stichtag-Pfad nicht geprüft.
 - [x] `origin/master` gemergt 2026-12-12 (`10938b9`), Tests 0 × FAIL; vor Tag L erneut prüfen
-- [ ] Browser-Test hinter dem Whop-Gate auf Preview (User loggt ein, Claude in Chrome)
+- [x] Browser-Test hinter dem Whop-Gate: Rauchtest auf Production 2026-12-18 (nur lesend, 7 Seiten, keine Konsolenfehler, 52 API-Requests alle 200, `CloudSync.isHealthy()` true). Umzug-Dialog nicht geprueft (Umzug aus): am Tag L einmal durchspielen.
 
 ### B. Migrationen (L − 2, User)
 
@@ -116,4 +116,4 @@ der Probelauf. Gelöschtes kommt nur aus dem Backup zurück.
   ist nicht „Sensitive“ (Rotation durch den User).
 - Supabase: Backups täglich (zuletzt 2026-12-14 01:47 UTC), Security-Advisors ohne neue Warnung;
   Wartungsfenster 2026-12-15 15:15 bis 16:15 (Zeitzone unklar). Neue Supabase-Terms/DPA gelten ab 2027-01-01.
-- Browser-Test (12 Punkte) weiter nicht gelaufen.
+- Browser-Test: Rauchtest Production 2026-12-18 gelaufen (siehe A), Umzug-Dialog offen bis Tag L.

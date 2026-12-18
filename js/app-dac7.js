@@ -118,7 +118,7 @@ const Dac7 = {
                     <thead><tr><th>Plattform</th><th class="dac7-num">Verkäufe</th><th class="dac7-num">Umsatz</th><th>Status</th></tr></thead>
                     <tbody>${zeilen}</tbody>
                 </table>
-                <p class="dac7-hinweis"><strong>Gemeldet heißt nicht automatisch steuerpflichtig.</strong> Die Plattform meldet ihre Verkäufe an das BZSt; ob daraus Einkünfte entstehen, klärt deine Steuererklärung.</p>
+                <p class="dac7-hinweis"><strong>Gemeldet heißt nicht automatisch steuerpflichtig.</strong> Die Plattform meldet ihre Verkäufe an das BZSt; ob daraus Einkünfte entstehen, klärt deine Steuererklärung. Keine Steuerberatung.</p>
                 ${ohne}
                 <p class="dac7-note">Meldeschwellen: 30 Verkäufe oder 2.000 € je Plattform und Kalenderjahr. Meldefrist der Plattform: 31. Januar des Folgejahres. Rechtsgrundlage: § 4 Abs. 5 Nr. 4 PStTG, geprüft am 18.12.2026. Vergütung nach Abzug der Plattformgebühren (§ 5 Abs. 2 PStTG). Fehlt eine Gebühr, ist der Wert eher zu hoch.</p>
             </div>`;

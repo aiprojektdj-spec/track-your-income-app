@@ -19,7 +19,7 @@ const _log       = require('./_log.js');
 const setzeCors  = require('./_cors.js');
 
 const QUELLEN = ['extension', 'crosso'];
-const RATE_MAX_PRO_STUNDE = 10; // Annahme: 10 neue Codes je Person und Stunde
+const RATE_MAX_PRO_STUNDE = 3; // vom User entschieden: 3 neue Codes je Person und Stunde
 const RATE_FENSTER_S      = 3600;
 
 module.exports = async function handler(req, res) {

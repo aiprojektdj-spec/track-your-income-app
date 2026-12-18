@@ -114,9 +114,9 @@ const WIDERRUF = 'verkauf-verbindung-widerruf.js';
 
     // ── Erzeugen: Rate-Limit und Fehler ──
     zuruecksetzen();
-    rateZaehler = 10; // naechster Treffer = 11
+    rateZaehler = 3; // naechster Treffer = 4 (Grenze 3 je Stunde, vom User entschieden)
     r = await rufe(ERZEUGEN, { method: 'POST', body: { quelle: 'extension' } });
-    check('Erzeugen Rate-Limit -> 429 (Annahme 10/Stunde)', r.statusCode === 429 && erzeugeAufrufe.length === 0);
+    check('Erzeugen Rate-Limit -> 429 nach dem dritten Code (Grenze 3/Stunde)', r.statusCode === 429 && erzeugeAufrufe.length === 0);
 
     zuruecksetzen();
     erzeugeFehler = true;

@@ -325,6 +325,18 @@
       "headers": [
         { "key": "Content-Security-Policy", "value": "default-src 'none'; frame-ancestors 'none'" }
       ]
+    },
+    {
+      "source": "/api/verkauf-verbindung",
+      "headers": [
+        { "key": "Content-Security-Policy", "value": "default-src 'none'; frame-ancestors 'none'" }
+      ]
+    },
+    {
+      "source": "/api/verkauf-verbindung-widerruf",
+      "headers": [
+        { "key": "Content-Security-Policy", "value": "default-src 'none'; frame-ancestors 'none'" }
+      ]
     }
   ]
 }

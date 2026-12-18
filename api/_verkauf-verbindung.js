@@ -47,13 +47,13 @@ async function tabelle(methode, abfrage, body, mitRueckgabe) {
     return text ? JSON.parse(text) : [];
 }
 
-// Neuer Code für eine Person. Rückgabe: { code (Klartext, nur hier), id }.
+// Neuer Code für eine Person. Rückgabe: { code (Klartext, nur hier), id, angelegt_am }.
 async function erzeugeCode(userId, quelle) {
     if (!userId || typeof userId !== 'string') throw new Error('erzeugeCode: userId fehlt');
     if (!QUELLEN.includes(quelle))             throw new Error('erzeugeCode: unbekannte Quelle');
     const code = PRAEFIX + crypto.randomBytes(16).toString('base64url');
-    const zeilen = await tabelle('POST', '?select=id', { user_id: userId, quelle: quelle, code_hash: hash(code) }, true);
-    return { code: code, id: zeilen[0].id };
+    const zeilen = await tabelle('POST', '?select=id,angelegt_am', { user_id: userId, quelle: quelle, code_hash: hash(code) }, true);
+    return { code: code, id: zeilen[0].id, angelegt_am: zeilen[0].angelegt_am };
 }
 
 // Prüft einen Klartext-Code. Rückgabe: { userId, quelle, id } oder null (unbekannt, widerrufen,

@@ -42,6 +42,8 @@ const Statistiken = {
 
             <div id="profitabilitaetSection"></div>
 
+            <div id="dac7Section"></div>
+
             <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;">
                 <div class="card">
                     <div class="card-header"><div class="card-title">Gewinn pro Marke</div></div>
@@ -412,7 +414,7 @@ const Statistiken = {
 
         // ── G: Leerer Zustand ────────────────────────────────────────────────
         if (sales.length === 0 && purchases.length === 0) {
-            ['platAnalyseSection','landAnalyseSection','matStatSection','profitabilitaetSection',
+            ['platAnalyseSection','landAnalyseSection','matStatSection','profitabilitaetSection','dac7Section',
              'chartBrand','chartPlatform','chartTypes','chartMonths','chartAvg','chartROI']
                 .forEach(id => { const el = document.getElementById(id); if (el) el.innerHTML = ''; });
             this._renderPlatformAnalyse(sales, allPurchases);
@@ -423,6 +425,8 @@ const Statistiken = {
         this._renderLandAnalyse(sales);
         this._renderMaterialStats(sales, unsyncedRevenue);
         this._renderProfitabilitaet(sales, allPurchases);
+        // DAC7 zaehlt das ganze Kalenderjahr, unabhaengig vom Filter (Meldung je Jahr).
+        Dac7.renderSection(Store.getSales(), parseInt(this._period, 10) || new Date().getFullYear());
 
         // 1. Gewinn pro Marke (horizontal bar)
         const brandProfit = {};

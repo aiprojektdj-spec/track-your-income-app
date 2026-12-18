@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8"><title>Stackr Reseller Academy Produktbilder</title>
+<!-- Quelle der drei Whop-Produktbilder (1920x1080). Stufe per ?s=beginner|professional|scaling.
+     Rendern: assets/academy/render.sh -->
+<style>
+*{box-sizing:border-box;margin:0}
+html,body{width:1920px;height:1080px;overflow:hidden;font-family:"Segoe UI",Inter,Arial,sans-serif}
+body{position:relative;background:var(--bg);color:var(--ink)}
+body[data-s=beginner]{--bg:#f4f8f8;--ink:#10282b;--acc:#007782;--top:#007782;--bot:#10282b;--muted:#3d5e62}
+body[data-s=professional]{--bg:#007782;--ink:#fff;--acc:#fff;--top:#fff;--bot:#06383d;--muted:#d3eef0}
+body[data-s=scaling]{--bg:#0d1517;--ink:#fff;--acc:#2fb5c0;--top:#2fb5c0;--bot:#fff;--muted:#a9c4c7}
+.brand{position:absolute;left:140px;top:120px;display:flex;align-items:center;gap:22px;font-size:44px;font-weight:700;letter-spacing:-.5px}
+.brand svg{width:64px;height:64px;border-radius:15px;box-shadow:0 0 0 2px rgba(255,255,255,.25)}
+.txt{position:absolute;left:140px;bottom:150px;width:1000px}
+.eyebrow{font-size:38px;font-weight:600;color:var(--muted);margin-bottom:26px;letter-spacing:.2px}
+h1{font-size:170px;line-height:1;font-weight:800;letter-spacing:-6px}
+.bar{width:140px;height:12px;background:var(--acc);margin-top:46px;border-radius:6px}
+.art{position:absolute;right:150px;top:0;bottom:0;width:560px}
+.art svg{position:absolute;left:0;top:0;width:100%;height:100%}
+</style></head><body>
+<div class="brand"><svg viewBox="0 0 512 512"><rect width="512" height="512" rx="96" fill="#111"/><path d="M256 120 L334 244 H178 Z" fill="#007782"/><path d="M178 268 H334 L256 392 Z" fill="#fff"/></svg>Stackr</div>
+<div class="txt"><div class="eyebrow">Stackr Reseller Academy</div><h1 id="t"></h1><div class="bar"></div></div>
+<div class="art"><svg id="a" viewBox="0 0 560 1080"></svg></div>
+<script>
+const s=new URLSearchParams(location.search).get('s')||'beginner';
+document.body.dataset.s=s;
+document.getElementById('t').textContent={beginner:'Beginner',professional:'Professional',scaling:'Scaling'}[s];
+const n={beginner:1,professional:2,scaling:3}[s];
+// n gestapelte Rauten (Stackr-Zeichen): oben Akzent, unten Gegenfarbe
+const w=n==1?300:n==2?240:170, h=w*1.6, gap=24, tot=n*h+(n-1)*gap, y0=(1080-tot)/2;
+let o='';
+for(let i=0;i<n;i++){const y=y0+i*(h+gap),cx=280,hw=w/2,m=y+h/2;
+ o+=`<path d="M${cx} ${y} L${cx+hw} ${m-gap/2} H${cx-hw} Z" fill="var(--top)"/><path d="M${cx-hw} ${m+gap/2} H${cx+hw} L${cx} ${y+h} Z" fill="var(--bot)" ${s=='professional'?'':''}/>`}
+document.getElementById('a').innerHTML=o;
+</script></body></html>

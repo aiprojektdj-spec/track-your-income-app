@@ -13,9 +13,10 @@
 //    Ohne Plattform melde keine Plattform; sie werden separat ausgewiesen, nicht gezählt.
 //  - Gegenbuchungte/stornierte Verkäufe zählen nicht. Retouren ändern die Zählung nicht
 //    (der Verkauf bleibt als Zufluss stehen, s. js/retouren.js).
-//  - Umsatz = Verkaufspreis + Versandkosten des Käufers, VOR Plattformgebühren. ABWEICHUNG vom Gesetz:
-//    § 5 Abs. 2 PStTG zählt die Vergütung NACH Abzug aller Plattformgebühren, Provisionen und Steuern.
-//    Hier nicht geändert (offene Entscheidung, siehe Commit-Text); der Zähler kann daher zu hoch liegen.
+//  - Vergütung = (Verkaufspreis + Versandkosten Käufer) minus Plattformgebühr, § 5 Abs. 2 PStTG
+//    (Gebühren, Provisionen, Steuern des Betreibers). Gebühr = Brutto * plattformgebuehrProzent / 100.
+//    Der vom Verkäufer getragene Versand wird NICHT abgezogen (kein Betreiber-Einbehalt).
+//    Fehlt der Prozentwert (leer oder 0), wird mit 0 gerechnet und die Plattform als 'Gebühr nicht erfasst' markiert.
 //  - Je Plattform getrennt: jede Plattform zählt nur ihre eigenen Verkäufe.
 //  - Rechnungen (js/rechnung-*.js) fließen nicht ein; sie haben keine Plattform.
 // Rechtsgrundlage: § 4 Abs. 5 Nr. 4 PStTG (Befreiung unter 30 Fällen UND unter 2.000 €), § 5 Abs. 1 Satz 1
@@ -46,6 +47,16 @@ const Dac7 = {
         return 'ok';
     },
 
+    /** Vergütung eines Verkaufs nach Abzug der Plattformgebühr (§ 5 Abs. 2 PStTG).
+     *  Liefert { betrag, gebuehrFehlt }. Fehlt der Prozentwert, gilt Gebühr 0 und gebuehrFehlt = true. */
+    _verguetung(s) {
+        const brutto = (+s.verkaufspreis || 0) + (+s.versandkostenKaeufer || 0);
+        const pct = parseFloat(s.plattformgebuehrProzent);
+        const gebuehrFehlt = !(pct > 0);
+        const gebuehr = gebuehrFehlt ? 0 : brutto * pct / 100;
+        return { betrag: brutto - gebuehr, gebuehrFehlt };
+    },
+
     /** Zählt je Plattform für das Jahr. Gibt { jahr, schwellen, plattformen, ohnePlattform }. */
     zaehle(sales, year) {
         const jahr = parseInt(year, 10);
@@ -55,14 +66,15 @@ const Dac7 = {
         (sales || []).forEach(s => {
             if (!this._verkaufZaehlt(s)) return;
             if (!String(s.datum || '').startsWith(String(jahr) + '-')) return;
-            const betrag = (+s.verkaufspreis || 0) + (+s.versandkostenKaeufer || 0);
+            const v = this._verguetung(s);
             const name = String(s.verkaufsplattform || '').trim();
-            if (!name) { ohne.anzahl += 1; ohne.umsatz += betrag; return; }
+            if (!name) { ohne.anzahl += 1; ohne.umsatz += v.betrag; return; }
             const key = name.toLowerCase();
-            if (!gruppen.has(key)) gruppen.set(key, { name, anzahl: 0, umsatz: 0 });
+            if (!gruppen.has(key)) gruppen.set(key, { name, anzahl: 0, umsatz: 0, gebuehrFehlt: 0 });
             const g = gruppen.get(key);
             g.anzahl += 1;
-            g.umsatz += betrag;
+            g.umsatz += v.betrag;
+            if (v.gebuehrFehlt) g.gebuehrFehlt += 1;
         });
         const plattformen = Array.from(gruppen.values())
             .map(g => ({
@@ -70,6 +82,7 @@ const Dac7 = {
                 anzahl: g.anzahl,
                 umsatz: Math.round(g.umsatz * 100) / 100,
                 status: this.status(g.anzahl, g.umsatz, schwellen),
+                gebuehrFehlt: g.gebuehrFehlt,
                 restVerkaeufe: Math.max(0, schwellen.verkaeufe - g.anzahl),
                 restUmsatz: Math.max(0, Math.round((schwellen.umsatz - g.umsatz) * 100) / 100)
             }))
@@ -93,7 +106,7 @@ const Dac7 = {
                 <td>${esc(p.name)}</td>
                 <td class="dac7-num">${p.anzahl} / ${z.schwellen.verkaeufe}</td>
                 <td class="dac7-num">${eur(p.umsatz)} / ${eur(z.schwellen.umsatz)}</td>
-                <td><span class="dac7-status dac7-status-${p.status}">${this._statusText[p.status]}</span></td>
+                <td><span class="dac7-status dac7-status-${p.status}">${this._statusText[p.status]}</span>${p.gebuehrFehlt ? `<br><span class="dac7-note">Gebühr nicht erfasst bei ${p.gebuehrFehlt} Verkauf/Verkäufen, Wert eher zu hoch</span>` : ''}</td>
             </tr>`).join('');
         const ohne = z.ohnePlattform.anzahl
             ? `<p class="dac7-note">Ohne Plattform erfasst: ${z.ohnePlattform.anzahl} Verkäufe (${eur(z.ohnePlattform.umsatz)}). Sie zählen nicht mit, bis eine Plattform eingetragen ist.</p>`
@@ -107,7 +120,7 @@ const Dac7 = {
                 </table>
                 <p class="dac7-hinweis"><strong>Gemeldet heißt nicht automatisch steuerpflichtig.</strong> Die Plattform meldet ihre Verkäufe an das BZSt; ob daraus Einkünfte entstehen, klärt deine Steuererklärung.</p>
                 ${ohne}
-                <p class="dac7-note">Meldeschwellen: 30 Verkäufe oder 2.000 € je Plattform und Kalenderjahr. Meldefrist der Plattform: 31. Januar des Folgejahres. Rechtsgrundlage: § 4 Abs. 5 Nr. 4 PStTG, geprüft am 18.12.2026. Der Umsatz wird vor Plattformgebühren gezählt, daher eher zu hoch (§ 5 Abs. 2 PStTG rechnet nach Gebühren).</p>
+                <p class="dac7-note">Meldeschwellen: 30 Verkäufe oder 2.000 € je Plattform und Kalenderjahr. Meldefrist der Plattform: 31. Januar des Folgejahres. Rechtsgrundlage: § 4 Abs. 5 Nr. 4 PStTG, geprüft am 18.12.2026. Vergütung nach Abzug der Plattformgebühren (§ 5 Abs. 2 PStTG). Fehlt eine Gebühr, ist der Wert eher zu hoch.</p>
             </div>`;
     },
 };

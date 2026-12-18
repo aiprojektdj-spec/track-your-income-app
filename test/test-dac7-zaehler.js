@@ -107,4 +107,53 @@ function verkaeufe(anzahl, plattform, preis, datum) {
     ok('Schreibweise (Groß/Klein, Leerzeichen) wird zusammengefasst');
 }
 
+// (i) Vergütung nach Abzug der Plattformgebühr (§ 5 Abs. 2 PStTG)
+{
+    // 100 € + 5 € Versand, 10 % Gebühr auf Brutto 105 € = 10,50 € → Vergütung 94,50 €
+    const z = D.zaehle([{ id: 'g', datum: '2026-04-01', verkaufsplattform: 'Vinted', verkaufspreis: 100,
+        versandkostenKaeufer: 5, plattformgebuehrProzent: 10 }], 2026);
+    assert.strictEqual(z.plattformen[0].umsatz, 94.5);
+    assert.strictEqual(z.plattformen[0].gebuehrFehlt, 0);
+    ok('Prozent-Gebühr: 10 % auf 105 € Brutto → Vergütung 94,50 €');
+}
+{
+    // Fehlende Gebühr (leer und 0): Gebühr 0, Hinweis gesetzt
+    const z = D.zaehle([
+        { id: 'l', datum: '2026-04-02', verkaufsplattform: 'eBay', verkaufspreis: 50 },
+        { id: 'n', datum: '2026-04-03', verkaufsplattform: 'eBay', verkaufspreis: 50, plattformgebuehrProzent: 0 },
+    ], 2026);
+    assert.strictEqual(z.plattformen[0].umsatz, 100);
+    assert.strictEqual(z.plattformen[0].gebuehrFehlt, 2);
+    ok('Gebühr fehlt (leer/0): mit 0 gerechnet, 2 Verkäufe markiert');
+}
+{
+    // Gebühr nur als Betrag gespeichert: wird nicht gelesen, als fehlend markiert
+    const z = D.zaehle([{ id: 'b', datum: '2026-04-04', verkaufsplattform: 'Etsy', verkaufspreis: 40, plattformgebuehr: 4 }], 2026);
+    assert.strictEqual(z.plattformen[0].umsatz, 40);
+    assert.strictEqual(z.plattformen[0].gebuehrFehlt, 1);
+    ok('Gebühr nur als Betrag gespeichert: nicht gelesen, als fehlend markiert');
+}
+{
+    // Versand des Verkäufers wird nicht abgezogen
+    const z = D.zaehle([{ id: 'v', datum: '2026-04-05', verkaufsplattform: 'Vinted', verkaufspreis: 100,
+        versandkostenVerkaufer: 4, plattformgebuehrProzent: 0 }], 2026);
+    assert.strictEqual(z.plattformen[0].umsatz, 100);
+    ok('Verkäufer-Versand wird nicht von der Vergütung abgezogen');
+}
+{
+    // 2.000 € brutto mit 1 % Gebühr = 1.980 € Vergütung → nah, nicht erreicht
+    const z = D.zaehle([{ id: 'x1', datum: '2026-05-01', verkaufsplattform: 'Vinted', verkaufspreis: 2000, plattformgebuehrProzent: 1 }], 2026);
+    assert.strictEqual(z.plattformen[0].umsatz, 1980);
+    assert.strictEqual(z.plattformen[0].status, 'nah');
+    ok('2.000 € brutto mit 1 % Gebühr = 1.980 € Vergütung → nah');
+}
+{
+    // Grenze 1.999,99 € nah, 2.000,00 € erreicht
+    const a = D.zaehle([{ id: 'a', datum: '2026-06-01', verkaufsplattform: 'Vinted', verkaufspreis: 1999.99, plattformgebuehrProzent: 0 }], 2026);
+    assert.strictEqual(a.plattformen[0].status, 'nah');
+    const b = D.zaehle([{ id: 'b', datum: '2026-06-01', verkaufsplattform: 'Vinted', verkaufspreis: 2000, plattformgebuehrProzent: 0 }], 2026);
+    assert.strictEqual(b.plattformen[0].status, 'erreicht');
+    ok('Grenze 1.999,99 € nah, 2.000,00 € erreicht');
+}
+
 console.log(`\nAlle ${n} DAC7-Zähler-Tests bestanden.`);
